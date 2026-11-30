@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Bookish",
+    "slug": "bookish",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "bookish",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.irmakari.bookish",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.irmakari.bookish",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F4EDE2",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ],
+      "expo-image",
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bookish, kitap kapağını ve sayfa fotoğraflarını eklemen için fotoğraflarına erişir.",
+          "cameraPermission": "Bookish, kitap kapağının ya da bir sayfanın fotoğrafını çekmen için kamerayı kullanır."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

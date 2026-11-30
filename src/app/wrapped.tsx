@@ -1,0 +1,661 @@
+import { router } from 'expo-router';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/ui';
+import type { Book } from '@/data/books';
+import { monthNames, weekdayInitials, weekdayNames, YEAR, yearInBooks } from '@/data/readingLog';
+import { BookCover } from '@/features/book/BookCover';
+import { tapFeedback } from '@/lib/haptics';
+import { fonts, radii, spacing } from '@/theme';
+
+// How long each card stays before the next, unless tapped on.
+const CARD_MS = 6000;
+
+// Every line here is a fixed template filled with real numbers from the
+// reading log. Nothing is written by a model, so nothing can go wrong in a
+// way the reader would share.
+type Card = { background: string; ink: string; soft: string; body: ReactNode };
+
+// Opened from a link there may be nothing behind it; land on the profile.
+function close() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/profile');
+}
+
+export default function WrappedScreen() {
+  const insets = useSafeAreaInsets();
+  const year = yearInBooks();
+  const cards = buildCards(year);
+  const [index, setIndex] = useState(0);
+  const progress = useSharedValue(0);
+  const card = cards[index];
+
+  const go = (by: number) => {
+    const next = index + by;
+    if (next < 0) return;
+    if (next >= cards.length) {
+      close();
+      return;
+    }
+    tapFeedback();
+    setIndex(next);
+  };
+
+  // The bar along the top fills while a card is up, then moves on.
+  useEffect(() => {
+    const advance = () => setIndex((current) => (current + 1 < cards.length ? current + 1 : current));
+    progress.set(0);
+    progress.set(
+      withTiming(1, { duration: CARD_MS, easing: Easing.linear }, (done) => {
+        if (done) scheduleOnRN(advance);
+      }),
+    );
+    return () => cancelAnimation(progress);
+  }, [index, cards.length, progress]);
+
+  const fill = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
+
+  return (
+    <View style={[styles.root, { backgroundColor: card.background, paddingTop: insets.top + spacing.sm }]}>
+      <View style={styles.bars}>
+        {cards.map((_, position) => (
+          <View key={position} style={[styles.bar, { backgroundColor: withOpacity(card.ink, 0.25) }]}>
+            {position < index ? <View style={[styles.barFill, { width: '100%', backgroundColor: card.ink }]} /> : null}
+            {position === index ? (
+              <Animated.View style={[styles.barFill, { backgroundColor: card.ink }, fill]} />
+            ) : null}
+          </View>
+        ))}
+      </View>
+      <View style={styles.top}>
+        <Text style={[styles.brand, { color: card.soft }]}>Bookish Wrapped · {YEAR}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={close} hitSlop={12}>
+          <Text style={[styles.close, { color: card.ink }]}>✕</Text>
+        </Pressable>
+      </View>
+
+      <Animated.View key={index} entering={FadeInDown.duration(420)} style={styles.body}>
+        {card.body}
+      </Animated.View>
+
+      {/* Tap the left third to go back, anywhere else to go on. */}
+      <View style={[StyleSheet.absoluteFill, styles.taps]} pointerEvents="box-none">
+        <Pressable accessibilityLabel="Önceki" style={styles.tapBack} onPress={() => go(-1)} />
+        <Pressable accessibilityLabel="Sonraki" style={styles.tapNext} onPress={() => go(1)} />
+      </View>
+      <View style={{ height: insets.bottom + spacing.lg }} />
+    </View>
+  );
+}
+
+function withOpacity(hex: string, alpha: number) {
+  const value = parseInt(hex.slice(1), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
+
+const CREAM = '#FBF7F0';
+const INK = '#2A1F1A';
+
+function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
+  const cards: Card[] = [];
+
+  cards.push({
+    background: '#5B3A29',
+    ink: CREAM,
+    soft: '#D8C2A5',
+    body: (
+      <View style={styles.center}>
+        <Text style={[styles.eyebrow, { color: '#D8C2A5' }]}>Okuma yılın</Text>
+        <Text style={[styles.giant, { color: CREAM }]}>{YEAR}</Text>
+        <Text style={[styles.lead, { color: '#EADBC6' }]}>
+          Bir yıl, {year.finished.length} kitap ve sayısız sayfa. Hadi birlikte bakalım.
+        </Text>
+        <Spines books={year.palette} board="#3A281E" />
+      </View>
+    ),
+  });
+
+  cards.push({
+    background: '#D8C2A5',
+    ink: INK,
+    soft: '#5B3A29',
+    body: (
+      <View style={styles.stack}>
+        <Text style={[styles.eyebrow, { color: '#5B3A29' }]}>Bu yıl bitirdiğin</Text>
+        <Text style={[styles.huge, { color: INK }]}>{year.finished.length}</Text>
+        <Text style={[styles.headline, { color: INK }]}>kitap</Text>
+        <View style={styles.rows}>
+          <Fact ink={INK} soft="#5B3A29" value={year.pages.toLocaleString('tr-TR')} label="sayfa çevirdin" />
+          <Fact ink={INK} soft="#5B3A29" value={`${year.hours} saat`} label="okumaya ayırdın" />
+          <Fact ink={INK} soft="#5B3A29" value={`${year.readingDays} gün`} label="elinde bir kitap vardı" />
+        </View>
+        <Text style={[styles.small, { color: '#5B3A29' }]}>
+          {year.hours} saat, aşağı yukarı {Math.round(year.hours / 2)} film eder. Sen kitapları seçtin.
+        </Text>
+      </View>
+    ),
+  });
+
+  cards.push({
+    background: '#2C1E16',
+    ink: CREAM,
+    soft: '#C6B09C',
+    body: (
+      <View style={styles.stack}>
+        <Text style={[styles.eyebrow, { color: '#C6B09C' }]}>Rafının renkleri</Text>
+        <Text style={[styles.headline, { color: CREAM }]}>Bu yıl rafına bunlar dizildi</Text>
+        <View style={styles.spacer} />
+        <Spines books={year.palette} board="#1A120D" tall />
+        <View style={styles.swatches}>
+          {year.palette.map((book) => (
+            <View key={book.id} style={[styles.swatch, { backgroundColor: book.spine }]} />
+          ))}
+        </View>
+        <Text style={[styles.small, { color: '#C6B09C' }]}>Bitirdiğin her kitabın sırtı, bitirdiğin sırayla.</Text>
+      </View>
+    ),
+  });
+
+  const most = Math.max(...year.byMonth, 1);
+  cards.push({
+    background: '#F4EDE2',
+    ink: INK,
+    soft: '#7A6152',
+    body: (
+      <View style={styles.stack}>
+        <Text style={[styles.eyebrow, { color: '#7A6152' }]}>En çok okuduğun ay</Text>
+        <Text style={[styles.headline, { color: INK }]}>{monthNames[year.topMonth]}</Text>
+        <Text style={[styles.lead, { color: '#7A6152' }]}>
+          {year.byMonth[year.topMonth].toLocaleString('tr-TR')} sayfa. Yılın en yoğun ayı.
+        </Text>
+        <View style={styles.spacer} />
+        <View style={styles.chart}>
+          {year.byMonth.map((pages, month) => (
+            <View key={month} style={styles.chartColumn}>
+              <View
+                style={[
+                  styles.chartBar,
+                  {
+                    height: Math.max(4, (pages / most) * 200),
+                    backgroundColor: month === year.topMonth ? '#5B3A29' : '#D8C2A5',
+                  },
+                ]}
+              />
+              <Text style={[styles.chartLabel, { color: '#7A6152' }]}>{monthNames[month].slice(0, 1)}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    ),
+  });
+
+  const busiest = Math.max(...year.byWeekday, 1);
+  cards.push({
+    background: '#5C7457',
+    ink: CREAM,
+    soft: '#DCE5D0',
+    body: (
+      <View style={styles.stack}>
+        <Text style={[styles.eyebrow, { color: '#DCE5D0' }]}>Okuma ritmin</Text>
+        <Text style={[styles.headline, { color: CREAM }]}>{weekdayNames[year.topWeekday]} günleri senindi</Text>
+        <Text style={[styles.lead, { color: '#DCE5D0' }]}>Haftanın en çok sayfa çevirdiğin günü.</Text>
+        <View style={styles.spacer} />
+        <View style={styles.week}>
+          {year.byWeekday.map((pages, day) => {
+            const size = 14 + (pages / busiest) * 30;
+            return (
+              <View key={day} style={styles.weekColumn}>
+                <View style={styles.dotBox}>
+                  <View
+                    style={{
+                      width: size,
+                      height: size,
+                      borderRadius: size,
+                      backgroundColor: day === year.topWeekday ? '#F4D58D' : 'rgba(251,247,240,0.55)',
+                    }}
+                  />
+                </View>
+                <Text style={[styles.chartLabel, { color: '#DCE5D0' }]}>{weekdayInitials[day]}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    ),
+  });
+
+  if (year.longest && year.shortest) {
+    cards.push({
+      background: '#C8A27A',
+      ink: INK,
+      soft: '#5B3A29',
+      body: (
+        <View style={styles.stack}>
+          <Text style={[styles.eyebrow, { color: '#5B3A29' }]}>Uçlar</Text>
+          <Text style={[styles.headline, { color: INK }]}>En kalını ve en incesi</Text>
+          <View style={styles.spacer} />
+          <View style={styles.pair}>
+            <Extreme book={year.longest} label="En uzun" />
+            <Extreme book={year.shortest} label="En kısa" />
+          </View>
+          <Text style={[styles.small, { color: '#5B3A29' }]}>
+            Arada tam {year.longest.pages - year.shortest.pages} sayfa var.
+          </Text>
+        </View>
+      ),
+    });
+  }
+
+  if (year.topAuthor) {
+    cards.push({
+      background: '#8E2F2A',
+      ink: CREAM,
+      soft: '#F3D9C2',
+      body: (
+        <View style={styles.center}>
+          <Text style={[styles.eyebrow, { color: '#F3D9C2' }]}>Yılın yazarı</Text>
+          <Text style={[styles.name, { color: CREAM }]}>{year.topAuthor.name}</Text>
+          <Text style={[styles.lead, { color: '#F3D9C2' }]}>
+            {year.topAuthor.count > 1
+              ? `${year.topAuthor.count} kitabını bitirdin. Bir yazara bu kadar sadakat az görülür.`
+              : 'Bu yıl en çok onunla vakit geçirdin.'}
+          </Text>
+        </View>
+      ),
+    });
+  }
+
+  if (year.fiveStars.length) {
+    cards.push({
+      background: '#F4EDE2',
+      ink: INK,
+      soft: '#7A6152',
+      body: (
+        <View style={styles.stack}>
+          <Text style={[styles.eyebrow, { color: '#7A6152' }]}>Beş yıldız verdiklerin</Text>
+          <Text style={[styles.headline, { color: INK }]}>Kalbinde yer edenler</Text>
+          <View style={styles.spacer} />
+          <View style={styles.polaroids}>
+            {year.fiveStars.slice(0, 4).map((book, position) => (
+              <View
+                key={book.id}
+                style={[styles.polaroid, { transform: [{ rotate: `${[-5, 4, 3, -4][position]}deg` }] }]}
+              >
+                <BookCover book={book} width={104} />
+                <Text style={styles.polaroidHand} numberOfLines={1}>
+                  {book.title}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ),
+    });
+  }
+
+  cards.push({
+    background: '#5B3A29',
+    ink: CREAM,
+    soft: '#D8C2A5',
+    body: (
+      <View style={styles.stack}>
+        <Text style={[styles.eyebrow, { color: '#D8C2A5' }]}>Özetin</Text>
+        <View style={styles.summary}>
+          <View style={styles.summaryCovers}>
+            {year.palette.slice(0, 8).map((book) => (
+              <BookCover key={book.id} book={book} width={58} />
+            ))}
+          </View>
+          <View style={styles.summaryGrid}>
+            {[
+              { value: String(year.finished.length), label: 'kitap' },
+              { value: year.pages.toLocaleString('tr-TR'), label: 'sayfa' },
+              { value: monthNames[year.topMonth], label: 'en yoğun ay' },
+              { value: year.topAuthor?.name ?? '-', label: 'yılın yazarı', wide: true },
+            ].map((fact) => (
+              <View key={fact.label} style={'wide' in fact ? styles.whole : styles.half}>
+                <Fact ink={INK} soft="#7A6152" value={fact.value} label={fact.label} />
+              </View>
+            ))}
+          </View>
+          <Text style={styles.summaryBrand}>bookish · {YEAR}</Text>
+        </View>
+        <View style={styles.share}>
+          <Icon name="share" size={18} color="textOnAccent" />
+          <Text style={styles.shareLabel}>Hikâyende paylaş</Text>
+        </View>
+      </View>
+    ),
+  });
+
+  return cards;
+}
+
+function Fact({ ink, soft, value, label }: { ink: string; soft: string; value: string; label: string }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={[styles.factValue, { color: ink }]} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={[styles.factLabel, { color: soft }]}>{label}</Text>
+    </View>
+  );
+}
+
+function Extreme({ book, label }: { book: Book; label: string }) {
+  return (
+    <View style={styles.extreme}>
+      <BookCover book={book} width={120} />
+      <Text style={[styles.eyebrow, { color: '#5B3A29' }]}>{label}</Text>
+      <Text style={styles.extremeTitle} numberOfLines={2}>
+        {book.title}
+      </Text>
+      <Text style={styles.factLabel}>{book.pages} sayfa</Text>
+    </View>
+  );
+}
+
+// The year's books standing in a row on a board, like a small shelf.
+function Spines({ books, board, tall = false }: { books: Book[]; board: string; tall?: boolean }) {
+  const height = tall ? 150 : 96;
+  return (
+    <View style={styles.spinesWrap}>
+      <View style={styles.spines}>
+        {books.map((book, index) => (
+          <View
+            key={book.id}
+            style={{
+              width: Math.max(10, Math.min(28, 6 + book.pages / 30)),
+              height: height * (0.78 + ((index * 37) % 20) / 100),
+              backgroundColor: book.spine,
+              borderTopLeftRadius: 2,
+              borderTopRightRadius: 2,
+              borderLeftWidth: 1,
+              borderLeftColor: 'rgba(255,255,255,0.15)',
+            }}
+          />
+        ))}
+      </View>
+      <View style={[styles.spinesBoard, { backgroundColor: board }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    paddingHorizontal: spacing.screen,
+  },
+  bars: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  bar: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  top: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.lg,
+    zIndex: 2,
+  },
+  brand: {
+    fontFamily: fonts.sansStrong,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  body: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  taps: {
+    flexDirection: 'row',
+    top: 110,
+  },
+  tapBack: {
+    flex: 1,
+  },
+  tapNext: {
+    flex: 2,
+  },
+  center: {
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  stack: {
+    gap: spacing.sm,
+  },
+  spacer: {
+    height: spacing.xl,
+  },
+  eyebrow: {
+    fontFamily: fonts.sansStrong,
+    fontSize: 12,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+  },
+  giant: {
+    fontFamily: fonts.serifBold,
+    fontSize: 104,
+    lineHeight: 112,
+    letterSpacing: -4,
+  },
+  huge: {
+    fontFamily: fonts.serifBold,
+    fontSize: 128,
+    lineHeight: 132,
+    letterSpacing: -5,
+  },
+  headline: {
+    fontFamily: fonts.serifBold,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -0.8,
+  },
+  name: {
+    fontFamily: fonts.serifBold,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1,
+    textAlign: 'center',
+  },
+  lead: {
+    fontFamily: fonts.sans,
+    fontSize: 17,
+    lineHeight: 25,
+    textAlign: 'left',
+  },
+  small: {
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: spacing.lg,
+  },
+  rows: {
+    gap: spacing.md,
+    marginTop: spacing.xl,
+  },
+  fact: {
+    gap: 0,
+  },
+  factValue: {
+    fontFamily: fonts.sansBold,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.6,
+  },
+  factLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#5B3A29',
+  },
+  spinesWrap: {
+    alignSelf: 'stretch',
+  },
+  spines: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  spinesBoard: {
+    height: 10,
+    borderRadius: 2,
+  },
+  swatches: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: spacing.xl,
+  },
+  swatch: {
+    width: 22,
+    height: 22,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+  },
+  chart: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  chartColumn: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  chartBar: {
+    width: '100%',
+    borderRadius: 4,
+  },
+  chartLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+  },
+  week: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  weekColumn: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  dotBox: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pair: {
+    flexDirection: 'row',
+    gap: spacing.xl,
+    alignItems: 'flex-end',
+  },
+  extreme: {
+    flex: 1,
+    gap: 6,
+  },
+  extremeTitle: {
+    fontFamily: fonts.serifBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: INK,
+  },
+  polaroids: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.lg,
+  },
+  polaroid: {
+    padding: 8,
+    paddingBottom: 4,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    width: 120,
+    shadowColor: '#2A1F1A',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  polaroidHand: {
+    fontFamily: fonts.hand,
+    fontSize: 17,
+    lineHeight: 24,
+    color: INK,
+    maxWidth: 104,
+  },
+  summary: {
+    marginTop: spacing.md,
+    padding: spacing.xl - 4,
+    gap: spacing.lg,
+    borderRadius: radii.frame,
+    backgroundColor: CREAM,
+  },
+  summaryCovers: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    justifyContent: 'center',
+  },
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: spacing.md,
+  },
+  half: {
+    width: '50%',
+  },
+  whole: {
+    width: '100%',
+  },
+  close: {
+    fontSize: 20,
+    lineHeight: 22,
+    fontFamily: fonts.sansMedium,
+  },
+  summaryBrand: {
+    fontFamily: fonts.hand,
+    fontSize: 20,
+    color: '#7A6152',
+    textAlign: 'center',
+  },
+  share: {
+    marginTop: spacing.lg,
+    minHeight: 54,
+    borderRadius: radii.pill,
+    backgroundColor: '#2A1F1A',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 3,
+  },
+  shareLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 16,
+    color: CREAM,
+  },
+});
