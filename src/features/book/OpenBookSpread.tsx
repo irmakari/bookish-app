@@ -27,11 +27,12 @@ export function spreadGeometry(screenWidth: number, safeTop: number) {
   };
 }
 
-export const ENDPAPER = '#EFE6D6';
+export const ENDPAPER = '#EEEBE1';
 
 // The left page: the inside of the front cover, with the book's particulars
 // written on it like a bookplate.
-export function TitlePage({ book, width }: { book: Book; width: number }) {
+// `ownerName` is set when the book is on someone else's shelf.
+export function TitlePage({ book, width, ownerName }: { book: Book; width: number; ownerName?: string }) {
   const profile = useProfile();
   const u = width / 170;
   // Small enough that the longest word of the title fits on one line, never split.
@@ -52,7 +53,7 @@ export function TitlePage({ book, width }: { book: Book; width: number }) {
       {/* A bookplate: whose book this is, written by hand. */}
       <View style={{ gap: 2 * u }}>
         <Text style={[styles.eyebrow, { fontSize: 7 * u }]}>Ex libris</Text>
-        <Text style={[styles.hand, { fontSize: 19 * u }]}>{profile.name}</Text>
+        <Text style={[styles.hand, { fontSize: 19 * u }]}>{ownerName ?? profile.name}</Text>
       </View>
       <Text style={[styles.brand, { fontSize: 14 * u }]}>bookish</Text>
     </View>
@@ -81,10 +82,11 @@ type OpenBookSpreadProps = {
   onOpenJournal?: () => void;
   // Closing the book: a tap on the left page, or a swipe to the right.
   onClose?: () => void;
+  ownerName?: string;
 };
 
 // Both pages side by side, as the book lies open.
-export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose }: OpenBookSpreadProps) {
+export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, ownerName }: OpenBookSpreadProps) {
   const swipe = Gesture.Pan()
     .activeOffsetX(24)
     .failOffsetY([-16, 16])
@@ -95,7 +97,7 @@ export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose }: Open
     <GestureDetector gesture={swipe}>
     <View style={styles.spread}>
       <Pressable accessibilityRole="button" accessibilityLabel="Kitabı kapat" disabled={!onClose} onPress={onClose}>
-        <TitlePage book={book} width={pageWidth} />
+        <TitlePage book={book} width={pageWidth} ownerName={ownerName} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -116,7 +118,7 @@ const styles = StyleSheet.create({
   spread: {
     flexDirection: 'row',
     alignSelf: 'center',
-    shadowColor: '#2A1F1A',
+    shadowColor: '#1F2422',
     shadowOpacity: 0.22,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 10 },
@@ -135,27 +137,27 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansStrong,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
-    color: '#9C8676',
+    color: '#8A908B',
   },
   bookTitle: {
     fontFamily: fonts.serifBold,
-    color: '#2A1F1A',
+    color: '#1F2422',
   },
   author: {
     fontFamily: fonts.sansMedium,
-    color: '#7A6152',
+    color: '#5C625E',
   },
   rule: {
     height: 1,
-    backgroundColor: 'rgba(42,31,26,0.15)',
+    backgroundColor: 'rgba(31,36,34,0.15)',
   },
   hand: {
     fontFamily: fonts.handStrong,
-    color: '#5B3A29',
+    color: '#3D4541',
   },
   brand: {
     fontFamily: fonts.hand,
-    color: '#B9A089',
+    color: '#A7ADA8',
     marginTop: 'auto',
     paddingTop: 8,
   },

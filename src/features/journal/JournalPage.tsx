@@ -369,13 +369,13 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontFamily: fonts.hand,
-    color: '#9C8676',
+    color: '#8A908B',
     textAlign: 'center',
   },
   number: {
     position: 'absolute',
     fontFamily: fonts.hand,
-    color: '#9C8676',
+    color: '#8A908B',
   },
   lift: {
     shadowColor: '#000000',
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   },
   note: {
     backgroundColor: '#FFFDF7',
-    shadowColor: '#2A1F1A',
+    shadowColor: '#1F2422',
     shadowOpacity: 0.16,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
@@ -396,15 +396,15 @@ const styles = StyleSheet.create({
   },
   noteMeta: {
     fontFamily: fonts.handStrong,
-    color: '#9C8676',
+    color: '#8A908B',
   },
   noteText: {
     fontFamily: fonts.hand,
-    color: '#2A1F1A',
+    color: '#1F2422',
   },
   quote: {
     borderRadius: 2,
-    shadowColor: '#2A1F1A',
+    shadowColor: '#1F2422',
     shadowOpacity: 0.18,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
@@ -420,30 +420,30 @@ const styles = StyleSheet.create({
   polaroid: {
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
-    shadowColor: '#2A1F1A',
+    shadowColor: '#1F2422',
     shadowOpacity: 0.22,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 3 },
   },
   caption: {
     fontFamily: fonts.hand,
-    color: '#3B2A20',
+    color: '#2B302D',
   },
   postit: {
     backgroundColor: '#F7DC7C',
     justifyContent: 'space-between',
-    shadowColor: '#2A1F1A',
+    shadowColor: '#1F2422',
     shadowOpacity: 0.2,
     shadowRadius: 4,
     shadowOffset: { width: 1, height: 3 },
   },
   postitText: {
     fontFamily: fonts.hand,
-    color: '#3B2A20',
+    color: '#2B302D',
   },
   postitFrom: {
     fontFamily: fonts.handStrong,
-    color: '#5B3A29',
+    color: '#3D4541',
     textAlign: 'right',
   },
 });

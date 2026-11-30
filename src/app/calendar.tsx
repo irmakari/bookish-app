@@ -1,19 +1,23 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { BackButton, Chip, IconButton, Screen, Text } from '@/components/ui';
+import { BackButton, Button, Chip, IconButton, Screen, Text } from '@/components/ui';
 import { type Day, monthNames, monthStats, shortDate, TODAY } from '@/data/readingLog';
 import { MonthCalendar } from '@/features/year/MonthCalendar';
+import { MonthPainting } from '@/features/year/MonthPainting';
 import { PolaroidBoard } from '@/features/year/PolaroidBoard';
 import { StatTile } from '@/features/year/StatTile';
 import { colors, radii, spacing, themed } from '@/theme';
 
-type View_ = 'calendar' | 'board';
+type View_ = 'calendar' | 'painting' | 'board';
 
 export default function CalendarScreen() {
   const [year, setYear] = useState(Number(TODAY.slice(0, 4)));
   const [month, setMonth] = useState(Number(TODAY.slice(5, 7)) - 1);
-  const [view, setView] = useState<View_>('calendar');
+  // The shelf's painting row opens straight on the painting.
+  const { view: opened } = useLocalSearchParams<{ view?: string }>();
+  const [view, setView] = useState<View_>(opened === 'painting' ? 'painting' : 'calendar');
   const [day, setDay] = useState<Day | null>(null);
   const stats = monthStats(year, month);
   const atToday = year === Number(TODAY.slice(0, 4)) && month === Number(TODAY.slice(5, 7)) - 1;
@@ -48,6 +52,7 @@ export default function CalendarScreen() {
 
       <View style={styles.toggle}>
         <Chip label="Takvim" selected={view === 'calendar'} onPress={() => setView('calendar')} />
+        <Chip label="Tablo" selected={view === 'painting'} onPress={() => setView('painting')} />
         <Chip label="Pano" selected={view === 'board'} onPress={() => setView('board')} />
       </View>
 
@@ -55,6 +60,16 @@ export default function CalendarScreen() {
         <>
           <MonthCalendar year={year} month={month} selected={day?.date ?? null} onSelect={setDay} />
           {day ? <DayNote day={day} /> : null}
+        </>
+      ) : view === 'painting' ? (
+        <>
+          <MonthPainting year={year} month={month} />
+          <Button
+            variant="quiet"
+            label="Tüm tabloları gör"
+            onPress={() => router.push('/gallery')}
+            style={styles.link}
+          />
         </>
       ) : (
         <PolaroidBoard finished={stats.finished} />
@@ -119,6 +134,10 @@ const styles = themed(() => ({
   toggle: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  link: {
+    alignSelf: 'center',
+    marginTop: -spacing.md,
   },
   stats: {
     flexDirection: 'row',

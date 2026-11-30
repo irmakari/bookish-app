@@ -8,6 +8,7 @@ import { Button, Chip, IconButton, Screen, showToast, Text } from '@/components/
 import { bookById } from '@/data/books';
 import { useLibrary } from '@/features/library/libraryStore';
 import { fonts, radii, spacing, themed } from '@/theme';
+import { goBack } from '@/lib/navigation';
 
 type Look = 'book' | 'paper' | 'night' | 'kraft';
 type Face = 'serif' | 'sans' | 'hand';
@@ -42,7 +43,7 @@ export default function QuoteCardScreen() {
     return (
       <Screen>
         <Text>Bu alıntı bulunamadı.</Text>
-        <Button label="Geri dön" onPress={() => router.back()} />
+        <Button label="Geri dön" onPress={() => goBack()} />
       </Screen>
     );
   }

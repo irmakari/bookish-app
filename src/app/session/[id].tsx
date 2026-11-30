@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -12,13 +12,14 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Button, confirm, IconButton, Screen, Sheet, showToast, Text, TextField } from '@/components/ui';
+import { Button, IconButton, Screen, Sheet, showToast, Text, TextField } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { FinishSheet } from '@/features/library/editors';
 import { logSession, setPage, setStatus, today, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
+import { goBack, useConfirmLeave } from '@/lib/navigation';
 
 function clock(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -45,6 +46,13 @@ export default function SessionScreen() {
   const startedAt = useRef<number | null>(null);
   const banked = useRef(0);
 
+  // Time already read is not thrown away by a stray swipe: leaving asks.
+  const allowLeave = useConfirmLeave(elapsed > 0, {
+    title: 'Seans kaydedilmesin mi?',
+    message: 'Bu okuma süresi takvimine eklenmez.',
+    confirmLabel: 'Kaydetme',
+  });
+
   useEffect(() => {
     if (!running) return;
     const timer = setInterval(() => {
@@ -57,7 +65,7 @@ export default function SessionScreen() {
     return (
       <Screen>
         <Text>Bu kitap bulunamadı.</Text>
-        <Button label="Geri dön" onPress={() => router.back()} />
+        <Button label="Geri dön" onPress={() => goBack()} />
       </Screen>
     );
   }
@@ -87,16 +95,13 @@ export default function SessionScreen() {
     setEnding(true);
   };
 
-  const leave = async () => {
-    if (elapsed > 0 && !(await confirm('Seans kaydedilmesin mi?', 'Bu okuma süresi takvimine eklenmez.', 'Kaydetme'))) return;
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
-  };
+  const leave = () => goBack();
 
   const pageValue = page ? Number(page) : startPage;
   const pageProblem = pageValue > book.pages ? `Kitap ${book.pages} sayfa` : null;
 
   const save = () => {
+    allowLeave();
     const pages = Math.max(0, pageValue - startPage);
     const minutes = Math.max(1, Math.round(elapsed / 60));
     logSession({ date: today(), bookId: book.id, pages, minutes });
@@ -108,7 +113,7 @@ export default function SessionScreen() {
       return;
     }
     showToast(pages ? `${minutes} dk, ${pages} sayfa. Mum yanmaya devam ediyor` : `${minutes} dk okudun`);
-    if (router.canGoBack()) router.back();
+    goBack();
   };
 
   return (
@@ -172,7 +177,7 @@ export default function SessionScreen() {
         visible={finishing}
         onClose={() => {
           setFinishing(false);
-          if (router.canGoBack()) router.back();
+          goBack();
         }}
       />
     </View>

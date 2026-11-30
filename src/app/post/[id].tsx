@@ -5,14 +5,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BackButton, Button, confirm, Icon, Text } from '@/components/ui';
 import { FeedCard } from '@/features/feed/FeedCard';
-import { addComment, allPosts, deleteComment, useFeedState } from '@/features/feed/feedStore';
+import { addComment, allPosts, deleteComment, isMe, useFeedState } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
+import { useKeyboardVisible } from '@/lib/keyboard';
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useFeedState();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardVisible();
   const [text, setText] = useState('');
   const list = useRef<ScrollView>(null);
   const post = allPosts(state).find((item) => item.id === id);
@@ -51,6 +53,7 @@ export default function PostScreen() {
         ref={list}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.lg }]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <BackButton />
         <FeedCard item={post} detail />
@@ -61,7 +64,7 @@ export default function PostScreen() {
           <Text color="textSecondary">İlk yorumu sen yaz.</Text>
         ) : (
           comments.map((comment) => {
-            const mine = comment.friend.id === 'me';
+            const mine = isMe(comment.friend.id);
             return (
               <Pressable
                 key={comment.id}
@@ -76,7 +79,7 @@ export default function PostScreen() {
                 }
                 style={styles.comment}
               >
-                <Avatar name={comment.friend.name} size={32} />
+                <Avatar uri={comment.friend.avatarUri} name={comment.friend.name} size={32} />
                 <View style={styles.commentBody}>
                   <View style={styles.commentHead}>
                     <Text variant="label">{mine ? 'Sen' : comment.friend.name}</Text>
@@ -105,7 +108,8 @@ export default function PostScreen() {
         )}
       </ScrollView>
 
-      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+      {/* On the keyboard the home indicator's room is not needed. */}
+      <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
         <TextInput
           value={text}
           onChangeText={setText}
@@ -115,7 +119,8 @@ export default function PostScreen() {
           multiline
           maxLength={500}
           onSubmitEditing={send}
-          blurOnSubmit
+          // Return sends, and the keyboard stays for the next comment.
+          submitBehavior="submit"
           returnKeyType="send"
         />
         <Pressable
@@ -153,9 +158,9 @@ const styles = themed(() => ({
   commentBody: {
     flex: 1,
     gap: 2,
-    padding: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.surface,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   commentHead: {
     flexDirection: 'row',

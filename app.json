@@ -42,6 +42,13 @@
           "photosPermission": "Bookish, kitap kapağını ve sayfa fotoğraflarını eklemen için fotoğraflarına erişir.",
           "cameraPermission": "Bookish, kitap kapağının ya da bir sayfanın fotoğrafını çekmen için kamerayı kullanır."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Bookish, kitap kapağının ya da bir sayfanın fotoğrafını çekmen ve barkod okutman için kamerayı kullanır.",
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

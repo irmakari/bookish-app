@@ -17,6 +17,8 @@ type BookSpineProps = {
   dimmed?: boolean;
   // Someone else's copy: no dust or ribbon, since those are the reader's own.
   borrowed?: boolean;
+  // Whose shelf it stands on, when not the reader's.
+  owner?: string;
   // A post-it stuck to the spine, in its colour.
   note?: string;
   // Replaces opening the book, for other uses of a tap.
@@ -32,6 +34,7 @@ export function BookSpine({
   height,
   dimmed = false,
   borrowed = false,
+  owner,
   note,
   onPress,
   inert = false,
@@ -53,7 +56,7 @@ export function BookSpine({
       return;
     }
     ref.current?.measureInWindow((x, y, measuredWidth, measuredHeight) => {
-      openBook(book, { x, y, width: measuredWidth, height: measuredHeight });
+      openBook(book, { x, y, width: measuredWidth, height: measuredHeight }, owner);
     });
   };
 

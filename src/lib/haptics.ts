@@ -15,6 +15,15 @@ export function tapFeedback() {
   feedback.catch(() => {});
 }
 
+// For something sliding past a notch: books making room for the one in hand.
+export function slideFeedback() {
+  const feedback =
+    Platform.OS === 'android'
+      ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Clock_Tick)
+      : Haptics.selectionAsync();
+  feedback.catch(() => {});
+}
+
 // For something that has been saved.
 export function successFeedback() {
   const feedback =

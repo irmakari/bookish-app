@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { BackButton, Button, Screen, Text } from '@/components/ui';
 import { BookCover } from '@/features/book/BookCover';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
+import { finishFlow } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 
 // Which book the quote is from: the ones being read first.
@@ -32,7 +33,7 @@ export default function QuoteBookScreen() {
             <Pressable
               key={book.id}
               accessibilityRole="button"
-              onPress={() => router.replace({ pathname: '/journal/[id]', params: { id: book.id, add: 'quote' } })}
+              onPress={() => finishFlow({ pathname: '/journal/[id]', params: { id: book.id, add: 'quote' } })}
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <BookCover book={book} width={36} />

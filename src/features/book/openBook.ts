@@ -7,7 +7,8 @@ import type { Book } from '@/data/books';
 export type SpineRect = { x: number; y: number; width: number; height: number };
 
 // Opening takes a book off the shelf; closing puts it back in the same slot.
-export type Opening = { book: Book; from: SpineRect; mode: 'open' | 'close' };
+// `owner` is whose shelf it came off, when not the reader's own.
+export type Opening = { book: Book; from: SpineRect; mode: 'open' | 'close'; owner?: string };
 
 let opening: Opening | null = null;
 // Where each book last left the shelf from, to return it there.
@@ -26,10 +27,10 @@ function subscribe(listener: () => void) {
 }
 
 // Starts the book coming off the shelf. Ignored while another is opening.
-export function openBook(book: Book, from: SpineRect) {
+export function openBook(book: Book, from: SpineRect, owner?: string) {
   if (opening) return;
   lastFrom.set(book.id, from);
-  opening = { book, from, mode: 'open' };
+  opening = { book, from, mode: 'open', owner };
   emit();
 }
 

@@ -38,8 +38,10 @@ export type Book = {
   // Lying flat on the shelf instead of standing, in a short stack.
   lying?: boolean;
   moods?: Mood[];
-  // A photo of the reader's own copy, used instead of the drawn cover.
+  // A photo of the reader's own copy, or the publisher's cover found
+  // online, used instead of the drawn cover.
   coverUri?: string;
+  isbn?: string;
 };
 
 export const books: Book[] = [
@@ -457,7 +459,15 @@ export const discoverBooks: Book[] = [
   discover('nasreddin-hoca', 'Nasreddin Hoca Fıkraları', 'Derleme', 144, '#E9C46A', '#5B3A29', 'banded', 1950, 'İş Bankası Kültür', ['komik', 'hafif']),
 ];
 
-export const catalogue: Book[] = [...books, ...discoverBooks];
+// The shared catalogue: just the books. Whether one is being read, its page
+// and its rating belong to each reader and come from their library.
+export const catalogue: Book[] = [...books, ...discoverBooks].map((book) => ({
+  ...book,
+  status: 'none',
+  page: undefined,
+  rating: undefined,
+  idleDays: 0,
+}));
 
 // The reader's library lays their own state (status, page, rating) and the
 // books they added by hand over the catalogue. It registers itself here so

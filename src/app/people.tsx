@@ -1,46 +1,47 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Avatar, BackButton, Chip, Screen, showToast, Text, TextField } from '@/components/ui';
-import { type Friend, friends } from '@/data/feed';
-import { toggleFollow, useProfile } from '@/features/profile/profileStore';
+import type { Friend } from '@/data/feed';
+import { followsMe, searchPeople, toggleFollow, useFeedState, usePeople } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
 type Tab = 'following' | 'followers' | 'find';
 
-// People without shelves in the mock: they can be followed, not visited.
-const others: Friend[] = [
-  { id: 'deniz-k', name: 'Deniz K.', handle: 'denizkitap' },
-  { id: 'arda', name: 'Arda', handle: 'ardaokuyor' },
-  { id: 'melis', name: 'Melis', handle: 'melisinrafi' },
-  { id: 'baris', name: 'Barış', handle: 'barisvesayfa' },
-  { id: 'ilayda', name: 'İlayda', handle: 'ilaydareads' },
-];
-
-const everyone = [...Object.values(friends), ...others];
-// Who follows the reader back, for the mock.
-const followerIds = ['ece', 'mert', 'zeynep', 'selin', 'arda', 'melis'];
-
 export default function PeopleScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
-  const profile = useProfile();
+  const social = useFeedState();
   const [tab, setTab] = useState<Tab>(params.tab ?? 'following');
   const [query, setQuery] = useState('');
-  const needle = query.trim().toLocaleLowerCase('tr-TR');
+  const [found, setFound] = useState<Friend[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const list =
-    tab === 'following'
-      ? everyone.filter((person) => profile.following.includes(person.id))
-      : tab === 'followers'
-        ? everyone.filter((person) => followerIds.includes(person.id))
-        : everyone.filter(
-            (person) =>
-              !needle ||
-              person.name.toLocaleLowerCase('tr-TR').includes(needle) ||
-              person.handle.includes(needle),
-          );
+  usePeople(tab === 'following' ? social.following : tab === 'followers' ? social.followers : []);
+
+  // Asks the server a moment after typing stops.
+  useEffect(() => {
+    if (tab !== 'find') return;
+    let current = true;
+    const timer = setTimeout(() => {
+      searchPeople(query)
+        .then((people) => {
+          if (!current) return;
+          setFound(people);
+          setFailed(false);
+        })
+        .catch(() => current && setFailed(true));
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query, tab]);
+
+  const known = (ids: string[]) => ids.map((id) => social.people[id]).filter((p): p is Friend => !!p);
+  const list = tab === 'following' ? known(social.following) : tab === 'followers' ? known(social.followers) : found ?? [];
+  const searching = tab === 'find' && found === null && !failed;
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -49,42 +50,53 @@ export default function PeopleScreen() {
         Okurlar
       </Text>
       <View style={styles.tabs}>
-        <Chip label={`Takip ettiklerin · ${profile.following.length}`} selected={tab === 'following'} onPress={() => setTab('following')} />
-        <Chip label={`Takipçiler · ${followerIds.length}`} selected={tab === 'followers'} onPress={() => setTab('followers')} />
+        <Chip label={`Takip ettiklerin · ${social.following.length}`} selected={tab === 'following'} onPress={() => setTab('following')} />
+        <Chip label={`Takipçiler · ${social.followers.length}`} selected={tab === 'followers'} onPress={() => setTab('followers')} />
         <Chip label="Bul" icon="search" selected={tab === 'find'} onPress={() => setTab('find')} />
       </View>
 
       {tab === 'find' ? (
         <TextField value={query} onChangeText={setQuery} placeholder="İsim ya da kullanıcı adı" autoCapitalize="none" autoCorrect={false} />
       ) : null}
+      {tab === 'find' && !query.trim() && found?.length ? (
+        <Text variant="label" color="textSecondary">
+          Yeni katılanlar
+        </Text>
+      ) : null}
 
-      {list.length === 0 ? (
+      {searching ? (
+        <ActivityIndicator color={colors.textSecondary} />
+      ) : failed ? (
+        <Text color="textSecondary">Okurlar yüklenemedi. İnternetini kontrol et.</Text>
+      ) : list.length === 0 ? (
         <Text color="textSecondary">
           {tab === 'following'
             ? 'Henüz kimseyi takip etmiyorsun. “Bul” sekmesinden okurlar keşfet.'
             : tab === 'find'
-              ? 'Bu isimde bir okur bulunamadı.'
+              ? query.trim()
+                ? 'Bu isimde bir okur bulunamadı.'
+                : 'Henüz başka okur yok. Arkadaşlarını Bookish’e davet et.'
               : 'Henüz takipçin yok.'}
         </Text>
       ) : (
         <View style={styles.list}>
           {list.map((person) => {
-            const following = profile.following.includes(person.id);
-            const hasShelf = !!friends[person.id];
+            const following = social.following.includes(person.id);
             return (
               <View key={person.id} style={styles.row}>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={!hasShelf}
                   onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
                   style={styles.person}
                 >
-                  <Avatar name={person.name} size={44} />
+                  <Avatar uri={person.avatarUri} name={person.name} size={44} />
                   <View style={styles.personText}>
-                    <Text variant="bodyStrong">{person.name}</Text>
-                    <Text variant="small" color="textSecondary">
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {person.name}
+                    </Text>
+                    <Text variant="small" color="textSecondary" numberOfLines={1}>
                       @{person.handle}
-                      {followerIds.includes(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}
+                      {followsMe(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}
                     </Text>
                   </View>
                 </Pressable>
@@ -92,13 +104,13 @@ export default function PeopleScreen() {
                   accessibilityRole="button"
                   onPress={() => {
                     tapFeedback();
-                    toggleFollow(person.id);
+                    toggleFollow(person);
                     showToast(following ? `${person.name} takipten çıkarıldı` : `${person.name} takip ediliyor`);
                   }}
                   style={[styles.follow, following && styles.following]}
                 >
                   <Text variant="label" color={following ? 'text' : 'textOnAccent'}>
-                    {following ? 'Takiptesin' : 'Takip et'}
+                    {following ? 'Takiptesin' : followsMe(person.id) ? 'Geri takip et' : 'Takip et'}
                   </Text>
                 </Pressable>
               </View>
@@ -123,16 +135,16 @@ const styles = themed(() => ({
     gap: spacing.sm,
   },
   list: {
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   person: {
     flex: 1,

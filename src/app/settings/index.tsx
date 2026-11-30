@@ -2,21 +2,36 @@ import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
-import { BackButton, Button, Chip, confirm, Icon, type IconName, Screen, Sheet, showToast, Text } from '@/components/ui';
-import { resetFeed } from '@/features/feed/feedStore';
-import { resetPostIts } from '@/features/feed/postitStore';
-import { resetLibrary } from '@/features/library/libraryStore';
-import { resetDust } from '@/features/shelf/dustStore';
-import { resetProfile, updateProfile, useProfile } from '@/features/profile/profileStore';
-import { resetShelf } from '@/features/shelf/shelfStore';
+import { BackButton, Button, confirm, Icon, type IconName, Screen, Sheet, showToast, Text } from '@/components/ui';
+import { deleteAccount, signOut } from '@/features/auth/authApi';
+import { useFeedState } from '@/features/feed/feedStore';
+import { updateProfile, useProfile } from '@/features/profile/profileStore';
 import { setTheme, useTheme } from '@/features/theme';
 import { tapFeedback } from '@/lib/haptics';
-import { colors, radii, spacing, themed } from '@/theme';
+import { colors, radii, spacing, themed, themeLabel, themeNames, themes } from '@/theme';
 
 export default function SettingsScreen() {
   const profile = useProfile();
+  const social = useFeedState();
   const theme = useTheme();
   const [importing, setImporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // For good: the account and everything under it. Once gone, the sign-in
+  // screen takes over on its own.
+  const removeAccount = async () => {
+    if (deleting) return;
+    const sure = await confirm(
+      'Hesabın silinsin mi?',
+      'Rafın, notların, alıntıların, defterin, okuma seansların, gönderilerin ve takipleşmelerin kalıcı olarak silinir. Bu geri alınamaz.',
+      'Hesabı sil',
+    );
+    if (!sure) return;
+    setDeleting(true);
+    const result = await deleteAccount();
+    setDeleting(false);
+    showToast(result.ok ? 'Hesabın silindi' : result.message);
+  };
 
   const goal = (by: number) => {
     tapFeedback();
@@ -35,7 +50,7 @@ export default function SettingsScreen() {
 
       <Group title="Hesap">
         <Row icon="profile" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
-        <Row icon="friends" label="Takip ettiklerin" detail={String(profile.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
+        <Row icon="friends" label="Takip ettiklerin" detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
       </Group>
 
       <Group title="Okuma">
@@ -61,9 +76,34 @@ export default function SettingsScreen() {
       </Group>
 
       <Group title="Görünüm">
-        <View style={[styles.row, styles.chips]}>
-          <Chip label="Kâğıt" icon="sun" selected={theme === 'paper'} onPress={() => setTheme('paper')} />
-          <Chip label="Gece okuması" icon="moon" selected={theme === 'night'} onPress={() => setTheme('night')} />
+        <View style={styles.themeGrid}>
+          {themeNames.map((name) => {
+            const selected = theme === name;
+            const t = themes[name].colors;
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={themeLabel[name]}
+                onPress={() => setTheme(name)}
+                style={[styles.themeTile, selected && styles.themeTileOn]}
+              >
+                {/* A tiny shelf in the theme's own colours. */}
+                <View style={[styles.themePreview, { backgroundColor: t.background }]}>
+                  <View style={[styles.themeCase, { backgroundColor: t.caseBack, borderColor: t.caseFrame }]}>
+                    {['#8E2F2A', '#E9C46A', '#4F6D8A', '#5E8C8A'].map((spine, i) => (
+                      <View key={spine} style={[styles.themeSpine, { backgroundColor: spine, height: 22 + (i % 2) * 6 }]} />
+                    ))}
+                  </View>
+                  <View style={[styles.themeDot, { backgroundColor: t.accent }]} />
+                </View>
+                <Text variant="label" color={selected ? 'text' : 'textSecondary'}>
+                  {themeLabel[name]}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </Group>
 
@@ -90,21 +130,6 @@ export default function SettingsScreen() {
 
       <Group title="Veriler">
         <Row icon="share" label="Goodreads’ten içe aktar" onPress={() => setImporting(true)} />
-        <Row
-          icon="close"
-          label="Prototip verilerini sıfırla"
-          danger
-          onPress={async () => {
-            if (!(await confirm('Her şey sıfırlansın mı?', 'Raf düzenin, notların, eklediğin kitaplar ve gönderilerin ilk hâline döner.', 'Sıfırla'))) return;
-            resetLibrary();
-            resetShelf();
-            resetFeed();
-            resetPostIts();
-            resetDust();
-            resetProfile();
-            showToast('Prototip ilk hâline döndü');
-          }}
-        />
       </Group>
 
       <Group title="Bookish">
@@ -114,11 +139,13 @@ export default function SettingsScreen() {
           label="Çıkış yap"
           danger
           onPress={async () => {
-            if (await confirm('Çıkış yapılsın mı?', 'Hesap sistemi bağlandığında bu cihazdan çıkış yapılır.', 'Çıkış yap')) {
-              showToast('Giriş sistemi bağlanınca çalışacak');
+            if (await confirm('Çıkış yapılsın mı?', 'Bu cihazdan hesabından çıkış yapılır.', 'Çıkış yap')) {
+              const result = await signOut();
+              if (!result.ok) showToast(result.message);
             }
           }}
         />
+        <Row icon="close" label={deleting ? 'Hesap siliniyor…' : 'Hesabı sil'} danger onPress={deleting ? undefined : removeAccount} />
       </Group>
 
       <Sheet visible={importing} onClose={() => setImporting(false)} title="Goodreads’ten içe aktar">
@@ -228,6 +255,53 @@ const styles = themed(() => ({
   },
   chips: {
     gap: spacing.sm,
+  },
+  themeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  themeTile: {
+    width: '47%',
+    gap: spacing.sm,
+    alignItems: 'center',
+    padding: spacing.sm,
+    borderRadius: radii.control,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  themeTileOn: {
+    borderColor: colors.accent,
+  },
+  themePreview: {
+    alignSelf: 'stretch',
+    height: 72,
+    borderRadius: radii.control - 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeCase: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 2,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    borderWidth: 3,
+    borderRadius: 4,
+  },
+  themeSpine: {
+    width: 7,
+    borderTopLeftRadius: 1,
+    borderTopRightRadius: 1,
+  },
+  themeDot: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
   },
   rowText: {
     flex: 1,

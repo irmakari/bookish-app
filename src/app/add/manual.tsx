@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { addCustomBook, type Entry, newId, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { BookSpine } from '@/features/shelf/BookSpine';
 import { successFeedback } from '@/lib/haptics';
+import { finishFlow, useConfirmLeave } from '@/lib/navigation';
 import { colors, isDarkColor, radii, spacing, themed } from '@/theme';
 
 const spines = ['#8E2F2A', '#2E4A3B', '#1F2A36', '#C8A15A', '#5E8C8A', '#B5485D', '#3A2E4F', '#D9822B', '#E8E4DA', '#7D5A3C'];
@@ -74,6 +75,15 @@ export default function ManualAddScreen() {
     if (!result.canceled && result.assets[0]) setCover(result.assets[0].uri);
   };
 
+  // A half-filled form is not thrown away by a stray swipe.
+  const typed =
+    title.trim() !== (params.title ?? '').trim() || !!author.trim() || !!pages || !!publisher.trim() || !!year || cover !== params.coverUri;
+  const allowLeave = useConfirmLeave(typed, {
+    title: 'Kitap eklenmedi',
+    message: 'Çıkarsan yazdığın bilgiler kaybolur.',
+    confirmLabel: 'Çık',
+  });
+
   const save = () => {
     setTried(true);
     if (!valid) return;
@@ -81,7 +91,8 @@ export default function ManualAddScreen() {
     addCustomBook({ ...draft, id }, status);
     successFeedback();
     showToast('Rafına eklendi');
-    router.replace({ pathname: '/book/[id]', params: { id } });
+    allowLeave();
+    finishFlow({ pathname: '/book/[id]', params: { id } });
   };
 
   return (
@@ -123,7 +134,8 @@ export default function ManualAddScreen() {
                 setStatus(twin.id, status);
                 showToast('Rafına eklendi');
               }
-              router.replace({ pathname: '/book/[id]', params: { id: twin.id } });
+              allowLeave();
+              finishFlow({ pathname: '/book/[id]', params: { id: twin.id } });
             }}
           />
         </View>

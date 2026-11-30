@@ -3,10 +3,10 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import {
+  BackButton,
   Button,
   Chip,
   Icon,
-  IconButton,
   Screen,
   Sheet,
   showToast,
@@ -21,6 +21,7 @@ import { FeedCard } from '@/features/feed/FeedCard';
 import { me, publish } from '@/features/feed/feedStore';
 import { myBooks, setPage, setRating, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback } from '@/lib/haptics';
+import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 
 type Kind = 'quote' | 'review' | 'update';
@@ -69,8 +70,16 @@ export default function ComposeScreen() {
     return { ...base, kind: 'update', book, page: pageNumber, text: text || '…' };
   }, [book, kind, pageNumber, text, rating]);
 
+  // Whatever was written is lost on leaving, so leaving asks first.
+  const allowLeave = useConfirmLeave(text.trim() !== (startQuote?.text ?? '').trim(), {
+    title: 'Gönderi paylaşılmadı',
+    message: 'Çıkarsan yazdıkların kaybolur.',
+    confirmLabel: 'Çık',
+  });
+
   const share = () => {
     if (!book || problem) return;
+    allowLeave();
     if (kind === 'quote') publish({ kind, book, page: pageNumber, quote: text.trim() });
     if (kind === 'review') {
       publish({ kind, book, rating: rating ?? 0, review: text.trim() });
@@ -88,9 +97,9 @@ export default function ComposeScreen() {
 
   return (
     <View style={styles.root}>
-      <Screen scroll contentStyle={styles.content} edges={['top', 'bottom']}>
+      <Screen scroll contentStyle={styles.content}>
         <View style={styles.header}>
-          <IconButton icon="close" label="Vazgeç" onPress={() => (router.canGoBack() ? router.back() : router.replace('/feed'))} />
+          <BackButton onPress={() => goBack('/feed')} />
           <Text variant="subheading">Gönderi paylaş</Text>
           <View style={{ width: 40 }} />
         </View>
@@ -262,9 +271,10 @@ const styles = themed(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.surface,
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
   },
   bookPlaceholder: {
     width: 44,

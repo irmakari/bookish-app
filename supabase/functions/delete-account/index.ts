@@ -1,0 +1,101 @@
+// Deletes the signed-in reader's account for good. Their files go first
+// (avatar, journal photos, cover photos nobody else needs), then the account
+// itself, which takes every row under it along (on delete cascade). If a
+// file cannot be removed the account is left as it is, so asking again
+// finishes the job instead of leaving files behind with no owner.
+//
+// Runs with the service role (SUPABASE_SERVICE_ROLE_KEY, set by Supabase
+// for every function), which the app never sees. The caller is known only
+// from their own sign-in token.
+
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const PAGE = 1000;
+
+// Every file under a folder, however deep. Storage lists one level at a
+// time; a folder comes back as an entry without an id.
+async function filesUnder(admin: SupabaseClient, bucket: string, folder: string): Promise<string[]> {
+  const paths: string[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await admin.storage.from(bucket).list(folder, { limit: PAGE, offset });
+    if (error) throw error;
+    for (const item of data) {
+      const path = `${folder}/${item.name}`;
+      if (item.id === null) paths.push(...(await filesUnder(admin, bucket, path)));
+      else paths.push(path);
+    }
+    if (data.length < PAGE) return paths;
+  }
+}
+
+async function remove(admin: SupabaseClient, bucket: string, paths: string[]) {
+  for (let start = 0; start < paths.length; start += PAGE) {
+    const { error } = await admin.storage.from(bucket).remove(paths.slice(start, start + PAGE));
+    if (error) throw error;
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return json({ error: 'unauthorized' }, 401);
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: auth, error: authError } = await admin.auth.getUser(token);
+  if (authError || !auth.user) return json({ error: 'unauthorized' }, 401);
+  const uid = auth.user.id;
+
+  try {
+    // Their own pictures: the avatar and every journal photo.
+    for (const bucket of ['avatars', 'journal']) {
+      await remove(admin, bucket, await filesUnder(admin, bucket, uid));
+    }
+
+    // Cover photos belong to the books they added by hand, and those books
+    // stay in the shared catalogue. A cover stays while someone else still
+    // has that book on their shelf; every other file in their folder goes.
+    const { data: added, error: addedError } = await admin
+      .from('books')
+      .select('id, cover_path')
+      .eq('created_by', uid)
+      .not('cover_path', 'is', null);
+    if (addedError) throw addedError;
+
+    const ids = added.map((book) => book.id as string);
+    const shared = new Set<string>();
+    if (ids.length) {
+      const { data: others, error: othersError } = await admin
+        .from('user_books')
+        .select('book_id')
+        .in('book_id', ids)
+        .neq('user_id', uid);
+      if (othersError) throw othersError;
+      for (const row of others) shared.add(row.book_id as string);
+    }
+
+    const keep = new Set(added.filter((book) => shared.has(book.id)).map((book) => book.cover_path as string));
+    await remove(admin, 'covers', (await filesUnder(admin, 'covers', uid)).filter((path) => !keep.has(path)));
+
+    // Books whose cover is gone no longer point at it.
+    const orphaned = added.filter((book) => !shared.has(book.id)).map((book) => book.id as string);
+    if (orphaned.length) {
+      const { error } = await admin.from('books').update({ cover_path: null }).in('id', orphaned);
+      if (error) throw error;
+    }
+
+    const { error: deleteError } = await admin.auth.admin.deleteUser(uid);
+    if (deleteError) throw deleteError;
+  } catch (error) {
+    console.error('delete-account', uid, error);
+    return json({ error: 'failed' }, 500);
+  }
+
+  return json({ ok: true });
+});

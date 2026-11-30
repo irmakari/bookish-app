@@ -10,10 +10,10 @@ import {
   classics,
   forYou,
   type MoodFilter,
-  risingWithFriends,
   search,
 } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
+import { readingWithFriends, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 
@@ -29,6 +29,8 @@ const moods: { value: MoodFilter; label: string }[] = [
 const open = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 
 export default function DiscoverScreen() {
+  const social = useFeedState();
+  const rising = readingWithFriends(social);
   useLibrary();
   const [query, setQuery] = useState('');
   const [mood, setMood] = useState<MoodFilter | null>(null);
@@ -143,15 +145,16 @@ export default function DiscoverScreen() {
             ) : null}
           </View>
 
+          {rising.length ? (
           <View style={styles.section}>
-            <Text variant="subheading">Arkadaşlarında yükselen</Text>
+            <Text variant="subheading">Arkadaşların şu an okuyor</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.bleed}
               contentContainerStyle={styles.rail}
             >
-              {risingWithFriends.map((entry) => (
+              {rising.map((entry) => (
                 <Pressable
                   key={entry.book.id}
                   accessibilityRole="button"
@@ -177,6 +180,7 @@ export default function DiscoverScreen() {
               ))}
             </ScrollView>
           </View>
+          ) : null}
 
           <View style={styles.section}>
             <View>

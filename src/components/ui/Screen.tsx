@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useState } from 'react';
-import { RefreshControl, type StyleProp, View, type ViewStyle } from 'react-native';
+import { Platform, RefreshControl, type StyleProp, View, type ViewStyle } from 'react-native';
 // Gesture handler's own scroll view, so a hold-and-drag inside it (rearranging
 // the shelf) can take over from scrolling.
 import { ScrollView } from 'react-native-gesture-handler';
@@ -53,6 +53,11 @@ export function Screen({
           ref={scrollRef}
           contentContainerStyle={[contentColumn, padding, styles.scrollContent, contentStyle]}
           keyboardShouldPersistTaps="handled"
+          // The keyboard never covers the field being typed in: the page
+          // gains room under it and scrolls the field into view. Dragging the
+          // page down pulls the keyboard away with the finger.
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={false}
           refreshControl={

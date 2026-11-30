@@ -1,5 +1,5 @@
-import { forwardRef } from 'react';
-import { TextInput, type TextInputProps, View } from 'react-native';
+import { forwardRef, useId } from 'react';
+import { InputAccessoryView, Keyboard, Platform, Pressable, TextInput, type TextInputProps, View } from 'react-native';
 
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 
@@ -16,6 +16,13 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   { label, hint, error = false, multiline, style, ...rest },
   ref,
 ) {
+  // iOS number pads have no return key, so nothing would put the keyboard
+  // away. A thin bar above them carries a "Bitti" for that.
+  const accessoryId = `field-${useId()}`;
+  const needsDone =
+    Platform.OS === 'ios' &&
+    !multiline &&
+    (rest.keyboardType === 'number-pad' || rest.keyboardType === 'decimal-pad' || rest.keyboardType === 'phone-pad');
   return (
     <View style={styles.root}>
       {label ? (
@@ -29,6 +36,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         multiline={multiline}
         // A one-line field gets the system's clear button while typing.
         clearButtonMode={multiline || rest.keyboardType === 'number-pad' ? 'never' : 'while-editing'}
+        inputAccessoryViewID={needsDone ? accessoryId : undefined}
         {...rest}
         style={[styles.input, multiline && styles.multiline, error && styles.error, style]}
       />
@@ -36,6 +44,22 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         <Text variant="caption" color={error ? 'danger' : 'textMuted'}>
           {hint}
         </Text>
+      ) : null}
+      {needsDone ? (
+        <InputAccessoryView nativeID={accessoryId}>
+          <View style={styles.accessory}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Klavyeyi kapat"
+              onPress={() => Keyboard.dismiss()}
+              hitSlop={spacing.sm}
+            >
+              <Text variant="label" color="accent">
+                Bitti
+              </Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
       ) : null}
     </View>
   );
@@ -66,5 +90,14 @@ const styles = themed(() => ({
   },
   error: {
     borderColor: colors.danger,
+  },
+  accessory: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
 }));

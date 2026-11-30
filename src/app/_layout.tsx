@@ -6,18 +6,35 @@ import { Fragment, useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ToastHost } from '@/components/ui';
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { BookOpenHost } from '@/features/book/BookOpenHost';
+import { useServerProfile } from '@/features/profile/profileStore';
 // Registers the reader's library over the catalogue before any screen reads it.
-import '@/features/library/libraryStore';
+import { useLibrarySync } from '@/features/library/libraryStore';
+import { useSocialSync } from '@/features/feed/feedStore';
 import { useTheme } from '@/features/theme';
 import { colors, fontAssets, isDarkTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <RootNavigator />
+    </AuthProvider>
+  );
+}
+
+function RootNavigator() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const theme = useTheme();
-  const ready = fontsLoaded || !!fontError;
+  const { session, loading } = useAuth();
+  useServerProfile(session?.user.id ?? null);
+  useLibrarySync(session?.user.id ?? null);
+  useSocialSync(session?.user.id ?? null);
+  // The splash stays until we know which side of sign-in to show.
+  const ready = (fontsLoaded || !!fontError) && !loading;
+  const signedIn = session !== null;
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -30,7 +47,20 @@ export default function RootLayout() {
       {/* Styles are read as screens draw, so a new theme redraws every screen. */}
       <Fragment key={theme}>
         <StatusBar style={isDarkTheme() ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+            // Every page can be left with the iOS edge swipe, and the keyboard
+            // goes down with the page instead of hanging over the one below.
+            gestureEnabled: true,
+            keyboardHandlingEnabled: true,
+          }}
+        >
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           {/* Opened from the shelf, the book animates itself; the page just appears under it. */}
           <Stack.Screen
@@ -38,27 +68,31 @@ export default function RootLayout() {
             options={({ route }) => {
               const fromShelf = (route.params as { from?: string } | undefined)?.from === 'shelf';
               // From the shelf the book closes itself on the way back, so the
-              // system's edge swipe (which would skip that) is replaced by
-              // swiping the open book.
+              // system's edge swipe (which would skip that) is replaced by the
+              // page's own edge swipe and by swiping the open book.
               return { animation: fromShelf ? 'none' : 'default', gestureEnabled: !fromShelf };
             }}
           />
-          <Stack.Screen name="add/index" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="add/index" />
           <Stack.Screen name="calendar" />
+          <Stack.Screen name="gallery" />
           <Stack.Screen name="friend/[id]" />
-          <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="compose" />
           <Stack.Screen name="post/[id]" />
-          <Stack.Screen name="session/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+          {/* Full-page moments fade in, but are ordinary pages underneath, so
+              the edge swipe takes the reader back like everywhere else. */}
+          <Stack.Screen name="session/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="quote-card" options={{ presentation: 'modal' }} />
           <Stack.Screen name="add/search" />
-          <Stack.Screen name="add/scan" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="add/scan" />
           <Stack.Screen name="add/manual" />
           <Stack.Screen name="add/quote" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/profile" />
           <Stack.Screen name="people" />
-          <Stack.Screen name="journal/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-          <Stack.Screen name="wrapped" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+          <Stack.Screen name="journal/[id]" options={{ animation: 'fade' }} />
+          <Stack.Screen name="wrapped" options={{ animation: 'fade' }} />
+          </Stack.Protected>
         </Stack>
         <BookOpenHost />
         <ToastHost />

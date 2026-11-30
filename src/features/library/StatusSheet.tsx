@@ -48,8 +48,8 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
               }}
               style={({ pressed }) => [styles.row, selected && styles.selected, pressed && styles.pressed]}
             >
-              <View style={[styles.icon, selected && styles.iconSelected]}>
-                <Icon name={option.icon} size={18} color={selected ? 'textOnAccent' : 'text'} />
+              <View style={styles.icon}>
+                <Icon name={option.icon} size={20} color={selected ? 'accent' : 'text'} />
               </View>
               <View style={styles.text}>
                 <Text variant="bodyStrong">{statusLabel[option.status]}</Text>
@@ -85,15 +85,9 @@ const styles = themed(() => ({
     backgroundColor: colors.surfacePressed,
   },
   icon: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.pill,
-    backgroundColor: colors.highlight,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconSelected: {
-    backgroundColor: colors.accent,
   },
   text: {
     flex: 1,

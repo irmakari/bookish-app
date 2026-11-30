@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { BackButton, Button, Icon, Screen, showToast, Text, TextField } from '@/components/ui';
 import { type Book, catalogue } from '@/data/books';
@@ -8,13 +8,42 @@ import { search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
 import { useLibrary } from '@/features/library/libraryStore';
 import { StatusSheet } from '@/features/library/StatusSheet';
+import { searchBooks } from '@/lib/bookSearch';
+import { finishFlow } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+
+// Same book whatever the edition: title and first author, loosely.
+const sameBook = (a: Book, b: Book) =>
+  a.title.toLocaleLowerCase('tr-TR') === b.title.toLocaleLowerCase('tr-TR') &&
+  a.author.split(',')[0].trim().toLocaleLowerCase('tr-TR') === b.author.split(',')[0].trim().toLocaleLowerCase('tr-TR');
 
 export default function AddSearchScreen() {
   const library = useLibrary();
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState<Book | null>(null);
-  const results = query.trim() ? search(query) : [];
+  const trimmed = query.trim();
+  const [online, setOnline] = useState<{ query: string; books: Book[] } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  // Asks the book databases once typing pauses.
+  useEffect(() => {
+    if (trimmed.length < 2) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      searchBooks(trimmed)
+        .then((books) => current && setOnline({ query: trimmed, books }))
+        .catch(() => current && setFailed(trimmed));
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [trimmed]);
+
+  const local = trimmed ? search(query) : [];
+  const fresh = online?.query === trimmed ? online.books : [];
+  const results = [...local, ...fresh.filter((book) => !local.some((own) => sameBook(own, book)))];
+  const searching = trimmed.length >= 2 && online?.query !== trimmed && failed !== trimmed;
   // Before typing, a few popular picks to tap straight away.
   const popular = catalogue.filter((book) => !library.entries[book.id]).slice(0, 6);
   const list = query.trim() ? results : popular;
@@ -40,7 +69,7 @@ export default function AddSearchScreen() {
 
         {query.trim() ? (
           <Text variant="label" color="textSecondary">
-            {results.length ? `${results.length} sonuç` : 'Sonuç yok'}
+            {results.length ? `${results.length} sonuç` : searching ? 'Aranıyor…' : 'Sonuç yok'}
           </Text>
         ) : (
           <Text variant="label" color="textSecondary">
@@ -64,7 +93,7 @@ export default function AddSearchScreen() {
                     {book.title}
                   </Text>
                   <Text variant="small" color="textSecondary" numberOfLines={1}>
-                    {book.author} · {book.pages} sayfa
+                    {[book.author, book.publisher, book.year ? String(book.year) : ''].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 {owned ? (
@@ -84,7 +113,14 @@ export default function AddSearchScreen() {
           })}
         </View>
 
-        {query.trim() ? (
+        {searching ? <ActivityIndicator color={colors.textSecondary} /> : null}
+        {failed === trimmed ? (
+          <Text variant="small" color="textSecondary">
+            Kitap veritabanına ulaşılamadı. İnternetini kontrol et; aradığını elle de ekleyebilirsin.
+          </Text>
+        ) : null}
+
+        {query.trim() && !searching ? (
           <View style={styles.missing}>
             <Text variant="bodyStrong">Aradığını bulamadın mı?</Text>
             <Text variant="small" color="textSecondary">
@@ -93,7 +129,7 @@ export default function AddSearchScreen() {
             <Button
               variant="secondary"
               label="Elle ekle"
-              onPress={() => router.replace({ pathname: '/add/manual', params: { title: query.trim() } })}
+              onPress={() => router.push({ pathname: '/add/manual', params: { title: query.trim() } })}
             />
           </View>
         ) : null}
@@ -105,7 +141,7 @@ export default function AddSearchScreen() {
         onPicked={() => {
           const added = adding;
           showToast('Rafına eklendi');
-          if (added) router.replace({ pathname: '/book/[id]', params: { id: added.id } });
+          if (added) finishFlow({ pathname: '/book/[id]', params: { id: added.id } });
         }}
       />
     </View>
@@ -125,16 +161,16 @@ const styles = themed(() => ({
     marginTop: -spacing.md,
   },
   list: {
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   rowPressed: {
     backgroundColor: colors.surfacePressed,

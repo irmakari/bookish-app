@@ -1,7 +1,6 @@
 import { libraryState, myBooks } from '@/features/library/libraryStore';
 
 import { type Book, bookById, catalogue, discoverBooks, type Mood } from './books';
-import { type Friend, friends } from './feed';
 
 // Every suggestion says why, from a fixed template filled with the reader's
 // own data. Book titles are followed by "kitabı" so no suffix ever has to be
@@ -36,15 +35,6 @@ export function forYou(): Suggestion[] {
   }
   return out;
 }
-
-// Books moving up among the people the reader follows this week.
-export const risingWithFriends: { book: Book; readers: Friend[] }[] = [
-  { book: book('korluk'), readers: [friends.ece, friends.mert, friends.selin] },
-  { book: book('ince-memed'), readers: [friends.can, friends.zeynep] },
-  { book: book('mai-ve-siyah'), readers: [friends.selin, friends.ece] },
-  { book: book('fareler-ve-insanlar'), readers: [friends.mert] },
-  { book: book('bulbulu-oldurmek'), readers: [friends.zeynep] },
-];
 
 // What readers in the city are on this week, with how many.
 export const cityThisWeek: { book: Book; readers: number; change: number }[] = [

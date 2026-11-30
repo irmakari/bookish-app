@@ -27,6 +27,7 @@ import {
 } from '@/features/library/libraryStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
+import { goBack } from '@/lib/navigation';
 
 const GAP = 18;
 const papers: Paper[] = ['cream', 'lined', 'grid', 'kraft'];
@@ -92,7 +93,7 @@ export default function JournalScreen() {
       <View style={[styles.root, { paddingTop: insets.top + spacing.lg, paddingHorizontal: spacing.screen }]}>
         <Text variant="heading">Bu kitabın defteri yok</Text>
         <Text color="textSecondary">Kitabı rafına ekleyince defteri açılır.</Text>
-        <Button label="Geri dön" onPress={() => router.back()} />
+        <Button label="Geri dön" onPress={() => goBack()} />
       </View>
     );
   }
@@ -486,10 +487,7 @@ const styles = themed(() => ({
     backgroundColor: colors.surface,
   },
   addIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.pill,
-    backgroundColor: colors.highlight,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },

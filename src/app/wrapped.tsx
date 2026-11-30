@@ -17,7 +17,7 @@ import type { Book } from '@/data/books';
 import { monthNames, weekdayInitials, weekdayNames, YEAR, yearInBooks } from '@/data/readingLog';
 import { BookCover } from '@/features/book/BookCover';
 import { tapFeedback } from '@/lib/haptics';
-import { fonts, radii, spacing } from '@/theme';
+import { colors, fonts, radii, spacing } from '@/theme';
 
 // How long each card stays before the next, unless tapped on.
 const CARD_MS = 6000;
@@ -104,21 +104,41 @@ function withOpacity(hex: string, alpha: number) {
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
-const CREAM = '#FBF7F0';
-const INK = '#2A1F1A';
+const CREAM = '#FBFAF6';
+const INK = '#1F2422';
 
 function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
   const cards: Card[] = [];
 
+  // Nothing finished yet: one gentle card instead of a story of zeros.
+  if (year.finished.length === 0) {
+    return [
+      {
+        background: colors.brand,
+        ink: CREAM,
+        soft: colors.brandSoft,
+        body: (
+          <View style={styles.center}>
+            <Text style={[styles.eyebrow, { color: colors.brandSoft }]}>Okuma yılın</Text>
+            <Text style={[styles.giant, { color: CREAM }]}>{YEAR}</Text>
+            <Text style={[styles.lead, { color: colors.brandSoft, textAlign: 'center' }]}>
+              İlk kitabını bitirdiğinde yılın özeti burada birikmeye başlar.
+            </Text>
+          </View>
+        ),
+      },
+    ];
+  }
+
   cards.push({
-    background: '#5B3A29',
+    background: colors.brand,
     ink: CREAM,
-    soft: '#D8C2A5',
+    soft: colors.brandSoft,
     body: (
       <View style={styles.center}>
-        <Text style={[styles.eyebrow, { color: '#D8C2A5' }]}>Okuma yılın</Text>
+        <Text style={[styles.eyebrow, { color: colors.brandSoft }]}>Okuma yılın</Text>
         <Text style={[styles.giant, { color: CREAM }]}>{YEAR}</Text>
-        <Text style={[styles.lead, { color: '#EADBC6' }]}>
+        <Text style={[styles.lead, { color: colors.brandSoft }]}>
           Bir yıl, {year.finished.length} kitap ve sayısız sayfa. Hadi birlikte bakalım.
         </Text>
         <Spines books={year.palette} board="#3A281E" />
@@ -127,20 +147,20 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
   });
 
   cards.push({
-    background: '#D8C2A5',
+    background: colors.brandSoft,
     ink: INK,
-    soft: '#5B3A29',
+    soft: colors.brand,
     body: (
       <View style={styles.stack}>
-        <Text style={[styles.eyebrow, { color: '#5B3A29' }]}>Bu yıl bitirdiğin</Text>
+        <Text style={[styles.eyebrow, { color: colors.brand }]}>Bu yıl bitirdiğin</Text>
         <Text style={[styles.huge, { color: INK }]}>{year.finished.length}</Text>
         <Text style={[styles.headline, { color: INK }]}>kitap</Text>
         <View style={styles.rows}>
-          <Fact ink={INK} soft="#5B3A29" value={year.pages.toLocaleString('tr-TR')} label="sayfa çevirdin" />
-          <Fact ink={INK} soft="#5B3A29" value={`${year.hours} saat`} label="okumaya ayırdın" />
-          <Fact ink={INK} soft="#5B3A29" value={`${year.readingDays} gün`} label="elinde bir kitap vardı" />
+          <Fact ink={INK} soft={colors.brand} value={year.pages.toLocaleString('tr-TR')} label="sayfa çevirdin" />
+          <Fact ink={INK} soft={colors.brand} value={`${year.hours} saat`} label="okumaya ayırdın" />
+          <Fact ink={INK} soft={colors.brand} value={`${year.readingDays} gün`} label="elinde bir kitap vardı" />
         </View>
-        <Text style={[styles.small, { color: '#5B3A29' }]}>
+        <Text style={[styles.small, { color: colors.brand }]}>
           {year.hours} saat, aşağı yukarı {Math.round(year.hours / 2)} film eder. Sen kitapları seçtin.
         </Text>
       </View>
@@ -148,12 +168,12 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
   });
 
   cards.push({
-    background: '#2C1E16',
+    background: colors.caseBackDeep,
     ink: CREAM,
-    soft: '#C6B09C',
+    soft: colors.brandMuted,
     body: (
       <View style={styles.stack}>
-        <Text style={[styles.eyebrow, { color: '#C6B09C' }]}>Rafının renkleri</Text>
+        <Text style={[styles.eyebrow, { color: colors.brandMuted }]}>Rafının renkleri</Text>
         <Text style={[styles.headline, { color: CREAM }]}>Bu yıl rafına bunlar dizildi</Text>
         <View style={styles.spacer} />
         <Spines books={year.palette} board="#1A120D" tall />
@@ -162,21 +182,21 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
             <View key={book.id} style={[styles.swatch, { backgroundColor: book.spine }]} />
           ))}
         </View>
-        <Text style={[styles.small, { color: '#C6B09C' }]}>Bitirdiğin her kitabın sırtı, bitirdiğin sırayla.</Text>
+        <Text style={[styles.small, { color: colors.brandMuted }]}>Bitirdiğin her kitabın sırtı, bitirdiğin sırayla.</Text>
       </View>
     ),
   });
 
   const most = Math.max(...year.byMonth, 1);
   cards.push({
-    background: '#F4EDE2',
+    background: '#F7F5EF',
     ink: INK,
-    soft: '#7A6152',
+    soft: colors.brand,
     body: (
       <View style={styles.stack}>
-        <Text style={[styles.eyebrow, { color: '#7A6152' }]}>En çok okuduğun ay</Text>
+        <Text style={[styles.eyebrow, { color: colors.brand }]}>En çok okuduğun ay</Text>
         <Text style={[styles.headline, { color: INK }]}>{monthNames[year.topMonth]}</Text>
-        <Text style={[styles.lead, { color: '#7A6152' }]}>
+        <Text style={[styles.lead, { color: colors.brand }]}>
           {year.byMonth[year.topMonth].toLocaleString('tr-TR')} sayfa. Yılın en yoğun ayı.
         </Text>
         <View style={styles.spacer} />
@@ -188,11 +208,11 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
                   styles.chartBar,
                   {
                     height: Math.max(4, (pages / most) * 200),
-                    backgroundColor: month === year.topMonth ? '#5B3A29' : '#D8C2A5',
+                    backgroundColor: month === year.topMonth ? colors.brand : colors.brandSoft,
                   },
                 ]}
               />
-              <Text style={[styles.chartLabel, { color: '#7A6152' }]}>{monthNames[month].slice(0, 1)}</Text>
+              <Text style={[styles.chartLabel, { color: colors.brand }]}>{monthNames[month].slice(0, 1)}</Text>
             </View>
           ))}
         </View>
@@ -239,17 +259,17 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
     cards.push({
       background: '#C8A27A',
       ink: INK,
-      soft: '#5B3A29',
+      soft: colors.brand,
       body: (
         <View style={styles.stack}>
-          <Text style={[styles.eyebrow, { color: '#5B3A29' }]}>Uçlar</Text>
+          <Text style={[styles.eyebrow, { color: colors.brand }]}>Uçlar</Text>
           <Text style={[styles.headline, { color: INK }]}>En kalını ve en incesi</Text>
           <View style={styles.spacer} />
           <View style={styles.pair}>
             <Extreme book={year.longest} label="En uzun" />
             <Extreme book={year.shortest} label="En kısa" />
           </View>
-          <Text style={[styles.small, { color: '#5B3A29' }]}>
+          <Text style={[styles.small, { color: colors.brand }]}>
             Arada tam {year.longest.pages - year.shortest.pages} sayfa var.
           </Text>
         </View>
@@ -278,12 +298,12 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
 
   if (year.fiveStars.length) {
     cards.push({
-      background: '#F4EDE2',
+      background: '#F7F5EF',
       ink: INK,
-      soft: '#7A6152',
+      soft: colors.brand,
       body: (
         <View style={styles.stack}>
-          <Text style={[styles.eyebrow, { color: '#7A6152' }]}>Beş yıldız verdiklerin</Text>
+          <Text style={[styles.eyebrow, { color: colors.brand }]}>Beş yıldız verdiklerin</Text>
           <Text style={[styles.headline, { color: INK }]}>Kalbinde yer edenler</Text>
           <View style={styles.spacer} />
           <View style={styles.polaroids}>
@@ -305,12 +325,12 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
   }
 
   cards.push({
-    background: '#5B3A29',
+    background: colors.brand,
     ink: CREAM,
-    soft: '#D8C2A5',
+    soft: colors.brandSoft,
     body: (
       <View style={styles.stack}>
-        <Text style={[styles.eyebrow, { color: '#D8C2A5' }]}>Özetin</Text>
+        <Text style={[styles.eyebrow, { color: colors.brandSoft }]}>Özetin</Text>
         <View style={styles.summary}>
           <View style={styles.summaryCovers}>
             {year.palette.slice(0, 8).map((book) => (
@@ -325,7 +345,7 @@ function buildCards(year: ReturnType<typeof yearInBooks>): Card[] {
               { value: year.topAuthor?.name ?? '-', label: 'yılın yazarı', wide: true },
             ].map((fact) => (
               <View key={fact.label} style={'wide' in fact ? styles.whole : styles.half}>
-                <Fact ink={INK} soft="#7A6152" value={fact.value} label={fact.label} />
+                <Fact ink={INK} soft="#5F6862" value={fact.value} label={fact.label} />
               </View>
             ))}
           </View>
@@ -357,7 +377,7 @@ function Extreme({ book, label }: { book: Book; label: string }) {
   return (
     <View style={styles.extreme}>
       <BookCover book={book} width={120} />
-      <Text style={[styles.eyebrow, { color: '#5B3A29' }]}>{label}</Text>
+      <Text style={[styles.eyebrow, { color: colors.brand }]}>{label}</Text>
       <Text style={styles.extremeTitle} numberOfLines={2}>
         {book.title}
       </Text>
@@ -508,7 +528,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     lineHeight: 18,
-    color: '#5B3A29',
+    color: '#5F6862',
   },
   spinesWrap: {
     alignSelf: 'stretch',
@@ -639,14 +659,14 @@ const styles = StyleSheet.create({
   summaryBrand: {
     fontFamily: fonts.hand,
     fontSize: 20,
-    color: '#7A6152',
+    color: '#5F6862',
     textAlign: 'center',
   },
   share: {
     marginTop: spacing.lg,
     minHeight: 54,
     borderRadius: radii.pill,
-    backgroundColor: '#2A1F1A',
+    backgroundColor: '#1F2422',
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',

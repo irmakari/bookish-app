@@ -2,18 +2,18 @@ import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 
-import { Avatar, confirm, Icon, IconButton, Sheet, showToast, Text } from '@/components/ui';
+import { Avatar, confirm, Icon, Sheet, showToast, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import type { FeedItem, Friend } from '@/data/feed';
 import { BookCover } from '@/features/book/BookCover';
-import { hidePost, deletePost, isMine, toggleLike, useFeedState } from '@/features/feed/feedStore';
+import { hidePost, deletePost, isMe, isMine, toggleLike, useFeedState } from '@/features/feed/feedStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
 
 const openBook = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 const visit = (friend: Friend) =>
-  friend.id === 'me' ? router.navigate('/profile') : router.push({ pathname: '/friend/[id]', params: { id: friend.id } });
+  isMe(friend.id) ? router.navigate('/profile') : router.push({ pathname: '/friend/[id]', params: { id: friend.id } });
 
 export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: boolean }) {
   switch (item.kind) {
@@ -108,9 +108,10 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
                   showToast(`${item.friend.name} ile birlikte okuma isteği gönderildi`);
                 }}
                 style={({ pressed }) => [styles.buddy, pressed && styles.pressed]}
+                hitSlop={6}
               >
-                <Icon name="friends" size={16} color="textOnAccent" />
-                <Text variant="label" color="textOnAccent">
+                <Icon name="friends" size={16} color="accent" />
+                <Text variant="label" color="accent">
                   Birlikte oku
                 </Text>
               </Pressable>
@@ -122,38 +123,40 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'postit':
       return (
-        <View style={styles.postitCard}>
-          <Pressable accessibilityRole="button" onPress={() => visit(item.friend)} style={styles.postitHead}>
-            <Avatar name={item.friend.name} size={36} />
-            <View style={styles.headText}>
-              <Text variant="label">
-                {item.friend.name} <Text variant="label" color="textSecondary">senin rafına bir not bıraktı</Text>
-              </Text>
-              <Text variant="caption" color="textMuted">
-                {item.when}
-              </Text>
-            </View>
+        <View style={styles.post}>
+          <Pressable accessibilityRole="button" onPress={() => visit(item.friend)}>
+            <Avatar uri={item.friend.avatarUri} name={item.friend.name} size={40} />
           </Pressable>
-          <View style={styles.postitStage}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={item.book.title}
-              onPress={() => openBook(item.book)}
-              style={[styles.postitSpine, { backgroundColor: item.book.spine }]}
-            >
-              <RNText numberOfLines={1} style={[styles.postitSpineTitle, { color: item.book.ink }]}>
-                {item.book.title}
-              </RNText>
+          <View style={styles.postBody}>
+            <Pressable onPress={() => visit(item.friend)} style={styles.headText}>
+              <Text variant="label" numberOfLines={1}>
+                {item.friend.name}{' '}
+                <Text variant="label" color="textMuted">
+                  · {item.when}
+                </Text>
+              </Text>
+              <Text variant="small" color="textSecondary">
+                senin rafına bir not bıraktı
+              </Text>
             </Pressable>
-            <View style={styles.postit}>
-              <View style={styles.postitTape} />
-              <RNText style={styles.postitText}>{item.note}</RNText>
-              <RNText style={styles.postitSign}>— {item.friend.name}</RNText>
+            <View style={styles.postitStage}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={item.book.title}
+                onPress={() => openBook(item.book)}
+                style={[styles.postitSpine, { backgroundColor: item.book.spine }]}
+              >
+                <RNText numberOfLines={1} style={[styles.postitSpineTitle, { color: item.book.ink }]}>
+                  {item.book.title}
+                </RNText>
+              </Pressable>
+              <View style={styles.postit}>
+                <View style={styles.postitTape} />
+                <RNText style={styles.postitText}>{item.note}</RNText>
+                <RNText style={styles.postitSign}>— {item.friend.name}</RNText>
+              </View>
             </View>
           </View>
-          <Text variant="small" color="textSecondary">
-            Not, rafındaki {item.book.title} kitabının sırtına yapıştı. Kitabı açınca orada duracak.
-          </Text>
         </View>
       );
   }
@@ -165,27 +168,33 @@ function Shell({ item, action, children }: { item: FeedItem; action: string; chi
   const [menu, setMenu] = useState(false);
   const mine = isMine(item);
   return (
-    <View style={styles.card}>
-      <View style={styles.headRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={mine ? 'Profiline git' : 'Rafını ziyaret et'}
-          onPress={() => visit(friend)}
-          style={styles.head}
-        >
-          <Avatar name={friend.name} size={36} />
-          <View style={styles.headText}>
-            <Text variant="label">
-              {mine ? 'Sen' : friend.name} <Text variant="label" color="textSecondary">{action}</Text>
+    <View style={styles.post}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={mine ? 'Profiline git' : 'Rafını ziyaret et'}
+        onPress={() => visit(friend)}
+      >
+        <Avatar uri={friend.avatarUri} name={friend.name} size={40} />
+      </Pressable>
+      <View style={styles.postBody}>
+        <View style={styles.headRow}>
+          <Pressable onPress={() => visit(friend)} style={styles.headText}>
+            <Text variant="label" numberOfLines={1}>
+              {mine ? 'Sen' : friend.name}{' '}
+              <Text variant="label" color="textMuted">
+                @{friend.handle} · {item.when}
+              </Text>
             </Text>
-            <Text variant="caption" color="textMuted">
-              @{friend.handle} · {item.when}
+            <Text variant="small" color="textSecondary">
+              {action}
             </Text>
-          </View>
-        </Pressable>
-        <IconButton icon="more" label="Gönderi seçenekleri" plain onPress={() => setMenu(true)} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Gönderi seçenekleri" hitSlop={10} onPress={() => setMenu(true)}>
+            <Icon name="more" size={18} color="textMuted" />
+          </Pressable>
+        </View>
+        {children}
       </View>
-      {children}
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Gönderi">
         <View style={styles.menu}>
           {mine ? (
@@ -306,10 +315,11 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
             setStatus(book.id, 'tbr');
             showToast(`${book.title} rafına eklendi`);
           }}
-          style={({ pressed }) => [styles.save, owned && styles.saved, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.save, pressed && styles.pressed]}
+          hitSlop={8}
         >
-          <Icon name={owned ? 'check' : 'bookmark'} size={16} color={owned ? 'textOnAccent' : 'text'} />
-          <Text variant="label" color={owned ? 'textOnAccent' : 'text'}>
+          <Icon name={owned ? 'check' : 'bookmark'} size={18} color={owned ? 'accent' : 'textSecondary'} filled={false} />
+          <Text variant="label" color={owned ? 'accent' : 'textSecondary'}>
             {owned ? 'Rafında' : 'Rafıma ekle'}
           </Text>
         </Pressable>
@@ -358,6 +368,19 @@ function MiniShelf({ books }: { books: Book[] }) {
 }
 
 const styles = themed(() => ({
+  // A post: avatar in its own column, everything else beside it, and a
+  // hairline under it, as in a timeline.
+  post: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  postBody: {
+    flex: 1,
+    gap: spacing.md,
+  },
   card: {
     gap: spacing.lg,
     padding: spacing.xl - 4,
@@ -366,7 +389,7 @@ const styles = themed(() => ({
   },
   headRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
   },
   head: {
@@ -404,7 +427,7 @@ const styles = themed(() => ({
   },
   headText: {
     flex: 1,
-    gap: 1,
+    gap: 0,
   },
   bookRow: {
     flexDirection: 'row',
@@ -461,15 +484,6 @@ const styles = themed(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  saved: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
   },
   pressed: {
     opacity: 0.7,
@@ -478,11 +492,7 @@ const styles = themed(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 36,
-    paddingHorizontal: spacing.md,
     marginTop: spacing.xs,
-    borderRadius: radii.pill,
-    backgroundColor: colors.accent,
   },
   miniCase: {
     paddingTop: spacing.lg,
@@ -520,22 +530,10 @@ const styles = themed(() => ({
     marginHorizontal: -spacing.lg,
     backgroundColor: colors.caseShelf,
   },
-  postitCard: {
-    gap: spacing.lg,
-    padding: spacing.xl - 4,
-    borderRadius: radii.frame,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  postitHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   postitStage: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     gap: spacing.lg,
     paddingVertical: spacing.sm,
   },

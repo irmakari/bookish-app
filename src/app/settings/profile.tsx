@@ -1,16 +1,16 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router, useNavigation } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Avatar, BackButton, Button, confirm, Icon, Screen, showToast, Text, TextField } from '@/components/ui';
+import { Avatar, BackButton, Button, Icon, Screen, showToast, Text, TextField } from '@/components/ui';
+import { isUsernameAvailable } from '@/features/auth/authApi';
 import { handleProblem, updateProfile, useProfile } from '@/features/profile/profileStore';
 import { successFeedback } from '@/lib/haptics';
+import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 
 export default function EditProfileScreen() {
   const profile = useProfile();
-  const navigation = useNavigation();
   const [name, setName] = useState(profile.name);
   const [handle, setHandle] = useState(profile.handle);
   const [bio, setBio] = useState(profile.bio);
@@ -27,16 +27,12 @@ export default function EditProfileScreen() {
     avatar !== profile.avatarUri;
   const valid = !nameProblem && !handleIssue;
 
-  // Leaving with unsaved changes asks first.
-  useEffect(() => {
-    return navigation.addListener('beforeRemove', (event) => {
-      if (!changed) return;
-      event.preventDefault();
-      confirm('Değişiklikler kaydedilmedi', 'Çıkarsan yaptığın değişiklikler kaybolur.', 'Çık').then((leave) => {
-        if (leave) navigation.dispatch(event.data.action);
-      });
-    });
-  }, [navigation, changed]);
+  // Leaving with unsaved changes asks first, the edge swipe included.
+  const allowLeave = useConfirmLeave(changed, {
+    title: 'Değişiklikler kaydedilmedi',
+    message: 'Çıkarsan yaptığın değişiklikler kaybolur.',
+    confirmLabel: 'Çık',
+  });
 
   const pick = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -48,13 +44,18 @@ export default function EditProfileScreen() {
     if (!result.canceled && result.assets[0]) setAvatar(result.assets[0].uri);
   };
 
-  const save = () => {
+  const save = async () => {
     if (!valid) return;
+    // A new handle must still be free on the server.
+    if (handle !== profile.handle && (await isUsernameAvailable(handle)) === false) {
+      showToast(`@${handle} alınmış`);
+      return;
+    }
     updateProfile({ name: name.trim(), handle, bio: bio.trim(), city: city.trim(), avatarUri: avatar });
     successFeedback();
     showToast('Profilin güncellendi');
-    // The profile now matches, so leaving no longer asks.
-    setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/profile')), 0);
+    allowLeave();
+    goBack('/profile');
   };
 
   return (

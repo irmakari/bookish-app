@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { goBack } from '@/lib/navigation';
 import { sizes, spacing } from '@/theme';
 
 import { Icon } from './Icon';
@@ -15,7 +15,7 @@ export function BackButton({ onPress }: { onPress?: () => void } = {}) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Geri"
-      onPress={onPress ?? (() => router.back())}
+      onPress={onPress ?? (() => goBack())}
       hitSlop={spacing.sm}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >

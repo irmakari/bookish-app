@@ -16,6 +16,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors, fonts } from '@/theme';
 
 import { BookCover } from './BookCover';
+import { person } from '@/features/feed/feedStore';
+
 import { finishOpening, type Opening, useOpening } from './openBook';
 import { FirstJournalPage, spreadGeometry, TitlePage } from './OpenBookSpread';
 
@@ -34,7 +36,7 @@ export function BookOpenHost() {
 }
 
 function MovingBook({ opening }: { opening: Opening }) {
-  const { book, from, mode } = opening;
+  const { book, from, mode, owner } = opening;
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Lands exactly where the book page draws its open book.
@@ -56,7 +58,7 @@ function MovingBook({ opening }: { opening: Opening }) {
     const swing = Easing.inOut(Easing.cubic);
     if (mode === 'open') {
       // The page appears underneath, already open, once the book has opened.
-      const show = () => router.push({ pathname: '/book/[id]', params: { id: book.id, from: 'shelf' } });
+      const show = () => router.push({ pathname: '/book/[id]', params: { id: book.id, from: 'shelf', ...(owner ? { friend: owner } : {}) } });
       pull.set(withTiming(1, { duration: PULL, easing: Easing.out(Easing.quad) }));
       turn.set(withDelay(PULL, withTiming(1, { duration: TURN, easing: ease })));
       veil.set(withDelay(PULL, withTiming(1, { duration: TURN })));
@@ -95,7 +97,7 @@ function MovingBook({ opening }: { opening: Opening }) {
       ),
     );
     return () => clearTimeout(timer);
-  }, [book.id, mode, pull, turn, open, veil, fade]);
+  }, [book.id, mode, owner, pull, turn, open, veil, fade]);
 
   const layer = useAnimatedStyle(() => ({ opacity: fade.value }));
   const backdrop = useAnimatedStyle(() => ({ opacity: veil.value }));
@@ -158,7 +160,7 @@ function MovingBook({ opening }: { opening: Opening }) {
         </Animated.View>
 
         <Animated.View style={[styles.inside, { width, height, left: -width }, coverInside]}>
-          <TitlePage book={book} width={width} />
+          <TitlePage book={book} width={width} ownerName={owner ? person(owner)?.name : undefined} />
         </Animated.View>
       </Animated.View>
     </Animated.View>

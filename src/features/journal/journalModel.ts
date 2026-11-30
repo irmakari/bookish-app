@@ -1,5 +1,5 @@
 import type { Book } from '@/data/books';
-import { feed } from '@/data/feed';
+import { postitsOnBook } from '@/features/feed/feedStore';
 import type { Entry, Paper, Placement, StickerKind } from '@/features/library/libraryStore';
 
 // Everything a book's journal shows, as one list of things on pages.
@@ -40,15 +40,13 @@ export function buildJournal(book: Book, entry: Entry | undefined): Journal {
     }),
     ...(entry.photos ?? []).map((p) => ({ id: p.id, kind: 'photo' as const, uri: p.uri, caption: p.caption, createdAt: p.createdAt })),
     ...(entry.stickers ?? []).map((s) => ({ id: s.id, kind: 'sticker' as const, sticker: s.kind, createdAt: s.createdAt })),
-    ...feed
-      .filter((item) => item.kind === 'postit' && item.book.id === book.id)
-      .map((item) => ({
-        id: item.id,
-        kind: 'postit' as const,
-        text: item.kind === 'postit' ? item.note : '',
-        from: item.friend.name,
-        createdAt: '2026-11-29',
-      })),
+    ...postitsOnBook(book.id).map((p) => ({
+      id: p.id,
+      kind: 'postit' as const,
+      text: p.text,
+      from: p.friend.name,
+      createdAt: p.createdAt.slice(0, 10),
+    })),
   ];
   // Oldest first, and by page within a day, so the journal reads in order.
   raw.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || pageOf(a) - pageOf(b));

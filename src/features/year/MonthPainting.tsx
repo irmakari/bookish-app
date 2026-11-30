@@ -1,0 +1,425 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
+
+import { Button, Text } from '@/components/ui';
+import { specialGroups } from '@/data/specialPaintings';
+import { daysOfMonth, monthNames, TODAY } from '@/data/readingLog';
+import { useLibrary } from '@/features/library/libraryStore';
+import { tapFeedback } from '@/lib/haptics';
+import { colors, fonts, spacing, themed } from '@/theme';
+
+import { choosePainting, usePaintings } from './paintingChoice';
+import { type Painting, paintingFor, type Piece, piecesOf } from './paintings';
+
+// The canvas is a thing of its own, the same in every theme.
+const LINEN = '#F3EEE1';
+const GRID = '#DAD2C0';
+const NUMBER = '#ADA491';
+const MAT = '#FBF9F1';
+
+const MAX_WIDTH = 360;
+// Frame and mat, at full size and on the collection wall.
+const FRAME = 10;
+const MAT_WIDTH = 8;
+const SMALL_FRAME = 5;
+const SMALL_MAT = 3;
+// Each stone sits a hair inside its square, so the linen shows between them.
+const INSET = 0.04;
+const STONE = 1 - INSET * 2;
+// A painting to pick from, in the row under the canvas.
+const CHOICE = 84;
+
+type MonthPaintingProps = {
+  year: number;
+  month: number;
+};
+
+// A month as a diamond painting: every day with some reading sets the next
+// piece of the picture, so a month read every day ends as a finished
+// painting. A day missed is a piece left as bare canvas, nothing more.
+export function MonthPainting({ year, month }: MonthPaintingProps) {
+  useLibrary();
+  const [width, setWidth] = useState(0);
+  const [choosing, setChoosing] = useState(false);
+
+  const days = daysOfMonth(year, month);
+  const own = paintingFor(month);
+  const painting = usePaintings()(year, month);
+
+  const painted = days.filter((day) => day.sessions.length > 0).length;
+  const complete = painted === days.length;
+  const thisMonth = TODAY.slice(0, 7) === days[0].date.slice(0, 7);
+  const readToday = thisMonth && days.some((day) => day.date === TODAY && day.sessions.length > 0);
+
+  const headline = complete ? painting.title : `${painted} / ${days.length} parça`;
+  const line = complete
+    ? `${painting.artist}, ${painting.year}. Bu ay her gün okudun.`
+    : !thisMonth
+      ? `${painting.title}. ${days.length - painted} parça boş kaldı.`
+      : readToday
+        ? 'Bugünün parçası yerinde.'
+        : painted > 0
+          ? 'Bugün okursan sıradaki parça boyanır.'
+          : 'Okuduğun her gün tablonun bir parçası boyanır.';
+
+  return (
+    <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <View style={styles.head}>
+        <Text variant="eyebrow" color="textSecondary">
+          {monthNames[month]} tablosu
+        </Text>
+        <Text variant="heading">{headline}</Text>
+        <Text variant="small" color="textSecondary">
+          {line}
+        </Text>
+      </View>
+
+      {width > 0 ? (
+        <PaintingCanvas
+          painting={painting}
+          days={days.length}
+          painted={painted}
+          fresh={readToday}
+          width={Math.min(width, MAX_WIDTH)}
+          label={`${monthNames[month]} tablosu, ${days.length} parçadan ${painted} tanesi boyandı`}
+        />
+      ) : null}
+
+      <View style={styles.legend}>
+        {painting.palette.map((entry, index) => (
+          <View key={entry.key} style={styles.swatch}>
+            <View style={[styles.chip, { backgroundColor: entry.color }]} />
+            <Text variant="caption" color="textSecondary">
+              {index + 1}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* This month's canvas can be swapped for a special one; what is
+          already painted carries over. */}
+      {thisMonth ? (
+        <View style={styles.choosing}>
+          <Button
+            variant="quiet"
+            label={choosing ? 'Tamam' : 'Tabloyu değiştir'}
+            onPress={() => setChoosing(!choosing)}
+          />
+          {choosing ? (
+            <View style={styles.groups}>
+              {/* The month's own stays a secret until it is painted. */}
+              <Choice
+                painting={own}
+                title="Ayın tablosu"
+                note={monthNames[month]}
+                label="Ayın tablosu"
+                days={days.length}
+                painted={painted}
+                picked={painting.id === own.id}
+                onPick={() => choosePainting(year, month, null)}
+              />
+              {specialGroups.map((group) => (
+                <View key={group.title} style={styles.group}>
+                  <Text variant="eyebrow" color="textSecondary">
+                    {group.title}
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
+                    {group.paintings.map((choice) => (
+                      <Choice
+                        key={choice.id}
+                        painting={choice}
+                        title={choice.title}
+                        label={`${choice.title}, özel tablo`}
+                        days={days.length}
+                        painted={days.length}
+                        picked={painting.id === choice.id}
+                        onPick={() => choosePainting(year, month, choice.id)}
+                      />
+                    ))}
+                  </ScrollView>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type ChoiceProps = {
+  painting: Painting;
+  title: string;
+  note?: string;
+  label: string;
+  days: number;
+  painted: number;
+  picked: boolean;
+  onPick: () => void;
+};
+
+// One painting to pick from: small and framed, ringed when it is the one.
+function Choice({ painting, title, note, label, days, painted, picked, onPick }: ChoiceProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: picked }}
+      accessibilityLabel={label}
+      onPress={() => {
+        tapFeedback();
+        onPick();
+      }}
+      style={({ pressed }) => [styles.choice, pressed && styles.choicePressed]}
+    >
+      <View style={[styles.choiceFrame, picked && styles.choicePicked]}>
+        <PaintingCanvas painting={painting} days={days} painted={painted} width={CHOICE} small label="" />
+      </View>
+      <Text variant="caption" color={picked ? 'text' : 'textSecondary'} numberOfLines={1}>
+        {title}
+      </Text>
+      {note ? (
+        <Text variant="caption" color="textMuted">
+          {note}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+type PaintingCanvasProps = {
+  painting: Painting;
+  // Pieces the painting is cut into: the days of its month.
+  days: number;
+  // How many of them are set, from the first.
+  painted: number;
+  // The last set piece went in today, and fades in.
+  fresh?: boolean;
+  // Outer width, frame included.
+  width: number;
+  // Hung small among others: a thinner frame, and no colour numbers, which
+  // could not be read at that size.
+  small?: boolean;
+  label: string;
+};
+
+// The framed canvas: set stones where the pieces are painted, and the bare
+// linen with its colour numbers where they are not.
+export function PaintingCanvas({
+  painting,
+  days,
+  painted,
+  fresh = false,
+  width,
+  small = false,
+  label,
+}: PaintingCanvasProps) {
+  const pieces = piecesOf(painting, days);
+  const columns = painting.rows[0].length;
+  const rows = painting.rows.length;
+
+  // Today's piece is laid on top and fades in; the rest is already there.
+  const latest = fresh && painted > 0 ? pieces[painted - 1] : null;
+  const settled = pieces.slice(0, latest ? painted - 1 : painted);
+  const bare = pieces.slice(painted);
+
+  const canvas = width - (small ? SMALL_FRAME + SMALL_MAT : FRAME + MAT_WIDTH) * 2;
+  const size = { width: canvas, height: (canvas * rows) / columns };
+  const viewBox = `0 0 ${columns} ${rows}`;
+
+  return (
+    <View style={[styles.frame, small && styles.smallFrame]} accessibilityRole="image" accessibilityLabel={label}>
+      <View style={[styles.mat, small && styles.smallMat]}>
+        <View style={size}>
+          <Svg {...size} viewBox={viewBox}>
+            <Rect width={columns} height={rows} fill={LINEN} />
+            <Path d={gridLines(columns, rows)} stroke={GRID} strokeWidth={0.03} />
+            {(small ? [] : bare).flatMap((piece) =>
+              piece.cells.map((cell) => (
+                <SvgText
+                  key={cell}
+                  x={(cell % columns) + 0.5}
+                  y={Math.floor(cell / columns) + 0.68}
+                  fontSize={0.5}
+                  fontFamily={fonts.sansMedium}
+                  textAnchor="middle"
+                  fill={NUMBER}
+                >
+                  {piece.colour + 1}
+                </SvgText>
+              )),
+            )}
+            <Stones pieces={settled} palette={painting.palette} columns={columns} />
+          </Svg>
+          {latest ? (
+            <Animated.View
+              key={painted}
+              entering={FadeIn.delay(350).duration(900)}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            >
+              <Svg {...size} viewBox={viewBox}>
+                <Stones pieces={[latest]} palette={painting.palette} columns={columns} />
+              </Svg>
+            </Animated.View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// How tall a small painting hangs at a given width, for the empty hooks
+// beside it on the wall.
+export function smallPaintingHeight(width: number, painting: Painting): number {
+  const canvas = width - (SMALL_FRAME + SMALL_MAT) * 2;
+  return (canvas * painting.rows.length) / painting.rows[0].length + (SMALL_FRAME + SMALL_MAT) * 2;
+}
+
+// The set stones of some pieces: one path per colour, then a glint on the
+// top corner and a shade on the bottom one, so each reads as a cut stone.
+function Stones({
+  pieces,
+  palette,
+  columns,
+}: {
+  pieces: Piece[];
+  palette: { key: string; color: string }[];
+  columns: number;
+}) {
+  const cells = pieces.flatMap((piece) => piece.cells);
+  if (cells.length === 0) return null;
+  const at = (cell: number) => ({ x: cell % columns, y: Math.floor(cell / columns) });
+
+  return (
+    <>
+      {palette.map((entry, colour) => {
+        const own = pieces.filter((piece) => piece.colour === colour).flatMap((piece) => piece.cells);
+        if (own.length === 0) return null;
+        const d = own
+          .map((cell) => {
+            const { x, y } = at(cell);
+            return `M${x + INSET} ${y + INSET}h${STONE}v${STONE}h${-STONE}z`;
+          })
+          .join('');
+        return <Path key={entry.key} d={d} fill={entry.color} />;
+      })}
+      <Path
+        d={cells
+          .map((cell) => {
+            const { x, y } = at(cell);
+            return `M${x + 0.14} ${y + 0.14}h0.4l-0.4 0.4z`;
+          })
+          .join('')}
+        fill="#FFFFFF"
+        opacity={0.26}
+      />
+      <Path
+        d={cells
+          .map((cell) => {
+            const { x, y } = at(cell);
+            return `M${x + 0.86} ${y + 0.86}h-0.4l0.4 -0.4z`;
+          })
+          .join('')}
+        fill="#000000"
+        opacity={0.13}
+      />
+    </>
+  );
+}
+
+function gridLines(columns: number, rows: number): string {
+  let d = '';
+  for (let x = 1; x < columns; x += 1) d += `M${x} 0V${rows}`;
+  for (let y = 1; y < rows; y += 1) d += `M0 ${y}H${columns}`;
+  return d;
+}
+
+const styles = themed(() => ({
+  root: {
+    gap: spacing.lg,
+  },
+  head: {
+    gap: 2,
+  },
+  frame: {
+    alignSelf: 'center',
+    padding: FRAME - 2,
+    borderWidth: 2,
+    borderRadius: 4,
+    backgroundColor: colors.caseFrame,
+    borderTopColor: colors.caseFrameLight,
+    borderLeftColor: colors.caseFrameLight,
+    borderBottomColor: colors.caseFrameDark,
+    borderRightColor: colors.caseFrameDark,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  smallFrame: {
+    padding: SMALL_FRAME - 2,
+    borderRadius: 3,
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  mat: {
+    padding: MAT_WIDTH,
+    backgroundColor: MAT,
+  },
+  smallMat: {
+    padding: SMALL_MAT,
+  },
+  legend: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.lg,
+  },
+  swatch: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  choosing: {
+    gap: spacing.md,
+  },
+  groups: {
+    gap: spacing.lg,
+  },
+  group: {
+    gap: spacing.sm,
+  },
+  choices: {
+    gap: spacing.md,
+    paddingBottom: spacing.xs,
+  },
+  choice: {
+    width: CHOICE + 8,
+    alignItems: 'center',
+    gap: 2,
+  },
+  choicePressed: {
+    opacity: 0.7,
+  },
+  // Room for the ring round the one that is picked.
+  choiceFrame: {
+    padding: 2,
+    borderWidth: 2,
+    borderRadius: 6,
+    borderColor: 'transparent',
+    marginBottom: spacing.xs,
+  },
+  choicePicked: {
+    borderColor: colors.accent,
+  },
+  chip: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+}));

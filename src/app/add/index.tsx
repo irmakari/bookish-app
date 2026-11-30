@@ -2,8 +2,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Icon, type IconName, IconButton, Screen, showToast, Text } from '@/components/ui';
-import { colors, radii, spacing, themed } from '@/theme';
+import { BackButton, Icon, type IconName, Screen, showToast, Text } from '@/components/ui';
+import { goBack } from '@/lib/navigation';
+import { colors, spacing, themed } from '@/theme';
 
 type Way = { icon: IconName; title: string; detail: string; onPress: () => void };
 
@@ -31,24 +32,25 @@ async function coverPhoto(camera: boolean) {
     return;
   }
   if (result.canceled || !result.assets[0]) return;
-  router.replace({ pathname: '/add/manual', params: { coverUri: result.assets[0].uri } });
+  router.push({ pathname: '/add/manual', params: { coverUri: result.assets[0].uri } });
 }
 
 export default function AddScreen() {
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Each way opens on top of this list, so going back from it returns here.
+  const close = () => goBack();
 
   const books: Way[] = [
     {
       icon: 'search',
       title: 'Ara',
       detail: 'Kitap adı ya da yazarla bul',
-      onPress: () => router.replace('/add/search'),
+      onPress: () => router.push('/add/search'),
     },
     {
       icon: 'barcode',
       title: 'Barkod tara',
       detail: 'Arka kapaktaki ISBN ile saniyeler içinde',
-      onPress: () => router.replace('/add/scan'),
+      onPress: () => router.push('/add/scan'),
     },
     {
       icon: 'camera',
@@ -66,7 +68,7 @@ export default function AddScreen() {
       icon: 'edit',
       title: 'Elle ekle',
       detail: 'Katalogda olmayan bir kitap',
-      onPress: () => router.replace('/add/manual'),
+      onPress: () => router.push('/add/manual'),
     },
   ];
 
@@ -75,26 +77,24 @@ export default function AddScreen() {
       icon: 'quote',
       title: 'Alıntı ekle',
       detail: 'Okuduğun bir kitaptan altını çizdiğin satır',
-      onPress: () => router.replace('/add/quote'),
+      onPress: () => router.push('/add/quote'),
     },
     {
       icon: 'feed',
       title: 'Gönderi paylaş',
       detail: 'Arkadaşlarının akışına bir inceleme ya da not',
-      onPress: () => router.replace('/compose'),
+      onPress: () => router.push('/compose'),
     },
   ];
 
   return (
-    <Screen scroll contentStyle={styles.content} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="eyebrow" color="textSecondary">
-            Rafına ekle
-          </Text>
-          <Text variant="title">Yeni kitap</Text>
-        </View>
-        <IconButton icon="close" label="Kapat" onPress={close} />
+    <Screen scroll contentStyle={styles.content}>
+      <BackButton onPress={close} />
+      <View style={styles.headerText}>
+        <Text variant="eyebrow" color="textSecondary">
+          Rafına ekle
+        </Text>
+        <Text variant="title">Yeni kitap</Text>
       </View>
       <List ways={books} />
       <Text variant="eyebrow" color="textSecondary">
@@ -108,12 +108,12 @@ export default function AddScreen() {
 function List({ ways }: { ways: Way[] }) {
   return (
     <View style={styles.list}>
-      {ways.map((way, index) => (
+      {ways.map((way) => (
         <Pressable
           key={way.title}
           accessibilityRole="button"
           onPress={way.onPress}
-          style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.rowPressed]}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
         >
           <View style={styles.icon}>
             <Icon name={way.icon} size={20} />
@@ -135,38 +135,29 @@ const styles = themed(() => ({
   content: {
     gap: spacing.lg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
   headerText: {
     gap: 2,
+    marginTop: -spacing.md,
+    marginBottom: spacing.sm,
   },
+  // Plain rows on the page, parted by hairlines.
   list: {
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.lg,
-  },
-  divider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   rowPressed: {
     backgroundColor: colors.surfacePressed,
   },
   icon: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.control,
-    backgroundColor: colors.highlight,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },

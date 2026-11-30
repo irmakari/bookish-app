@@ -2,18 +2,20 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Button, Icon, IconButton, Screen, Text } from '@/components/ui';
-import { currentStreak, daysOfMonth, mainBook, monthNames, TODAY, weekday, YEAR, yearInBooks } from '@/data/readingLog';
+import { daysOfMonth, mainBook, monthNames, TODAY, weekday, YEAR, yearInBooks } from '@/data/readingLog';
 import { bookById } from '@/data/books';
+import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { StatTile } from '@/features/year/StatTile';
+import { WeekCandles } from '@/features/year/WeekCandles';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
 export default function ProfileScreen() {
   const profile = useProfile();
+  const social = useFeedState();
   const library = useLibrary();
   const year = yearInBooks();
-  const streak = currentStreak();
   const GOAL = profile.goal;
   const done = Math.min(1, year.finished.length / GOAL);
   const quotes = Object.entries(library.entries)
@@ -38,12 +40,12 @@ export default function ProfileScreen() {
           <View style={styles.counts}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'followers' } })}>
               <Text variant="label">
-                {profile.followers} <Text variant="label" color="textSecondary">takipçi</Text>
+                {social.followers.length} <Text variant="label" color="textSecondary">takipçi</Text>
               </Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })}>
               <Text variant="label">
-                {profile.following.length} <Text variant="label" color="textSecondary">takip</Text>
+                {social.following.length} <Text variant="label" color="textSecondary">takip</Text>
               </Text>
             </Pressable>
           </View>
@@ -54,8 +56,9 @@ export default function ProfileScreen() {
       <View style={styles.stats}>
         <StatTile value={String(year.finished.length)} label={`${YEAR}'da bitirdiğin`} />
         <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa" />
-        <StatTile value={`${streak} gün`} label="mum yanıyor" />
       </View>
+
+      <WeekCandles />
 
       <Pressable
         accessibilityRole="button"
@@ -84,7 +87,7 @@ export default function ProfileScreen() {
         </Text>
         <View style={styles.wrappedRow}>
           <Text variant="small" color="heroActionText" style={styles.dim}>
-            {year.finished.length} kitap, {year.hours} saat, bir yıl
+            {year.finished.length ? `${year.finished.length} kitap, ${year.hours} saat, bir yıl` : 'İlk kitabını bitirince dolmaya başlar'}
           </Text>
           <View style={styles.wrappedGo}>
             <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
