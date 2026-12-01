@@ -6,6 +6,7 @@ import { BackButton, Button, confirm, Icon, type IconName, ListGroup, ListRow, P
 import { deleteAccount, signOut } from '@/features/auth/authApi';
 import { useFeedState } from '@/features/feed/feedStore';
 import { updateProfile, useProfile } from '@/features/profile/profileStore';
+import { allowReminders, remindersSupported, setReminderTime, timeLabel, useReminderTime } from '@/features/reminders/reminders';
 import { setTheme, useTheme } from '@/features/theme';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, themeLabel, themeNames, themes } from '@/theme';
@@ -40,6 +41,12 @@ export default function SettingsScreen() {
 
   const notify = (key: keyof typeof profile.notifications, value: boolean) =>
     updateProfile({ notifications: { ...profile.notifications, [key]: value } });
+
+  const reminderTime = useReminderTime();
+  const moveReminder = (by: number) => {
+    tapFeedback();
+    setReminderTime(reminderTime + by);
+  };
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -120,10 +127,36 @@ export default function SettingsScreen() {
         />
         <Toggle
           label="Okuma hatırlatıcısı"
-          detail="Akşamları nazik bir dürtme. Mum sönerse ceza yok"
+          detail="O gün okumadıysan nazik bir dürtme. Mum sönerse ceza yok"
           value={profile.notifications.reminders}
-          onChange={(value) => notify('reminders', value)}
+          onChange={async (value) => {
+            if (value && !(await allowReminders())) {
+              showToast(
+                remindersSupported
+                  ? 'Bildirim izni kapalı. Telefonun Ayarlar > Bookish bölümünden açabilirsin.'
+                  : 'Hatırlatmalar telefondaki uygulamada çalışır.',
+              );
+              return;
+            }
+            notify('reminders', value);
+          }}
         />
+        {profile.notifications.reminders ? (
+          <ListRow
+            title="Hatırlatma saati"
+            subtitle={timeLabel(reminderTime)}
+            trailing={
+              <View style={styles.stepper}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Yarım saat önce" onPress={() => moveReminder(-30)} style={styles.step}>
+                  <Icon name="minus" size={16} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Yarım saat sonra" onPress={() => moveReminder(30)} style={styles.step}>
+                  <Icon name="plus" size={16} />
+                </Pressable>
+              </View>
+            }
+          />
+        ) : null}
       </ListGroup>
 
       <ListGroup title="Veriler">

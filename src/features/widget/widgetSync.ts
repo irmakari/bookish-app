@@ -1,0 +1,142 @@
+import { ExtensionStorage } from '@bacons/apple-targets';
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+
+import { allSessions } from '@/data/readingLog';
+import { libraryState, myBooks, useLibrary } from '@/features/library/libraryStore';
+import { usePaintings } from '@/features/year/paintingChoice';
+import { type Painting, piecesOf } from '@/features/year/paintings';
+import { localIso } from '@/lib/dates';
+
+// The home screen widgets live outside the app, so the app leaves them a
+// small snapshot of what they draw in the App Group both can read. The
+// widgets work out the day themselves (the streak, this week, which month
+// it is), so the snapshot only changes when the reader does something.
+
+// Same group as in app.json and targets/widget/expo-target.config.js.
+const APP_GROUP = 'group.com.irmakari.bookish';
+const KEY = 'snapshot';
+// Days of reading sent along, enough for any streak the widget can show
+// and for this week.
+const DAYS_KEPT = 120;
+
+const storage = Platform.OS === 'ios' ? new ExtensionStorage(APP_GROUP) : null;
+
+type CanvasSnapshot = {
+  // YYYY-MM, so the widget can tell when the month has turned.
+  month: string;
+  title: string;
+  artist: string;
+  days: number;
+  painted: number;
+  columns: number;
+  rows: number;
+  palette: string[];
+  // One character per square, row by row: the palette index (0-9, then
+  // a-z) of a set stone, or '.' for bare canvas.
+  cells: string;
+};
+
+const CELL = '0123456789abcdefghijklmnopqrstuvwxyz';
+
+function canvasOf(painting: Painting, year: number, month: number, painted: number): CanvasSnapshot {
+  const days = new Date(year, month + 1, 0).getDate();
+  const columns = painting.rows[0].length;
+  const rows = painting.rows.length;
+  const cells = Array<string>(columns * rows).fill('.');
+  for (const piece of piecesOf(painting, days).slice(0, painted)) {
+    for (const cell of piece.cells) cells[cell] = CELL[piece.colour];
+  }
+  return {
+    month: `${year}-${String(month + 1).padStart(2, '0')}`,
+    title: painting.title,
+    artist: painting.artist,
+    days,
+    painted,
+    columns,
+    rows,
+    palette: painting.palette.map((entry) => entry.color),
+    cells: cells.join(''),
+  };
+}
+
+// The book being read, the one opened last.
+function currentBook() {
+  const { entries } = libraryState();
+  const book = myBooks()
+    .filter((candidate) => candidate.status === 'reading')
+    .sort((a, b) => (entries[b.id]?.touchedAt ?? '').localeCompare(entries[a.id]?.touchedAt ?? ''))[0];
+  if (!book) return null;
+  return {
+    id: book.id,
+    title: book.title,
+    author: book.author,
+    page: book.page ?? 0,
+    pages: book.pages,
+    // Only a cover on the web can be fetched by the widget; a photo still
+    // on the phone waits until it has been uploaded.
+    cover: book.coverUri?.startsWith('https://') ? book.coverUri : null,
+    spine: book.spine,
+    ink: book.ink,
+  };
+}
+
+function snapshot(paintingFor: (year: number, month: number) => Painting) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const monthKey = localIso(now).slice(0, 7);
+  const oldest = localIso(new Date(year, month, now.getDate() - DAYS_KEPT));
+
+  const sessions = allSessions();
+  const readDates = [...new Set(sessions.map((session) => session.date))].filter((date) => date >= oldest).sort();
+  const painted = new Set(readDates.filter((date) => date.startsWith(monthKey))).size;
+  const next = new Date(year, month + 1, 1);
+
+  return {
+    version: 1,
+    book: currentBook(),
+    readDates,
+    painting: canvasOf(paintingFor(year, month), year, month, painted),
+    // Next month's canvas, still bare, for the first days of a month the
+    // app has not been opened in yet.
+    nextPainting: canvasOf(paintingFor(next.getFullYear(), next.getMonth()), next.getFullYear(), next.getMonth(), 0),
+  };
+}
+
+let last = '';
+
+function write(value: string | null) {
+  if (!storage || value === last) return;
+  last = value ?? '';
+  if (value) storage.set(KEY, value);
+  else storage.remove(KEY);
+  ExtensionStorage.reloadWidget();
+}
+
+// Keeps the widgets in step with the reader's library while signed in, and
+// empties them on sign-out.
+export function useWidgetSync(signedIn: boolean) {
+  const library = useLibrary();
+  const paintingFor = usePaintings();
+
+  useEffect(() => {
+    if (!storage) return;
+    if (!signedIn) {
+      write(null);
+      return;
+    }
+    // A moment's wait, so a burst of changes is written once.
+    const timer = setTimeout(() => write(JSON.stringify(snapshot(paintingFor))), 400);
+    return () => clearTimeout(timer);
+  }, [signedIn, library, paintingFor]);
+
+  // Back in the app on a new day or month: refresh the canvas.
+  useEffect(() => {
+    if (!storage || !signedIn) return;
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') write(JSON.stringify(snapshot(paintingFor)));
+    });
+    return () => subscription.remove();
+  }, [signedIn, paintingFor]);
+}
