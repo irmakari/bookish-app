@@ -107,45 +107,88 @@ const night: Theme['colors'] = {
   brandMuted: '#9DB09A',
 };
 
-// Ink: a fountain pen on warm paper. Navy ink, mustard for the bookplate.
+// Ink: a fountain pen on warm paper. Squid's-ink navy for the buttons, with
+// neutral charcoal text so the navy reads as a colour, not as more text.
 const ink: Theme['colors'] = {
-  background: '#F4F1EA',
-  surface: '#FBFAF6',
-  highlight: '#DCE2EE',
-  surfacePressed: '#E4E3DC',
-  border: '#E4E3DC',
+  background: '#F3F1EC',
+  surface: '#FBFAF7',
+  highlight: '#E2E7F3',
+  surfacePressed: '#E6E4DD',
+  border: '#E3E1DA',
   borderStrong: '#B3B7C2',
 
-  text: '#1B2233',
-  textSecondary: '#4F5A73',
-  textMuted: '#7F8798',
-  textOnAccent: '#FBFAF6',
+  text: '#1C1F26',
+  textSecondary: '#2F456E',
+  textMuted: '#828A9C',
+  textOnAccent: '#FBFAF7',
 
-  accent: '#253A66',
-  accentPressed: '#1B2C50',
+  accent: '#031536',
+  accentPressed: '#020C1C',
   placeholder: '#B3B7C2',
 
   danger: '#9A3B2E',
-  shadow: '#1B2233',
+  shadow: '#1C1F26',
 
-  hero: '#DCE2EE',
-  heroText: '#1B2233',
-  heroTextSecondary: '#253A66',
-  heroAction: '#253A66',
-  heroActionText: '#FBFAF6',
+  hero: '#E2E7F3',
+  heroText: '#1C1F26',
+  heroTextSecondary: '#2F456E',
+  heroAction: '#031536',
+  heroActionText: '#FBFAF7',
 
   caseFrame: '#6B5A48',
   caseFrameLight: '#86735E',
   caseFrameDark: '#524436',
-  caseBack: '#1E2638',
-  caseBackDeep: '#161C2A',
+  caseBack: '#0A2045',
+  caseBackDeep: '#031536',
   caseShelf: '#5E4F40',
   bulb: '#FFE3A8',
   dust: '#E2E1DA',
 
-  brand: '#253A66',
-  brandSoft: '#DCE2EE',
-  brandMuted: '#8E9CBC',
+  brand: '#031536',
+  brandSoft: '#E2E7F3',
+  brandMuted: '#7B8BB3',
+};
+
+// Midnight navy: the ink theme after dark. A near-black navy room, a pale
+// periwinkle button with squid's-ink lettering, champagne for the fittings.
+const inkNight: Theme['colors'] = {
+  background: '#020C1C',
+  surface: '#081A33',
+  highlight: '#0A2853',
+  surfacePressed: '#0F2445',
+  border: '#1B2F52',
+  borderStrong: '#2F456E',
+
+  text: '#E6EAF4',
+  textSecondary: '#A6B4D8',
+  textMuted: '#7B8BB3',
+  textOnAccent: '#031536',
+
+  accent: '#A6B4D8',
+  accentPressed: '#8E9EC8',
+  placeholder: '#54668D',
+
+  danger: '#E08A74',
+  shadow: '#000000',
+
+  hero: '#0A2853',
+  heroText: '#E6EAF4',
+  heroTextSecondary: '#A6B4D8',
+  heroAction: '#A6B4D8',
+  heroActionText: '#031536',
+
+  caseFrame: '#3A3529',
+  caseFrameLight: '#4A4434',
+  caseFrameDark: '#2A261D',
+  caseBack: '#030A16',
+  caseBackDeep: '#01060E',
+  caseShelf: '#312C22',
+  bulb: '#FFD488',
+  dust: '#4A5670',
+
+  brand: '#0A2853',
+  brandSoft: '#A6B4D8',
+  brandMuted: '#7B8BB3',
 };
 
 // Burgundy: leather-bound classics. Oxblood, with dusty rose.
@@ -194,6 +237,7 @@ export const themes = {
   ink: { dark: false, colors: ink },
   burgundy: { dark: false, colors: burgundy },
   night: { dark: true, colors: night },
+  inkNight: { dark: true, colors: inkNight },
 } satisfies Record<string, Theme>;
 
 export const themeLabel: Record<keyof typeof themes, string> = {
@@ -201,6 +245,7 @@ export const themeLabel: Record<keyof typeof themes, string> = {
   ink: 'Mürekkep',
   burgundy: 'Bordo',
   night: 'Gece okuması',
+  inkNight: 'Gece laciverdi',
 };
 
 // Each theme's own colour, for its swatch in settings.
