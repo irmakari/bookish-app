@@ -23,6 +23,7 @@ and lettering on purpose.
 | A number and what it counts | `StatTile` |
 | A white block | `Card` |
 | Icon-only button | `IconButton plain` in headers and bars |
+| Asking before something that cannot be undone | `await confirm(title, message, action)`, never `Alert` |
 
 ## Type scale
 

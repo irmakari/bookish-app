@@ -1,9 +1,9 @@
-import { Link, type Href } from 'expo-router';
+import { Link, type Href, router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Text } from '@/components/ui';
+import { BackButton, Text } from '@/components/ui';
 import { colors, contentColumn, fonts, sizes, spacing, themed } from '@/theme';
 
 type AuthScreenProps = {
@@ -23,7 +23,11 @@ export function AuthScreen({ title, subtitle, children, footer }: AuthScreenProp
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.brand}>bookish</Text>
+          {/* Back to the welcome screen, which these forms open from. */}
+          <View style={styles.top}>
+            {router.canGoBack() ? <BackButton /> : null}
+            <Text style={styles.brand}>bookish</Text>
+          </View>
 
           <View style={styles.intro}>
             <Text variant="display" accessibilityRole="header">
@@ -62,6 +66,11 @@ const styles = themed(() => ({
     paddingHorizontal: spacing.screen,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
+  },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   brand: {
     fontFamily: fonts.handStrong,

@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Fragment, useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ToastHost } from '@/components/ui';
+import { ConfirmHost, ToastHost } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { BookOpenHost } from '@/features/book/BookOpenHost';
 import { useServerProfile } from '@/features/profile/profileStore';
@@ -117,6 +117,7 @@ function RootNavigator() {
         </Stack>
         <BookOpenHost />
         <ToastHost />
+        <ConfirmHost />
       </Fragment>
     </GestureHandlerRootView>
   );

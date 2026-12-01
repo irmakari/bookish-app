@@ -6,7 +6,8 @@ import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
 // `hero` is the primary action on the home page's opening block.
-type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'hero';
+// `danger` confirms something that cannot be undone.
+type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'hero' | 'danger';
 
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   label: string;
@@ -24,6 +25,7 @@ const labelColor: Record<ButtonVariant, ColorName> = {
   secondary: 'text',
   quiet: 'textSecondary',
   hero: 'heroActionText',
+  danger: 'textOnAccent',
 };
 
 // Buttons fill the width of their container. Wrap one in a row or give it
@@ -105,6 +107,9 @@ const styles = themed(() => ({
   hero: {
     backgroundColor: colors.heroAction,
   },
+  danger: {
+    backgroundColor: colors.danger,
+  },
   disabled: {
     opacity: 0.35,
   },
@@ -121,6 +126,9 @@ const pressedStyles = themed(() => ({
     opacity: 0.6,
   },
   hero: {
+    opacity: 0.85,
+  },
+  danger: {
     opacity: 0.85,
   },
 }));
