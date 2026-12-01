@@ -256,15 +256,18 @@ export function themeSwatch(name: keyof typeof themes): string {
 export type ThemeName = keyof typeof themes;
 export const themeNames = Object.keys(themes) as ThemeName[];
 
+// What a fresh install opens with, before the reader picks one in settings.
+const DEFAULT_THEME: ThemeName = 'ink';
+
 // Kept on the device: it is read before any screen draws.
 const KEY = 'bookish.theme';
 
 function savedTheme(): ThemeName {
   try {
     const saved = localStorage.getItem(KEY);
-    return saved && saved in themes ? (saved as ThemeName) : 'paper';
+    return saved && saved in themes ? (saved as ThemeName) : DEFAULT_THEME;
   } catch {
-    return 'paper';
+    return DEFAULT_THEME;
   }
 }
 

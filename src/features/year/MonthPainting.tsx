@@ -4,6 +4,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Button, Text } from '@/components/ui';
+import { paintings } from '@/data/paintings';
 import { specialGroups } from '@/data/specialPaintings';
 import { daysOfMonth, monthNames, TODAY } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
@@ -47,7 +48,6 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
   const [choosing, setChoosing] = useState(false);
 
   const days = daysOfMonth(year, month);
-  const own = paintingFor(month);
   const painting = usePaintings()(year, month);
 
   const painted = days.filter((day) => day.sessions.length > 0).length;
@@ -60,11 +60,13 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
     ? `${painting.artist}, ${painting.year}. Bu ay her gün okudun.`
     : !thisMonth
       ? `${painting.title}. ${days.length - painted} parça boş kaldı.`
-      : readToday
-        ? 'Bugünün parçası yerinde.'
-        : painted > 0
-          ? 'Bugün okursan sıradaki parça boyanır.'
-          : 'Okuduğun her gün tablonun bir parçası boyanır.';
+      : `${painting.title}. ${
+          readToday
+            ? 'Bugünün parçası yerinde.'
+            : painted > 0
+              ? 'Bugün okursan sıradaki parça boyanır.'
+              : 'Okuduğun her gün tablonun bir parçası boyanır.'
+        }`;
 
   return (
     <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -111,44 +113,53 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
             label={choosing ? 'Tamam' : 'Tabloyu değiştir'}
             onPress={() => setChoosing(!choosing)}
           />
-          {choosing ? (
-            <View style={styles.groups}>
-              {/* The month's own stays a secret until it is painted. */}
-              <Choice
-                painting={own}
-                title="Ayın tablosu"
-                note={monthNames[month]}
-                label="Ayın tablosu"
-                days={days.length}
-                painted={painted}
-                picked={painting.id === own.id}
-                onPick={() => choosePainting(year, month, null)}
-              />
-              {specialGroups.map((group) => (
-                <View key={group.title} style={styles.group}>
-                  <Text variant="eyebrow" color="textSecondary">
-                    {group.title}
-                  </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
-                    {group.paintings.map((choice) => (
-                      <Choice
-                        key={choice.id}
-                        painting={choice}
-                        title={choice.title}
-                        label={`${choice.title}, özel tablo`}
-                        days={days.length}
-                        painted={days.length}
-                        picked={painting.id === choice.id}
-                        onPick={() => choosePainting(year, month, choice.id)}
-                      />
-                    ))}
-                  </ScrollView>
-                </View>
-              ))}
-            </View>
-          ) : null}
+          {choosing ? <PaintingPicker year={year} month={month} /> : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+// Every painting the month can be painted as, shown finished so each can be
+// told apart: the artworks, the month's own first, then the special ones by
+// group. Picking one sets it at once.
+export function PaintingPicker({ year, month }: { year: number; month: number }) {
+  useLibrary();
+  const days = daysOfMonth(year, month).length;
+  const own = paintingFor(month);
+  const painting = usePaintings()(year, month);
+  const groups = [
+    { title: 'Sanat eserleri', paintings: [own, ...paintings.filter((entry) => entry.id !== own.id)] },
+    ...specialGroups,
+  ];
+
+  return (
+    <View style={styles.groups}>
+      {groups.map((group, groupIndex) => (
+        <View key={group.title} style={styles.group}>
+          <Text variant="eyebrow" color="textSecondary">
+            {group.title}
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
+            {group.paintings.map((choice) => {
+              const isOwn = choice.id === own.id;
+              return (
+                <Choice
+                  key={choice.id}
+                  painting={choice}
+                  title={choice.title}
+                  note={isOwn ? 'Ayın tablosu' : groupIndex === 0 ? choice.artist : undefined}
+                  label={isOwn ? `${choice.title}, ${monthNames[month]} ayının tablosu` : choice.title}
+                  days={days}
+                  painted={days}
+                  picked={painting.id === choice.id}
+                  onPick={() => choosePainting(year, month, isOwn ? null : choice.id)}
+                />
+              );
+            })}
+          </ScrollView>
+        </View>
+      ))}
     </View>
   );
 }
@@ -184,7 +195,7 @@ function Choice({ painting, title, note, label, days, painted, picked, onPick }:
         {title}
       </Text>
       {note ? (
-        <Text variant="caption" color="textMuted">
+        <Text variant="caption" color="textMuted" numberOfLines={1}>
           {note}
         </Text>
       ) : null}

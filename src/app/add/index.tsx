@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { BackButton, type IconName, ListRow, PageHeader, Screen, SectionHeader, showToast } from '@/components/ui';
+import { cropCoverPhoto } from '@/features/book/coverCrop';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing, themed } from '@/theme';
 
@@ -18,12 +19,9 @@ async function coverPhoto(camera: boolean) {
       return;
     }
   }
-  const options: ImagePicker.ImagePickerOptions = {
-    mediaTypes: ['images'],
-    quality: 0.8,
-    allowsEditing: true,
-    aspect: [2, 3],
-  };
+  // No system crop: on iOS it is always square. Our own crop page follows,
+  // with its frame shaped to the book.
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9 };
   const result = camera
     ? await ImagePicker.launchCameraAsync(options).catch(() => null)
     : await ImagePicker.launchImageLibraryAsync(options);
@@ -32,7 +30,9 @@ async function coverPhoto(camera: boolean) {
     return;
   }
   if (result.canceled || !result.assets[0]) return;
-  router.push({ pathname: '/add/manual', params: { coverUri: result.assets[0].uri } });
+  const cover = await cropCoverPhoto(result.assets[0].uri);
+  if (!cover) return;
+  router.push({ pathname: '/add/manual', params: { coverUri: cover.uri, spine: cover.spine } });
 }
 
 export default function AddScreen() {

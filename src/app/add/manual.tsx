@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native';
 import { BackButton, Button, Chip, Icon, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
 import { type Book, type BookFormat, catalogue, statusLabel } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
+import { cropCoverPhoto } from '@/features/book/coverCrop';
 import { addCustomBook, type Entry, newId, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { BookSpine } from '@/features/shelf/BookSpine';
 import { successFeedback } from '@/lib/haptics';
@@ -21,7 +22,7 @@ const formats: { value: BookFormat; label: string }[] = [
 const statuses: Entry['status'][] = ['tbr', 'reading', 'read', 'dnf'];
 
 export default function ManualAddScreen() {
-  const params = useLocalSearchParams<{ coverUri?: string; title?: string }>();
+  const params = useLocalSearchParams<{ coverUri?: string; spine?: string; title?: string }>();
   const library = useLibrary();
   const [title, setTitle] = useState(params.title ?? '');
   const [author, setAuthor] = useState('');
@@ -29,7 +30,9 @@ export default function ManualAddScreen() {
   const [publisher, setPublisher] = useState('');
   const [year, setYear] = useState('');
   const [format, setFormat] = useState<BookFormat>('standard');
-  const [spine, setSpine] = useState(spines[0]);
+  // The cover photo's own colour, offered first and picked by default.
+  const [photoSpine, setPhotoSpine] = useState<string | undefined>(params.spine);
+  const [spine, setSpine] = useState(params.spine ?? spines[0]);
   const [status, setStatusValue] = useState<Entry['status']>('tbr');
   const [cover, setCover] = useState<string | undefined>(params.coverUri);
   const [tried, setTried] = useState(false);
@@ -66,13 +69,15 @@ export default function ManualAddScreen() {
   };
 
   const pick = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [2, 3],
-    });
-    if (!result.canceled && result.assets[0]) setCover(result.assets[0].uri);
+    // No system crop: on iOS it is always square. Our own crop page follows.
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+    if (result.canceled || !result.assets[0]) return;
+    const prepared = await cropCoverPhoto(result.assets[0].uri);
+    if (!prepared) return;
+    setCover(prepared.uri);
+    // Follow the new cover unless a colour was chosen by hand.
+    if (spine === photoSpine || spine === spines[0]) setSpine(prepared.spine);
+    setPhotoSpine(prepared.spine);
   };
 
   // A half-filled form is not thrown away by a stray swipe.
@@ -204,11 +209,11 @@ export default function ManualAddScreen() {
           Sırt rengi
         </Text>
         <View style={styles.swatches}>
-          {spines.map((color) => (
+          {(photoSpine ? [photoSpine, ...spines.filter((color) => color !== photoSpine)] : spines).map((color) => (
             <Pressable
               key={color}
               accessibilityRole="button"
-              accessibilityLabel="Sırt rengi"
+              accessibilityLabel={color === photoSpine ? 'Sırt rengi: kapaktaki renk' : 'Sırt rengi'}
               accessibilityState={{ selected: spine === color }}
               onPress={() => setSpine(color)}
               style={[styles.swatch, { backgroundColor: color }, spine === color && styles.swatchOn]}
