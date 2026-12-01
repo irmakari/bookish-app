@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react';
 
-import { specialPaintings } from '@/data/specialPaintings';
+import { paintingById } from '@/data/specialPaintings';
 
 import { type Painting, paintingFor } from './paintings';
 
-// The special painting a reader picked for a month, in place of that
-// month's own. Kept on the device, by month.
+// The painting a reader picked for a month: a special one's id, or OWN when
+// they chose to keep the month's own. A month with nothing stored was never
+// chosen, and is painted as its own. Kept on the device, by month.
 const KEY = 'bookish.paintings';
+const OWN = 'own';
 const listeners = new Set<() => void>();
 
 function load(): Record<string, string> {
@@ -28,11 +30,9 @@ function subscribe(listener: () => void) {
 
 const monthKey = (year: number, month: number) => `${year}-${month}`;
 
-// Picks a special painting for the month, or goes back to its own with null.
+// Picks a special painting for the month, or the month's own with null.
 export function choosePainting(year: number, month: number, id: string | null) {
-  const next = { ...choices };
-  if (id) next[monthKey(year, month)] = id;
-  else delete next[monthKey(year, month)];
+  const next = { ...choices, [monthKey(year, month)]: id ?? OWN };
   choices = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -47,5 +47,11 @@ export function choosePainting(year: number, month: number, id: string | null) {
 export function usePaintings(): (year: number, month: number) => Painting {
   const picked = useSyncExternalStore(subscribe, () => choices);
   return (year, month) =>
-    specialPaintings.find((painting) => painting.id === picked[monthKey(year, month)]) ?? paintingFor(month);
+    paintingById(picked[monthKey(year, month)] ?? '') ?? paintingFor(month);
+}
+
+// Whether the reader has picked the month's painting yet, own or special.
+export function useHasChosen(year: number, month: number): boolean {
+  const picked = useSyncExternalStore(subscribe, () => choices);
+  return monthKey(year, month) in picked;
 }
