@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
-import { Icon, ListRow, Section, SectionHeader, Text } from '@/components/ui';
+import { ListRow, SearchField, Section, SectionHeader, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { cityThisWeek, classics, forYou, search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
 import { readingWithFriends, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
-import { colors, radii, sizes, spacing, themed, typography } from '@/theme';
+import { colors, radii, spacing, themed } from '@/theme';
 
 const open = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 
@@ -24,22 +24,7 @@ export function DiscoverView() {
 
   return (
     <View style={styles.content}>
-      <View style={styles.search}>
-        <Icon name="search" size={20} color="textMuted" />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Kitap ya da yazar ara"
-          placeholderTextColor={colors.placeholder}
-          style={styles.searchInput}
-          returnKeyType="search"
-        />
-        {query ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Aramayı temizle" onPress={() => setQuery('')}>
-            <Icon name="close" size={18} color="textMuted" />
-          </Pressable>
-        ) : null}
-      </View>
+      <SearchField value={query} onChangeText={setQuery} placeholder="Kitap ya da yazar ara" />
 
       {query ? (
         <Section title={results.length ? `${results.length} sonuç` : 'Sonuç yok'}>
@@ -187,24 +172,6 @@ function BookRow({ book, detail }: { book: Book; detail: string }) {
 const styles = themed(() => ({
   content: {
     gap: spacing.xl,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    height: sizes.control,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-  },
-  searchInput: {
-    flex: 1,
-    height: '100%',
-    fontFamily: typography.body.fontFamily,
-    fontSize: typography.body.fontSize,
-    color: colors.text,
-    // No focus ring on web; the pill itself is the field.
-    outlineWidth: 0,
   },
   section: {
     gap: spacing.md,

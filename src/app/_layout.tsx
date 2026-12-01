@@ -87,7 +87,10 @@ function RootNavigator() {
           <Stack.Screen name="styleguide" />
           <Stack.Screen name="picks" />
           <Stack.Screen name="stamps" />
+          {/* The welcome story: full screen, left only through its own buttons. */}
+          <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="ratings" />
+          <Stack.Screen name="wishlist" />
           <Stack.Screen name="friend/[id]" />
           <Stack.Screen name="compose" />
           <Stack.Screen name="post/[id]" />

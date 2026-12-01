@@ -70,6 +70,7 @@ export default function SettingsScreen() {
         <Row icon="calendar" label="Okuma takvimi" onPress={() => router.push('/calendar')} />
         <Row icon="star" label="İstatistikler" onPress={() => router.push('/stats')} />
         <Row icon="sparkle" label="Yılın özeti" onPress={() => router.push('/wrapped')} />
+        <Row icon="book" label="Tanıtımı tekrar izle" onPress={() => router.push('/onboarding')} />
       </ListGroup>
 
       <ListGroup title="Görünüm">
