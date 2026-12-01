@@ -10,6 +10,7 @@ export { IconButton } from './IconButton';
 export { ListGroup, ListRow } from './ListRow';
 export { PageHeader, type PageHeaderTab } from './PageHeader';
 export { Screen } from './Screen';
+export { SearchField } from './SearchField';
 export { Section, SectionHeader } from './Section';
 export { Sheet } from './Sheet';
 export { StarRating } from './StarRating';
