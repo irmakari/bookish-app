@@ -19,16 +19,19 @@ export function WishlistCard() {
   const choices = books.length + waiting;
 
   return (
-    <Card>
+    <Card onPress={() => router.push('/wishlist')} accessibilityLabel="İstek listen">
       <CardHeader
         kicker="Bir gün okumak istediklerin"
         title="İstek listen"
         trailing={
-          books.length ? (
-            <Text variant="caption" color="textSecondary">
-              {books.length} kitap
-            </Text>
-          ) : null
+          <View style={styles.more}>
+            {books.length ? (
+              <Text variant="caption" color="textSecondary">
+                {books.length} kitap
+              </Text>
+            ) : null}
+            <Icon name="chevronRight" size={18} color="textMuted" />
+          </View>
         }
       />
 
@@ -39,7 +42,7 @@ export function WishlistCard() {
               key={book.id}
               accessibilityRole="button"
               accessibilityLabel={book.title}
-              onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
+              onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
               style={({ pressed }) => [styles.book, pressed && styles.pressed]}
             >
               <BookCover book={book} width={64} />
@@ -80,6 +83,11 @@ const styles = themed(() => ({
   },
   pressed: {
     opacity: 0.7,
+  },
+  more: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   empty: {
     flexDirection: 'row',
