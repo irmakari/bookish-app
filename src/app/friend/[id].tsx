@@ -1,10 +1,11 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 
 import { Avatar, BackButton, Button, EmptyState, Screen, Section, showToast as showSimpleToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { fetchFriendShelf, type FriendShelf, followsMe, postitsLeftFor, toggleFollow, useFeedState } from '@/features/feed/feedStore';
+import { BookCover } from '@/features/book/BookCover';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { genitive } from '@/lib/turkish';
 import { colors, fonts, spacing, themed } from '@/theme';
@@ -75,6 +76,29 @@ export default function FriendShelfScreen() {
           }}
         />
 
+        {shelf.reading.length ? (
+          <Section title="Şu an okuyor" style={styles.readingList}>
+            {shelf.reading.map((book) => (
+              <Pressable
+                key={book.id}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
+                style={({ pressed }) => [styles.readingRow, pressed && styles.pressed]}
+              >
+                <BookCover book={book} width={40} />
+                <View style={styles.readingText}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {book.title}
+                  </Text>
+                  <Text variant="small" color="textSecondary" numberOfLines={1}>
+                    {book.author}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </Section>
+        ) : null}
+
         <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
         <Text variant="small" color="textSecondary" align="center">
           Bir kitaba dokun; içine bak, beğendiysen post-it bırak.
@@ -112,6 +136,25 @@ const styles = themed(() => ({
   headerText: {
     flex: 1,
     gap: 2,
+  },
+  readingList: {
+    // The rows bring their own vertical padding.
+    gap: 0,
+  },
+  readingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  readingText: {
+    flex: 1,
+    gap: 2,
+  },
+  pressed: {
+    backgroundColor: colors.surfacePressed,
   },
   leftNote: {
     padding: spacing.lg,

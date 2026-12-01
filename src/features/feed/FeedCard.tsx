@@ -6,50 +6,60 @@ import { Avatar, confirm, Icon, ListGroup, ListRow, Sheet, showToast, Text } fro
 import type { Book } from '@/data/books';
 import type { FeedItem, Friend } from '@/data/feed';
 import { BookCover } from '@/features/book/BookCover';
-import { hidePost, deletePost, isMe, isMine, toggleLike, useFeedState } from '@/features/feed/feedStore';
+import { hidePost, deletePost, isMe, isMine, isReading, toggleLike, useFeedState } from '@/features/feed/feedStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
 
 const openBook = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
+const openPost = (item: FeedItem) => router.push({ pathname: '/post/[id]', params: { id: item.id } });
 const visit = (friend: Friend) =>
   isMe(friend.id) ? router.navigate('/profile') : router.push({ pathname: '/friend/[id]', params: { id: friend.id } });
 
+// On its own page a post is the main thing on screen, so it reads larger.
+const scale = (detail: boolean) =>
+  detail
+    ? { cover: 88, coverSmall: 64, meta: 'body', title: styles.bookTitleBig, text: styles.textBig } as const
+    : { cover: 64, coverSmall: 48, meta: 'small', title: undefined, text: undefined } as const;
+
 export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: boolean }) {
+  const size = scale(detail);
   switch (item.kind) {
     case 'finished':
       return (
-        <Shell item={item} action={isMine(item) ? 'bir inceleme paylaştı' : 'bir kitabı bitirdi'}>
+        <Shell item={item} action={isMine(item) ? 'bir inceleme paylaştı' : 'bir kitabı bitirdi'} detail={detail}>
           <Pressable accessibilityRole="button" onPress={() => openBook(item.book)} style={styles.bookRow}>
-            <BookCover book={item.book} width={64} />
+            <BookCover book={item.book} width={size.cover} />
             <View style={styles.bookText}>
-              <Text variant="bookTitleSmall">{item.book.title}</Text>
-              <Text variant="small" color="textSecondary">
+              <Text variant="bookTitleSmall" style={size.title}>
+                {item.book.title}
+              </Text>
+              <Text variant={size.meta} color="textSecondary">
                 {item.book.author}
               </Text>
               <Stars rating={item.rating} />
             </View>
           </Pressable>
-          {item.review ? <Text>{item.review}</Text> : null}
+          {item.review ? <Text style={size.text}>{item.review}</Text> : null}
           <Actions item={item} book={item.book} detail={detail} />
         </Shell>
       );
 
     case 'quote':
       return (
-        <Shell item={item} action="bir alıntı paylaştı">
+        <Shell item={item} action="bir alıntı paylaştı" detail={detail}>
           <Pressable
             accessibilityRole="button"
             onPress={() => openBook(item.book)}
             style={[styles.quote, { backgroundColor: item.book.spine }]}
           >
             <RNText style={[styles.quoteMark, { color: item.book.ink }]}>“</RNText>
-            <Text variant="quote" style={{ color: item.book.ink }}>
+            <Text variant="quote" style={[detail && styles.quoteBig, { color: item.book.ink }]}>
               {item.quote}
             </Text>
             <View style={styles.quoteFoot}>
               <View style={[styles.quoteRule, { backgroundColor: item.book.ink }]} />
-              <Text variant="label" style={{ color: item.book.ink, opacity: 0.9 }}>
+              <Text variant={detail ? 'small' : 'label'} style={{ color: item.book.ink, opacity: 0.9 }}>
                 {item.book.title} · s. {item.page}
               </Text>
             </View>
@@ -60,12 +70,14 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'update':
       return (
-        <Shell item={item} action="okuduğu kitaptan yazdı">
+        <Shell item={item} action="okuduğu kitaptan yazdı" detail={detail}>
           <Pressable accessibilityRole="button" onPress={() => openBook(item.book)} style={styles.bookRow}>
-            <BookCover book={item.book} width={48} />
+            <BookCover book={item.book} width={size.coverSmall} />
             <View style={styles.bookText}>
-              <Text variant="bookTitleSmall">{item.book.title}</Text>
-              <Text variant="small" color="textSecondary">
+              <Text variant="bookTitleSmall" style={size.title}>
+                {item.book.title}
+              </Text>
+              <Text variant={size.meta} color="textSecondary">
                 Sayfa {item.page} / {item.book.pages}
               </Text>
               <View style={styles.updateTrack}>
@@ -75,14 +87,14 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
               </View>
             </View>
           </Pressable>
-          {item.text ? <Text>{item.text}</Text> : null}
+          {item.text ? <Text style={size.text}>{item.text}</Text> : null}
           <Actions item={item} book={item.book} detail={detail} />
         </Shell>
       );
 
     case 'shelf':
       return (
-        <Shell item={item} action={`rafına ${item.books.length} kitap ekledi`}>
+        <Shell item={item} action={`rafına ${item.books.length} kitap ekledi`} detail={detail}>
           <MiniShelf books={item.books} />
           <Actions item={item} detail={detail} />
         </Shell>
@@ -90,14 +102,16 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'started':
       return (
-        <Shell item={item} action="yeni bir kitaba başladı">
+        <Shell item={item} action="yeni bir kitaba başladı" detail={detail}>
           <View style={styles.bookRow}>
             <Pressable accessibilityRole="button" onPress={() => openBook(item.book)}>
-              <BookCover book={item.book} width={64} />
+              <BookCover book={item.book} width={size.cover} />
             </Pressable>
             <View style={styles.bookText}>
-              <Text variant="bookTitleSmall">{item.book.title}</Text>
-              <Text variant="small" color="textSecondary">
+              <Text variant="bookTitleSmall" style={size.title}>
+                {item.book.title}
+              </Text>
+              <Text variant={size.meta} color="textSecondary">
                 {item.book.author} · {item.book.pages} sayfa
               </Text>
               <Pressable
@@ -163,38 +177,59 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 }
 
 // The frame every post shares: who, did what, when, and a menu.
-function Shell({ item, action, children }: { item: FeedItem; action: string; children: ReactNode }) {
+// Only the avatar and the name lead to the person; anywhere else on the post
+// opens the post itself, except the books and buttons in it.
+function Shell({ item, action, detail, children }: { item: FeedItem; action: string; detail: boolean; children: ReactNode }) {
   const friend = item.friend;
   const [menu, setMenu] = useState(false);
   const mine = isMine(item);
+  const reading = useReadingNow(item);
+  const avatar = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={mine ? 'Profiline git' : 'Rafını ziyaret et'}
+      onPress={() => visit(friend)}
+    >
+      <Avatar uri={friend.avatarUri} name={friend.name} size={detail ? 48 : 40} />
+    </Pressable>
+  );
+  // On its own page the post runs the full width under its header; in the
+  // feed it sits beside the avatar, as in a timeline.
   return (
-    <View style={styles.post}>
+    <View style={detail ? styles.postDetail : styles.post}>
+      {detail ? null : avatar}
       <Pressable
-        accessibilityRole="button"
-        accessibilityHint={mine ? 'Profiline git' : 'Rafını ziyaret et'}
-        onPress={() => visit(friend)}
+        accessibilityHint={detail ? undefined : 'Gönderiyi aç'}
+        disabled={detail}
+        onPress={() => openPost(item)}
+        style={[styles.postBody, detail && styles.postBodyDetail]}
       >
-        <Avatar uri={friend.avatarUri} name={friend.name} size={40} />
-      </Pressable>
-      <View style={styles.postBody}>
-        <View style={styles.headRow}>
-          <Pressable onPress={() => visit(friend)} style={styles.headText}>
-            <Text variant="label" numberOfLines={1}>
-              {mine ? 'Sen' : friend.name}{' '}
-              <Text variant="label" color="textMuted">
-                @{friend.handle} · {item.when}
+        <View style={[styles.headRow, detail && styles.headRowDetail]}>
+          {detail ? avatar : null}
+          <View style={styles.headText}>
+            <Pressable onPress={() => visit(friend)} style={styles.name}>
+              <Text variant={detail ? 'subheading' : 'label'} numberOfLines={1}>
+                {mine ? 'Sen' : friend.name}{' '}
+                <Text variant={detail ? 'small' : 'label'} color="textMuted">
+                  @{friend.handle} · {item.when}
+                </Text>
               </Text>
-            </Text>
-            <Text variant="small" color="textSecondary">
+            </Pressable>
+            <Text variant={detail ? 'body' : 'small'} color="textSecondary">
               {action}
+              {reading ? (
+                <Text variant={detail ? 'body' : 'small'} color="accent">
+                  {mine ? ' · şu an okuyorsun' : ' · şu an okuyor'}
+                </Text>
+              ) : null}
             </Text>
-          </Pressable>
+          </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Gönderi seçenekleri" hitSlop={10} onPress={() => setMenu(true)}>
             <Icon name="more" size={18} color="textMuted" />
           </Pressable>
         </View>
         {children}
-      </View>
+      </Pressable>
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Gönderi">
         <ListGroup>
           {mine ? (
@@ -240,6 +275,15 @@ function Shell({ item, action, children }: { item: FeedItem; action: string; chi
   );
 }
 
+// Whether the one who posted is reading the post's book right now.
+function useReadingNow(item: FeedItem): boolean {
+  const feedState = useFeedState();
+  const library = useLibrary();
+  if (!('book' in item)) return false;
+  if (isMine(item)) return library.entries[item.book.id]?.status === 'reading';
+  return isReading(item.friend.id, item.book.id, feedState);
+}
+
 function Stars({ rating }: { rating: number }) {
   return (
     <View style={styles.stars}>
@@ -260,11 +304,11 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
   const comments = feedState.comments[item.id]?.length ?? 0;
   const owned = book ? !!library.entries[book.id] : false;
   const openComments = () => {
-    if (!detail) router.push({ pathname: '/post/[id]', params: { id: item.id } });
+    if (!detail) openPost(item);
   };
 
   return (
-    <View style={styles.actions}>
+    <View style={[styles.actions, detail && styles.actionsDetail]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={liked ? 'Beğeniyi geri al' : 'Beğen'}
@@ -276,8 +320,8 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
         style={styles.action}
         hitSlop={8}
       >
-        <Icon name="heart" size={20} filled={liked} color={liked ? 'danger' : 'textSecondary'} />
-        <Text variant="label" color="textSecondary">
+        <Icon name="heart" size={detail ? 24 : 20} filled={liked} color={liked ? 'danger' : 'textSecondary'} />
+        <Text variant={detail ? 'bodyStrong' : 'label'} color="textSecondary">
           {baseLikes + (liked ? 1 : 0)}
         </Text>
       </Pressable>
@@ -288,8 +332,8 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
         style={styles.action}
         hitSlop={8}
       >
-        <Icon name="comment" size={20} color="textSecondary" />
-        <Text variant="label" color="textSecondary">
+        <Icon name="comment" size={detail ? 24 : 20} color="textSecondary" />
+        <Text variant={detail ? 'bodyStrong' : 'label'} color="textSecondary">
           {comments}
         </Text>
       </Pressable>
@@ -310,8 +354,8 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
           style={({ pressed }) => [styles.save, pressed && styles.pressed]}
           hitSlop={8}
         >
-          <Icon name={owned ? 'check' : 'bookmark'} size={18} color={owned ? 'accent' : 'textSecondary'} filled={false} />
-          <Text variant="label" color={owned ? 'accent' : 'textSecondary'}>
+          <Icon name={owned ? 'check' : 'bookmark'} size={detail ? 22 : 18} color={owned ? 'accent' : 'textSecondary'} filled={false} />
+          <Text variant={detail ? 'bodyStrong' : 'label'} color={owned ? 'accent' : 'textSecondary'}>
             {owned ? 'Rafında' : 'Rafıma ekle'}
           </Text>
         </Pressable>
@@ -373,6 +417,34 @@ const styles = themed(() => ({
     flex: 1,
     gap: spacing.md,
   },
+  postDetail: {
+    paddingBottom: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  postBodyDetail: {
+    gap: spacing.lg,
+  },
+  // The avatar's top lines up with the name, as in the feed.
+  headRowDetail: {
+    gap: spacing.md,
+  },
+  bookTitleBig: {
+    fontSize: 21,
+    lineHeight: 27,
+  },
+  textBig: {
+    fontSize: 18,
+    lineHeight: 28,
+  },
+  quoteBig: {
+    fontSize: 22,
+    lineHeight: 32,
+  },
+  actionsDetail: {
+    gap: spacing.xl,
+    paddingTop: spacing.xs,
+  },
   headRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -400,6 +472,10 @@ const styles = themed(() => ({
   headText: {
     flex: 1,
     gap: 0,
+  },
+  name: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   bookRow: {
     flexDirection: 'row',
