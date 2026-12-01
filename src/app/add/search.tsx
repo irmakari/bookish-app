@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { BackButton, Button, Icon, Screen, showToast, Text, TextField } from '@/components/ui';
+import { BackButton, Button, Icon, ListRow, PageHeader, Screen, SectionHeader, showToast, Text, TextField } from '@/components/ui';
 import { type Book, catalogue } from '@/data/books';
 import { search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
@@ -52,12 +52,7 @@ export default function AddSearchScreen() {
     <View style={styles.root}>
       <Screen scroll contentStyle={styles.content}>
         <BackButton />
-        <View style={styles.header}>
-          <Text variant="eyebrow" color="textSecondary">
-            Rafına ekle
-          </Text>
-          <Text variant="title">Kitap ara</Text>
-        </View>
+        <PageHeader style={styles.header} eyebrow="Rafına ekle" title="Kitap ara" />
         <TextField
           value={query}
           onChangeText={setQuery}
@@ -67,48 +62,48 @@ export default function AddSearchScreen() {
           returnKeyType="search"
         />
 
-        {query.trim() ? (
-          <Text variant="label" color="textSecondary">
-            {results.length ? `${results.length} sonuç` : searching ? 'Aranıyor…' : 'Sonuç yok'}
-          </Text>
-        ) : (
-          <Text variant="label" color="textSecondary">
-            Popüler
-          </Text>
-        )}
+        <SectionHeader
+          title={
+            query.trim() ? (results.length ? `${results.length} sonuç` : searching ? 'Aranıyor…' : 'Sonuç yok') : 'Popüler'
+          }
+        />
 
         <View style={styles.list}>
           {list.map((book) => {
             const owned = !!library.entries[book.id];
+            const open = () => router.push({ pathname: '/book/[id]', params: { id: book.id } });
             return (
-              <Pressable
+              // Tapping the book opens its page to look it over; the round
+              // button beside it adds it straight away.
+              <ListRow
                 key={book.id}
-                accessibilityRole="button"
-                onPress={() => (owned ? router.push({ pathname: '/book/[id]', params: { id: book.id } }) : setAdding(book))}
-                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              >
-                <BookCover book={book} width={40} />
-                <View style={styles.rowText}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {book.title}
-                  </Text>
-                  <Text variant="small" color="textSecondary" numberOfLines={1}>
-                    {[book.author, book.publisher, book.year ? String(book.year) : ''].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                {owned ? (
-                  <View style={styles.owned}>
+                bare
+                leading={<BookCover book={book} width={40} />}
+                title={book.title}
+                subtitle={[book.author, book.publisher, book.year ? String(book.year) : ''].filter(Boolean).join(' · ')}
+                onPress={open}
+                accessibilityHint="Kitabın sayfasını açar"
+                trailing={
+                  owned ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${book.title}, rafında`} onPress={open} style={styles.owned}>
                     <Icon name="check" size={14} color="accent" strokeWidth={2} />
                     <Text variant="caption" color="accent">
                       Rafında
                     </Text>
-                  </View>
+                  </Pressable>
                 ) : (
-                  <View style={styles.plus}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${book.title} rafına ekle`}
+                    onPress={() => setAdding(book)}
+                    hitSlop={spacing.sm}
+                    style={({ pressed }) => [styles.plus, pressed && styles.plusPressed]}
+                  >
                     <Icon name="plus" size={16} color="textOnAccent" strokeWidth={2} />
-                  </View>
-                )}
-              </Pressable>
+                  </Pressable>
+                  )
+                }
+              />
             );
           })}
         </View>
@@ -157,27 +152,11 @@ const styles = themed(() => ({
     gap: spacing.lg,
   },
   header: {
-    gap: 2,
     marginTop: -spacing.md,
   },
   list: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  rowPressed: {
-    backgroundColor: colors.surfacePressed,
-  },
-  rowText: {
-    flex: 1,
-    gap: 1,
   },
   owned: {
     flexDirection: 'row',
@@ -191,6 +170,9 @@ const styles = themed(() => ({
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  plusPressed: {
+    backgroundColor: colors.accentPressed,
   },
   missing: {
     gap: spacing.sm,

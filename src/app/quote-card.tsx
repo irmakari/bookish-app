@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Platform, Share, Text as RNText, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { Button, Chip, IconButton, Screen, showToast, Text } from '@/components/ui';
+import { Button, Chip, EmptyState, IconButton, Screen, Section, showToast, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { useLibrary } from '@/features/library/libraryStore';
 import { fonts, radii, spacing, themed } from '@/theme';
@@ -42,8 +42,7 @@ export default function QuoteCardScreen() {
   if (!book || !quote) {
     return (
       <Screen>
-        <Text>Bu alıntı bulunamadı.</Text>
-        <Button label="Geri dön" onPress={() => goBack()} />
+        <EmptyState title="Bu alıntı bulunamadı." action={{ label: 'Geri dön', onPress: () => goBack() }} />
       </Screen>
     );
   }
@@ -79,11 +78,12 @@ export default function QuoteCardScreen() {
 
   return (
     <Screen scroll contentStyle={styles.content} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <IconButton icon="close" label="Kapat" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        <Text variant="subheading">Alıntı kartı</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <TopBar
+        left={
+          <IconButton plain icon="close" label="Kapat" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        }
+        title="Alıntı kartı"
+      />
 
       <View style={styles.stage}>
         <View
@@ -107,26 +107,20 @@ export default function QuoteCardScreen() {
         </View>
       </View>
 
-      <View style={styles.group}>
-        <Text variant="eyebrow" color="textSecondary">
-          Arka plan
-        </Text>
+      <Section title="Arka plan">
         <View style={styles.chips}>
           {looks.map((option) => (
             <Chip key={option.value} label={option.label} selected={look === option.value} onPress={() => setLook(option.value)} />
           ))}
         </View>
-      </View>
-      <View style={styles.group}>
-        <Text variant="eyebrow" color="textSecondary">
-          Yazı
-        </Text>
+      </Section>
+      <Section title="Yazı">
         <View style={styles.chips}>
           {faces.map((option) => (
             <Chip key={option.value} label={option.label} selected={face === option.value} onPress={() => setFace(option.value)} />
           ))}
         </View>
-      </View>
+      </Section>
 
       <Button label="Görsel olarak paylaş" loading={busy} onPress={share} />
       <Button
@@ -141,11 +135,6 @@ export default function QuoteCardScreen() {
 const styles = themed(() => ({
   content: {
     gap: spacing.xl,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   stage: {
     alignItems: 'center',
@@ -191,9 +180,6 @@ const styles = themed(() => ({
     fontSize: 18,
     opacity: 0.7,
     marginTop: 10,
-  },
-  group: {
-    gap: spacing.sm,
   },
   chips: {
     flexDirection: 'row',

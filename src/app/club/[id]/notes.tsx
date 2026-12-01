@@ -1,0 +1,280 @@
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Avatar, BackButton, confirm, EmptyState, Icon, PageHeader, Text } from '@/components/ui';
+import { bookById } from '@/data/books';
+import {
+  addClubNote,
+  clubById,
+  deleteClubNote,
+  notesFor,
+  pageOf,
+  refreshNotes,
+  useClubs,
+} from '@/features/club/clubStore';
+import { useLibrary } from '@/features/library/libraryStore';
+import { tapFeedback } from '@/lib/haptics';
+import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
+import { colors, radii, spacing, themed, typography } from '@/theme';
+
+// The club's talk about its book, page by page. A note written further on
+// than the reader is stays sealed until they reach that page.
+export default function ClubNotesScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const state = useClubs();
+  useLibrary();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardVisible();
+  const list = useRef<ScrollView>(null);
+  const club = clubById(id, state);
+  const clubBook = club?.current;
+  const book = clubBook ? bookById(clubBook.bookId) : undefined;
+  const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
+  const [text, setText] = useState('');
+  const [page, setPage] = useState<string | null>(null);
+  const notePage = Math.max(0, Math.min(book?.pages ?? 0, Number(page ?? myPage) || 0));
+
+  useFocusEffect(
+    useCallback(() => {
+      const current = clubById(id)?.current;
+      if (current) refreshNotes(current.id);
+    }, [id]),
+  );
+
+  if (!club || !clubBook || !book) {
+    return (
+      <View style={[styles.root, styles.gone, { paddingTop: insets.top + spacing.lg }]}>
+        <BackButton />
+        <EmptyState title="Kulübün şu an okuduğu bir kitap yok" />
+      </View>
+    );
+  }
+
+  const notes = notesFor(clubBook.id, state);
+
+  const send = () => {
+    const clean = text.trim();
+    if (!clean) return;
+    tapFeedback();
+    addClubNote(clubBook.id, notePage, clean);
+    setText('');
+    setPage(null);
+    setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
+  };
+
+  return (
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        ref={list}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.lg }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      >
+        <BackButton />
+        <PageHeader style={styles.header} eyebrow={`${club.name} · sen s. ${myPage}`} title={book.title} />
+
+        {notes.length === 0 ? (
+          <Text color="textSecondary">İlk notu sen bırak. Bulunduğun sayfaya iğnelenir; geride kalanlar oraya gelince okur.</Text>
+        ) : null}
+
+        {notes.map((note) => {
+          const mine = note.userId === state.userId;
+          if (!mine && note.page > myPage) {
+            return (
+              <View key={note.id} style={[styles.note, styles.sealed]} accessibilityLabel={`Sayfa ${note.page}, mühürlü not`}>
+                <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
+                <View style={styles.noteBody}>
+                  <View style={styles.noteHead}>
+                    <Text variant="label">{note.friend.name}</Text>
+                    <Text variant="hand" color="textSecondary">
+                      s. {note.page}
+                    </Text>
+                  </View>
+                  <View style={styles.lockLine}>
+                    <Icon name="lock" size={14} color="textMuted" />
+                    <Text variant="small" color="textMuted">
+                      {note.page - myPage} sayfa sonra açılacak
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            );
+          }
+          const remove = async () => {
+            if (await confirm('Not silinsin mi?', note.text, 'Sil')) deleteClubNote(clubBook.id, note.id);
+          };
+          return (
+            <Pressable
+              key={note.id}
+              accessibilityHint={mine ? 'Basılı tutarak sil' : undefined}
+              onLongPress={mine ? remove : undefined}
+              style={styles.note}
+            >
+              <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
+              <View style={styles.noteBody}>
+                <View style={styles.noteHead}>
+                  <Text variant="label">{mine ? 'Sen' : note.friend.name}</Text>
+                  <Text variant="hand" color="textSecondary">
+                    s. {note.page}
+                  </Text>
+                </View>
+                <Text>{note.text}</Text>
+                <View style={styles.noteFoot}>
+                  <Text variant="caption" color="textMuted">
+                    {note.when}
+                  </Text>
+                  {mine ? (
+                    <Pressable accessibilityRole="button" onPress={remove} hitSlop={6}>
+                      <Text variant="caption" color="textMuted">
+                        Sil
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
+        <View style={styles.pageField}>
+          <Text variant="caption" color="textMuted">
+            s.
+          </Text>
+          <TextInput
+            value={page ?? String(myPage)}
+            onChangeText={(value) => setPage(value.replace(/\D/g, '').slice(0, 5))}
+            keyboardType="number-pad"
+            accessibilityLabel="Notun sayfası"
+            style={styles.pageInput}
+          />
+        </View>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="Bu sayfada aklına gelen…"
+          placeholderTextColor={colors.placeholder}
+          style={styles.input}
+          multiline
+          maxLength={1000}
+          onSubmitEditing={send}
+          onKeyPress={(event) => sendOnEnter(event, send)}
+          submitBehavior="submit"
+          returnKeyType="send"
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Gönder"
+          disabled={!text.trim()}
+          onPress={send}
+          style={[styles.send, !text.trim() && styles.sendOff]}
+        >
+          <Icon name="chevronRight" size={20} color="textOnAccent" strokeWidth={2.25} />
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = themed(() => ({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  gone: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+  },
+  content: {
+    gap: spacing.lg,
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.xxl,
+  },
+  header: {
+    marginTop: -spacing.md,
+  },
+  note: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  sealed: {
+    opacity: 0.75,
+  },
+  noteBody: {
+    flex: 1,
+    gap: 2,
+  },
+  noteHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  noteFoot: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: 2,
+  },
+  lockLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  pageField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 44,
+    paddingLeft: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+  },
+  pageInput: {
+    width: 48,
+    height: 44,
+    paddingHorizontal: spacing.xs,
+    fontFamily: typography.body.fontFamily,
+    fontSize: typography.body.fontSize,
+    color: colors.text,
+    outlineWidth: 0,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+    fontFamily: typography.body.fontFamily,
+    fontSize: typography.body.fontSize,
+    color: colors.text,
+    outlineWidth: 0,
+  },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendOff: {
+    opacity: 0.35,
+  },
+}));

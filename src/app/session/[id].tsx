@@ -12,13 +12,13 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Button, IconButton, Screen, Sheet, showToast, Text, TextField } from '@/components/ui';
+import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TextField, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { FinishSheet } from '@/features/library/editors';
 import { logSession, setPage, setStatus, today, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
-import { colors, fonts, radii, spacing, themed } from '@/theme';
+import { colors, fonts, radii, spacing, themed, typography } from '@/theme';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 
 function clock(seconds: number): string {
@@ -64,8 +64,7 @@ export default function SessionScreen() {
   if (!book) {
     return (
       <Screen>
-        <Text>Bu kitap bulunamadı.</Text>
-        <Button label="Geri dön" onPress={() => goBack()} />
+        <EmptyState title="Bu kitap bulunamadı." action={{ label: 'Geri dön', onPress: () => goBack() }} />
       </Screen>
     );
   }
@@ -105,7 +104,7 @@ export default function SessionScreen() {
     const pages = Math.max(0, pageValue - startPage);
     const minutes = Math.max(1, Math.round(elapsed / 60));
     logSession({ date: today(), bookId: book.id, pages, minutes });
-    setPage(book.id, pageValue);
+    setPage(book.id, pageValue, { log: false });
     successFeedback();
     setEnding(false);
     if (pageValue >= book.pages) {
@@ -122,13 +121,7 @@ export default function SessionScreen() {
         contentStyle={[styles.content, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.lg }]}
         edges={[]}
       >
-        <View style={styles.top}>
-          <IconButton icon="close" label="Kapat" onPress={leave} />
-          <Text variant="label" color="textSecondary">
-            Okuma seansı
-          </Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <TopBar title="Okuma seansı" left={<IconButton plain icon="close" label="Kapat" onPress={leave} />} />
 
         <View style={styles.center}>
           <Candle lit={running} />
@@ -235,11 +228,6 @@ const styles = themed(() => ({
     justifyContent: 'space-between',
     paddingBottom: spacing.xl,
   },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   center: {
     alignItems: 'center',
     gap: spacing.md,
@@ -276,7 +264,7 @@ const styles = themed(() => ({
     gap: spacing.sm,
   },
   bigInput: {
-    fontSize: 34,
+    ...typography.display,
     height: 72,
     textAlign: 'center',
   },

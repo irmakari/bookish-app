@@ -8,11 +8,13 @@ import {
   Chip,
   Icon,
   Screen,
+  Section,
   Sheet,
   showToast,
   StarRating,
   Text,
   TextField,
+  TopBar,
 } from '@/components/ui';
 import { type Book, bookById } from '@/data/books';
 import type { FeedItem } from '@/data/feed';
@@ -98,11 +100,7 @@ export default function ComposeScreen() {
   return (
     <View style={styles.root}>
       <Screen scroll contentStyle={styles.content}>
-        <View style={styles.header}>
-          <BackButton onPress={() => goBack('/feed')} />
-          <Text variant="subheading">Gönderi paylaş</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <TopBar left={<BackButton onPress={() => goBack('/feed')} />} title="Gönderi paylaş" />
 
         <View style={styles.kinds}>
           {kinds.map((option) => (
@@ -177,14 +175,11 @@ export default function ComposeScreen() {
         ) : null}
 
         {preview ? (
-          <View style={styles.preview}>
-            <Text variant="eyebrow" color="textSecondary">
-              Önizleme
-            </Text>
+          <Section title="Önizleme">
             <View pointerEvents="none">
               <FeedCard item={preview} detail />
             </View>
-          </View>
+          </Section>
         ) : null}
 
         <Button label="Paylaş" disabled={!!problem} onPress={share} />
@@ -257,11 +252,6 @@ const styles = themed(() => ({
   content: {
     gap: spacing.lg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   kinds: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -296,9 +286,6 @@ const styles = themed(() => ({
   stars: {
     alignItems: 'center',
     paddingVertical: spacing.sm,
-  },
-  preview: {
-    gap: spacing.sm,
   },
   pickList: {
     gap: 2,

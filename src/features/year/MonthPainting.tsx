@@ -34,12 +34,14 @@ const CHOICE = 84;
 type MonthPaintingProps = {
   year: number;
   month: number;
+  // On its own page, whose header already names the month.
+  inPage?: boolean;
 };
 
 // A month as a diamond painting: every day with some reading sets the next
 // piece of the picture, so a month read every day ends as a finished
 // painting. A day missed is a piece left as bare canvas, nothing more.
-export function MonthPainting({ year, month }: MonthPaintingProps) {
+export function MonthPainting({ year, month, inPage = false }: MonthPaintingProps) {
   useLibrary();
   const [width, setWidth] = useState(0);
   const [choosing, setChoosing] = useState(false);
@@ -67,9 +69,11 @@ export function MonthPainting({ year, month }: MonthPaintingProps) {
   return (
     <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <View style={styles.head}>
-        <Text variant="eyebrow" color="textSecondary">
-          {monthNames[month]} tablosu
-        </Text>
+        {inPage ? null : (
+          <Text variant="eyebrow" color="textSecondary">
+            {monthNames[month]} tablosu
+          </Text>
+        )}
         <Text variant="heading">{headline}</Text>
         <Text variant="small" color="textSecondary">
           {line}

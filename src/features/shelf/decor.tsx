@@ -13,6 +13,9 @@ export type DecorKind =
   | 'candle'
   | 'cat'
   | 'tabby'
+  | 'ginger'
+  | 'blackcat'
+  | 'tuxedo'
   | 'mug'
   | 'frame'
   | 'coffee'
@@ -29,6 +32,9 @@ export const decorWidth: Record<DecorKind, number> = {
   candle: 30,
   cat: CAT_WIDTH,
   tabby: TABBY_WIDTH,
+  ginger: TABBY_WIDTH,
+  blackcat: CAT_WIDTH,
+  tuxedo: TABBY_WIDTH,
   mug: 42,
   frame: 54,
   coffee: 54,
@@ -40,7 +46,7 @@ export const decorWidth: Record<DecorKind, number> = {
   nazar: 30,
 };
 
-const decorHeight: Record<Exclude<DecorKind, 'cat' | 'tabby' | 'ivy'>, number> = {
+const decorHeight: Record<Exclude<DecorKind, 'cat' | 'tabby' | 'ginger' | 'blackcat' | 'tuxedo' | 'ivy'>, number> = {
   plant: 92,
   globe: 86,
   candle: 62,
@@ -60,6 +66,9 @@ export const decorLabel: Record<DecorKind, string> = {
   candle: 'Mum',
   cat: 'Beyaz kedi',
   tabby: 'Tekir kedi',
+  ginger: 'Sarman',
+  blackcat: 'Siyah kedi',
+  tuxedo: 'Smokin kedi',
   mug: 'Kupa',
   frame: 'Çerçeve',
   coffee: 'Türk kahvesi',
@@ -91,6 +100,9 @@ export function Decor({ kind, lit, edge = true }: DecorProps) {
   // The cats move, so they are drawn in layers of their own.
   if (kind === 'cat') return <ShelfCat label={decorLabel.cat} />;
   if (kind === 'tabby') return <ShelfTabby label={decorLabel.tabby} />;
+  if (kind === 'ginger') return <ShelfTabby label={decorLabel.ginger} coat="ginger" />;
+  if (kind === 'tuxedo') return <ShelfTabby label={decorLabel.tuxedo} coat="tuxedo" />;
+  if (kind === 'blackcat') return <ShelfCat label={decorLabel.blackcat} coat="black" />;
   const width = decorWidth[kind];
   // The ivy stands on the shelf like anything else, and its drawing runs on
   // below it, over the board.

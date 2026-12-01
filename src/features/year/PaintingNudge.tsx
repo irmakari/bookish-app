@@ -1,10 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
 
-import { Icon, Text } from '@/components/ui';
+import { ListRow } from '@/components/ui';
 import { daysOfMonth, monthNames, TODAY } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
-import { colors, spacing, themed } from '@/theme';
 
 import { PaintingCanvas } from './MonthPainting';
 import { usePaintings } from './paintingChoice';
@@ -34,38 +32,13 @@ export function PaintingNudge() {
         : `${painted} / ${days.length} parça boyandı. Bugün okursan sıradaki boyanır.`;
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <ListRow
+      bare
+      leading={<PaintingCanvas painting={painting} days={days.length} painted={painted} width={THUMB} small label="" />}
+      title={complete ? `${name} tablon tamamlandı` : `${name} tablonu tamamla`}
+      subtitle={line}
       accessibilityLabel={`${name} tablosu, ${days.length} parçadan ${painted} tanesi boyandı`}
-      onPress={() => router.push({ pathname: '/calendar', params: { view: 'painting' } })}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <PaintingCanvas painting={painting} days={days.length} painted={painted} width={THUMB} small label="" />
-      <View style={styles.text}>
-        <Text variant="bodyStrong">{complete ? `${name} tablon tamamlandı` : `${name} tablonu tamamla`}</Text>
-        <Text variant="small" color="textSecondary">
-          {line}
-        </Text>
-      </View>
-      <Icon name="chevronRight" size={18} color="textMuted" />
-    </Pressable>
+      onPress={() => router.push('/painting')}
+    />
   );
 }
-
-const styles = themed(() => ({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  pressed: {
-    backgroundColor: colors.surfacePressed,
-  },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-}));

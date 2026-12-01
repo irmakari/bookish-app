@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text as RNText, View } from 'react-native';
 
-import { Avatar, BackButton, Button, Screen, showToast as showSimpleToast, Text } from '@/components/ui';
+import { Avatar, BackButton, Button, EmptyState, Screen, Section, showToast as showSimpleToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { fetchFriendShelf, type FriendShelf, followsMe, postitsLeftFor, toggleFollow, useFeedState } from '@/features/feed/feedStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
@@ -34,7 +34,10 @@ export default function FriendShelfScreen() {
         {shelf === undefined && !failed ? (
           <ActivityIndicator color={colors.textSecondary} />
         ) : (
-          <Text color="textSecondary">{failed ? 'Raf yüklenemedi. İnternetini kontrol et.' : 'Bu raf bulunamadı.'}</Text>
+          <EmptyState
+            title={failed ? 'Raf yüklenemedi.' : 'Bu raf bulunamadı.'}
+            body={failed ? 'İnternetini kontrol et.' : undefined}
+          />
         )}
       </Screen>
     );
@@ -78,15 +81,14 @@ export default function FriendShelfScreen() {
         </Text>
 
         {left.length ? (
-          <View style={styles.leftList}>
-            <Text variant="subheading">Bıraktığın notlar</Text>
+          <Section title="Bıraktığın notlar">
             {left.map((note) => (
               <View key={note.id} style={[styles.leftNote, { backgroundColor: note.color }]}>
                 <RNText style={styles.leftText}>{note.text}</RNText>
                 <RNText style={styles.leftBook}>— {bookById(note.bookId)?.title ?? ''}</RNText>
               </View>
             ))}
-          </View>
+          </Section>
         ) : null}
       </Screen>
     </View>
@@ -110,9 +112,6 @@ const styles = themed(() => ({
   headerText: {
     flex: 1,
     gap: 2,
-  },
-  leftList: {
-    gap: spacing.md,
   },
   leftNote: {
     padding: spacing.lg,

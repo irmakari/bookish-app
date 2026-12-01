@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, type PressableProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from 'react-native';
 
-import { type ColorName, colors, radii, sizes, spacing, themed } from '@/theme';
+import { type ColorName, colors, spacing, themed } from '@/theme';
 
+import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
 // `hero` is the primary action on the home page's opening block.
@@ -10,8 +11,12 @@ type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'hero';
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   label: string;
   variant?: ButtonVariant;
+  // `sm` for an action inside a card or beside other content.
+  size?: 'md' | 'sm';
+  // A small glyph before the label.
+  icon?: IconName;
   loading?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 };
 
 const labelColor: Record<ButtonVariant, ColorName> = {
@@ -22,9 +27,20 @@ const labelColor: Record<ButtonVariant, ColorName> = {
 };
 
 // Buttons fill the width of their container. Wrap one in a row or give it
-// `alignSelf` to size it to its label.
-export function Button({ label, variant = 'primary', loading = false, disabled, style, ...rest }: ButtonProps) {
+// `alignSelf` to size it to its label. A soft rounded rectangle rather than a
+// capsule, at a height that sits with the text around it instead of over it.
+export function Button({
+  label,
+  variant = 'primary',
+  size = 'md',
+  icon,
+  loading = false,
+  disabled,
+  style,
+  ...rest
+}: ButtonProps) {
   const inactive = disabled || loading;
+  const tint = labelColor[variant];
 
   return (
     <Pressable
@@ -34,6 +50,7 @@ export function Button({ label, variant = 'primary', loading = false, disabled, 
       {...rest}
       style={({ pressed }) => [
         styles.base,
+        size === 'sm' ? styles.sm : styles.md,
         styles[variant],
         pressed && pressedStyles[variant],
         disabled && styles.disabled,
@@ -41,11 +58,14 @@ export function Button({ label, variant = 'primary', loading = false, disabled, 
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors[labelColor[variant]]} />
+        <ActivityIndicator color={colors[tint]} />
       ) : (
-        <Text variant="button" color={labelColor[variant]}>
-          {label}
-        </Text>
+        <View style={styles.inner}>
+          {icon ? <Icon name={icon} size={size === 'sm' ? 15 : 17} color={tint} strokeWidth={1.8} /> : null}
+          <Text variant={size === 'sm' ? 'label' : 'button'} color={tint} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
       )}
     </Pressable>
   );
@@ -53,22 +73,34 @@ export function Button({ label, variant = 'primary', loading = false, disabled, 
 
 const styles = themed(() => ({
   base: {
-    minHeight: sizes.control,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  md: {
+    minHeight: 46,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 14,
+  },
+  sm: {
+    minHeight: 34,
+    paddingHorizontal: spacing.md,
+    borderRadius: 10,
+  },
+  inner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
   },
   primary: {
     backgroundColor: colors.accent,
   },
   secondary: {
-    borderWidth: sizes.hairline,
-    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   quiet: {
-    minHeight: sizes.touch,
-    paddingHorizontal: spacing.lg,
+    minHeight: 40,
   },
   hero: {
     backgroundColor: colors.heroAction,
@@ -83,7 +115,7 @@ const pressedStyles = themed(() => ({
     backgroundColor: colors.accentPressed,
   },
   secondary: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfacePressed,
   },
   quiet: {
     opacity: 0.6,

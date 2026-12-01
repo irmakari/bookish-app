@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
-import { BackButton, Button, confirm, Icon, type IconName, Screen, Sheet, showToast, Text } from '@/components/ui';
+import { BackButton, Button, confirm, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Sheet, showToast, Text } from '@/components/ui';
 import { deleteAccount, signOut } from '@/features/auth/authApi';
 import { useFeedState } from '@/features/feed/feedStore';
 import { updateProfile, useProfile } from '@/features/profile/profileStore';
@@ -44,38 +44,35 @@ export default function SettingsScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <Text variant="title" style={styles.title}>
-        Ayarlar
-      </Text>
+      <PageHeader style={styles.header} title="Ayarlar" />
 
-      <Group title="Hesap">
+      <ListGroup title="Hesap">
         <Row icon="profile" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
         <Row icon="friends" label="Takip ettiklerin" detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
-      </Group>
+      </ListGroup>
 
-      <Group title="Okuma">
-        <View style={styles.row}>
-          <Icon name="bookmark" size={20} />
-          <View style={styles.rowText}>
-            <Text variant="bodyStrong">Yıllık hedef</Text>
-            <Text variant="small" color="textSecondary">
-              {profile.goal} kitap
-            </Text>
-          </View>
-          <View style={styles.stepper}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Azalt" onPress={() => goal(-1)} style={styles.step}>
-              <Icon name="minus" size={16} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Artır" onPress={() => goal(1)} style={styles.step}>
-              <Icon name="plus" size={16} />
-            </Pressable>
-          </View>
-        </View>
+      <ListGroup title="Okuma">
+        <ListRow
+          leading="bookmark"
+          title="Yıllık hedef"
+          subtitle={`${profile.goal} kitap`}
+          trailing={
+            <View style={styles.stepper}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Azalt" onPress={() => goal(-1)} style={styles.step}>
+                <Icon name="minus" size={16} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Artır" onPress={() => goal(1)} style={styles.step}>
+                <Icon name="plus" size={16} />
+              </Pressable>
+            </View>
+          }
+        />
         <Row icon="calendar" label="Okuma takvimi" onPress={() => router.push('/calendar')} />
+        <Row icon="star" label="İstatistikler" onPress={() => router.push('/stats')} />
         <Row icon="sparkle" label="Yılın özeti" onPress={() => router.push('/wrapped')} />
-      </Group>
+      </ListGroup>
 
-      <Group title="Görünüm">
+      <ListGroup title="Görünüm">
         <View style={styles.themeGrid}>
           {themeNames.map((name) => {
             const selected = theme === name;
@@ -105,9 +102,9 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-      </Group>
+      </ListGroup>
 
-      <Group title="Bildirimler">
+      <ListGroup title="Bildirimler">
         <Toggle
           label="Sayfa notları"
           detail="Bir arkadaşının notu açıldığında"
@@ -126,13 +123,13 @@ export default function SettingsScreen() {
           value={profile.notifications.reminders}
           onChange={(value) => notify('reminders', value)}
         />
-      </Group>
+      </ListGroup>
 
-      <Group title="Veriler">
+      <ListGroup title="Veriler">
         <Row icon="share" label="Goodreads’ten içe aktar" onPress={() => setImporting(true)} />
-      </Group>
+      </ListGroup>
 
-      <Group title="Bookish">
+      <ListGroup title="Bookish">
         <Row icon="book" label="Sürüm" detail="0.1 · prototip" />
         <Row
           icon="close"
@@ -146,7 +143,7 @@ export default function SettingsScreen() {
           }}
         />
         <Row icon="close" label={deleting ? 'Hesap siliniyor…' : 'Hesabı sil'} danger onPress={deleting ? undefined : removeAccount} />
-      </Group>
+      </ListGroup>
 
       <Sheet visible={importing} onClose={() => setImporting(false)} title="Goodreads’ten içe aktar">
         <Text color="textSecondary">
@@ -165,17 +162,8 @@ export default function SettingsScreen() {
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={styles.group}>
-      <Text variant="eyebrow" color="textSecondary">
-        {title}
-      </Text>
-      <View style={styles.card}>{children}</View>
-    </View>
-  );
-}
-
+// A settings line: the shared ListRow with an optional value at the right,
+// before the chevron.
 function Row({
   icon,
   label,
@@ -190,43 +178,40 @@ function Row({
   onPress?: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
+    <ListRow
+      leading={icon}
+      title={label}
+      danger={danger}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <Icon name={icon} size={20} color={danger ? 'danger' : 'text'} />
-      <Text variant="bodyStrong" color={danger ? 'danger' : 'text'} style={styles.rowText}>
-        {label}
-      </Text>
-      {detail ? (
-        <Text variant="small" color="textSecondary">
-          {detail}
-        </Text>
-      ) : null}
-      {onPress && !danger ? <Icon name="chevronRight" size={18} color="textMuted" /> : null}
-    </Pressable>
+      trailing={
+        detail ? (
+          <View style={styles.detail}>
+            <Text variant="small" color="textSecondary">
+              {detail}
+            </Text>
+            {onPress && !danger ? <Icon name="chevronRight" size={18} color="textMuted" /> : null}
+          </View>
+        ) : undefined
+      }
+    />
   );
 }
 
 function Toggle({ label, detail, value, onChange }: { label: string; detail: string; value: boolean; onChange: (value: boolean) => void }) {
   return (
-    <View style={styles.row}>
-      <View style={styles.rowText}>
-        <Text variant="bodyStrong">{label}</Text>
-        <Text variant="small" color="textSecondary">
-          {detail}
-        </Text>
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: colors.accent, false: colors.border }}
-        thumbColor={colors.surface}
-        ios_backgroundColor={colors.border}
-      />
-    </View>
+    <ListRow
+      title={label}
+      subtitle={detail}
+      trailing={
+        <Switch
+          value={value}
+          onValueChange={onChange}
+          trackColor={{ true: colors.accent, false: colors.border }}
+          thumbColor={colors.surface}
+          ios_backgroundColor={colors.border}
+        />
+      }
+    />
   );
 }
 
@@ -234,27 +219,13 @@ const styles = themed(() => ({
   content: {
     gap: spacing.xl,
   },
-  title: {
+  header: {
     marginTop: -spacing.md,
   },
-  group: {
-    gap: spacing.sm,
-  },
-  card: {
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  row: {
+  detail: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.lg,
-    minHeight: 56,
-  },
-  chips: {
-    gap: spacing.sm,
   },
   themeGrid: {
     flexDirection: 'row',
@@ -302,13 +273,6 @@ const styles = themed(() => ({
     width: 14,
     height: 14,
     borderRadius: 7,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  pressed: {
-    backgroundColor: colors.surfacePressed,
   },
   stepper: {
     flexDirection: 'row',

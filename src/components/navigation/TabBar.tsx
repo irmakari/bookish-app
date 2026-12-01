@@ -11,7 +11,7 @@ import { colors, contentColumn, radii, sizes, spacing, themed } from '@/theme';
 const tabs: Record<string, { icon: IconName; label: string }> = {
   index: { icon: 'shelf', label: 'Raf' },
   feed: { icon: 'feed', label: 'Akış' },
-  discover: { icon: 'compass', label: 'Keşfet' },
+  clubs: { icon: 'club', label: 'Kulüp' },
   profile: { icon: 'profile', label: 'Profil' },
 };
 

@@ -1,6 +1,6 @@
 import { libraryState, myBooks } from '@/features/library/libraryStore';
 
-import { type Book, bookById, catalogue, discoverBooks, type Mood } from './books';
+import { type Book, bookById, catalogue, discoverBooks } from './books';
 
 // Every suggestion says why, from a fixed template filled with the reader's
 // own data. Book titles are followed by "kitabı" so no suffix ever has to be
@@ -54,13 +54,6 @@ export const classics: Book[] = [
   book('sinekli-bakkal'),
   book('kuyucakli-yusuf'),
 ];
-
-export type MoodFilter = Mood | 'kisa';
-
-export function byMood(mood: MoodFilter): Book[] {
-  if (mood === 'kisa') return catalogue.filter((entry) => entry.pages < 200);
-  return catalogue.filter((entry) => entry.moods?.includes(mood));
-}
 
 export function search(query: string): Book[] {
   const needle = query.trim().toLocaleLowerCase('tr-TR');

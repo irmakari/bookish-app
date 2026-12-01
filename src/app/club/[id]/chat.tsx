@@ -1,0 +1,563 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import {
+  Avatar,
+  BackButton,
+  confirm,
+  EmptyState,
+  Icon,
+  IconButton,
+  ListGroup,
+  ListRow,
+  Sheet,
+  Text,
+  TopBar,
+} from '@/components/ui';
+import { bookById } from '@/data/books';
+import { BookCover } from '@/features/book/BookCover';
+import {
+  clubById,
+  deleteClubMessage,
+  listenToChat,
+  markChatSeen,
+  messagesFor,
+  pageOf,
+  refreshMessages,
+  sendClubMessage,
+  useClubs,
+} from '@/features/club/clubStore';
+import { useLibrary } from '@/features/library/libraryStore';
+import { tapFeedback } from '@/lib/haptics';
+import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
+import { colors, radii, spacing, themed, typography } from '@/theme';
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+function dayLabel(iso: string): string {
+  const day = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return 'Bugün';
+  if (day.toDateString() === yesterday.toDateString()) return 'Dün';
+  return day.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+}
+
+// Past this long a pause, the next message starts a new run with a face.
+const RUN_GAP = 10 * 60 * 1000;
+const SWIPE = 64;
+
+// Dragging a message to the right, past a little way, answers it: it springs
+// back and the composer opens on a quote of it.
+function SwipeToReply({ onReply, children }: { onReply: () => void; children: ReactNode }) {
+  const x = useSharedValue(0);
+  const pan = Gesture.Pan()
+    .activeOffsetX(16)
+    .failOffsetY([-12, 12])
+    .onUpdate((event) => {
+      x.value = Math.max(0, Math.min(SWIPE + 16, event.translationX));
+    })
+    .onEnd(() => {
+      if (x.value >= SWIPE) scheduleOnRN(onReply);
+      x.value = withSpring(0, { damping: 18, stiffness: 220 });
+    });
+  const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const hint = useAnimatedStyle(() => ({
+    opacity: interpolate(x.value, [16, SWIPE], [0, 1], 'clamp'),
+    transform: [{ scale: interpolate(x.value, [16, SWIPE], [0.6, 1], 'clamp') }],
+  }));
+  return (
+    <GestureDetector gesture={pan}>
+      <View>
+        <Animated.View style={[styles.swipeHint, hint]} pointerEvents="none">
+          <Icon name="comment" size={18} color="textSecondary" />
+        </Animated.View>
+        <Animated.View style={row}>{children}</Animated.View>
+      </View>
+    </GestureDetector>
+  );
+}
+
+// The message being answered, small at the top of the answer.
+function Quote({ message, mine, hidden }: { message?: ClubChatMessage; mine: boolean; hidden: boolean }) {
+  return (
+    <View style={[styles.quote, mine ? styles.quoteMine : styles.quoteTheirs]}>
+      <Text variant="label" color={mine ? 'textOnAccent' : 'accent'} numberOfLines={1}>
+        {message ? message.friend.name : 'Mesaj'}
+      </Text>
+      <Text
+        variant="small"
+        color={mine ? 'textOnAccent' : 'textSecondary'}
+        numberOfLines={2}
+        style={mine && styles.quoteMineText}
+      >
+        {!message ? 'Bu mesaj silindi' : hidden ? `s. ${message.page} · senden ileride` : message.text}
+      </Text>
+    </View>
+  );
+}
+
+type ClubChatMessage = ReturnType<typeof messagesFor>[number];
+
+// The club's group chat, laid out like a messenger. Each line still carries
+// the page its writer was on: a line from someone further on in the book
+// stays sealed until the reader taps it.
+export default function ClubChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const state = useClubs();
+  useLibrary();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardVisible();
+  const list = useRef<ScrollView>(null);
+  const [text, setText] = useState('');
+  const [shown, setShown] = useState<Set<string>>(new Set());
+  const club = clubById(id, state);
+  const clubBook = club?.current;
+  const book = clubBook ? bookById(clubBook.bookId) : undefined;
+  const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
+  const messages = messagesFor(id, state);
+  const byId = new Map(messages.map((message) => [message.id, message]));
+  const lastId = messages.at(-1)?.id;
+  const input = useRef<TextInput>(null);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const replying = replyTo ? byId.get(replyTo) : undefined;
+  const menuMessage = menuFor ? byId.get(menuFor) : undefined;
+  // From someone further on in the book, and not opened yet.
+  const isAhead = (message: (typeof messages)[number]) =>
+    message.userId !== state.userId &&
+    !!clubBook &&
+    message.clubBookId === clubBook.id &&
+    message.page > myPage &&
+    !shown.has(message.id);
+  const startReply = (messageId: string) => {
+    setReplyTo(messageId);
+    input.current?.focus();
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshMessages(id);
+      return listenToChat(id);
+    }, [id]),
+  );
+
+  // Whatever arrives while the chat is open counts as read.
+  useEffect(() => {
+    markChatSeen(id);
+    setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
+  }, [id, lastId]);
+
+  if (!club) {
+    return (
+      <View style={[styles.root, styles.gone, { paddingTop: insets.top + spacing.lg }]}>
+        <BackButton />
+        <EmptyState title="Bu kulübü göremiyorsun" />
+      </View>
+    );
+  }
+
+  const send = () => {
+    const clean = text.trim();
+    if (!clean) return;
+    tapFeedback();
+    sendClubMessage(club, clean, replyTo ?? undefined);
+    setText('');
+    setReplyTo(null);
+  };
+
+  return (
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <TopBar
+        style={[styles.top, { paddingTop: insets.top + spacing.sm }]}
+        title={club.name}
+        subtitle={book ? `${book.title} · sen s. ${myPage}` : `${club.members.length} okur`}
+        right={
+          book ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${book.title}, kitabın sayfasını aç`}
+              onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
+              hitSlop={spacing.sm}
+              style={({ pressed }) => pressed && styles.coverPressed}
+            >
+              <BookCover book={book} width={28} />
+            </Pressable>
+          ) : undefined
+        }
+      />
+
+      <ScrollView
+        ref={list}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+      >
+        {messages.length === 0 ? (
+          <View style={styles.empty}>
+            <Icon name="comment" size={28} color="textMuted" />
+            <Text color="textSecondary" align="center">
+              Sohbeti sen başlat. Her mesaj bulunduğun sayfayı taşır; senden geride olanlar spoiler&apos;a karşı
+              uyarılır.
+            </Text>
+          </View>
+        ) : null}
+
+        {messages.map((message, index) => {
+          const before = messages[index - 1];
+          const mine = message.userId === state.userId;
+          const newDay = !before || dayLabel(before.createdAt) !== dayLabel(message.createdAt);
+          // A run is one person writing without a long pause, as in WhatsApp:
+          // a new run brings the name and the face back.
+          const firstOfRun =
+            newDay ||
+            before?.userId !== message.userId ||
+            Date.parse(message.createdAt) - Date.parse(before.createdAt) > RUN_GAP;
+          const sealed = isAhead(message);
+          const quoted = message.replyTo ? byId.get(message.replyTo) : undefined;
+
+          return (
+            <View key={message.id}>
+              {newDay ? (
+                <View style={styles.day}>
+                  <Text variant="caption" color="textSecondary">
+                    {dayLabel(message.createdAt)}
+                  </Text>
+                </View>
+              ) : null}
+              <SwipeToReply onReply={() => startReply(message.id)}>
+                <View style={[styles.line, mine && styles.lineMine, firstOfRun && styles.runStart]}>
+                  {!mine ? (
+                    <View style={styles.avatarSlot}>
+                      {firstOfRun ? (
+                        <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={30} />
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {sealed ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Sayfa ${message.page}, senden ileride yazılmış mesaj. Göstermek için dokun.`}
+                      onPress={() => setShown(new Set(shown).add(message.id))}
+                      onLongPress={() => setMenuFor(message.id)}
+                      style={[styles.bubble, styles.sealed, firstOfRun && styles.tailTheirs]}
+                    >
+                      {firstOfRun ? (
+                        <Text variant="label" color="accent">
+                          {message.friend.name}
+                        </Text>
+                      ) : null}
+                      <View style={styles.sealedLine}>
+                        <Icon name="lock" size={14} color="textMuted" />
+                        <Text variant="small" color="textSecondary">
+                          s. {message.page} · senden ileride, spoiler olabilir
+                        </Text>
+                      </View>
+                      <Text variant="caption" color="accent">
+                        Göstermek için dokun
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onLongPress={() => {
+                        tapFeedback();
+                        setMenuFor(message.id);
+                      }}
+                      accessibilityHint="Yanıtlamak için basılı tut ya da sağa kaydır"
+                      style={[
+                        styles.bubble,
+                        mine ? styles.bubbleMine : styles.bubbleTheirs,
+                        firstOfRun && (mine ? styles.tailMine : styles.tailTheirs),
+                      ]}
+                    >
+                      {!mine && firstOfRun ? (
+                        <Text variant="label" color="accent" style={styles.name}>
+                          {message.friend.name}
+                        </Text>
+                      ) : null}
+                      {message.replyTo ? (
+                        <Quote message={quoted} mine={mine} hidden={!!quoted && isAhead(quoted)} />
+                      ) : null}
+                      <Text color={mine ? 'textOnAccent' : 'text'}>
+                        {message.text}
+                        {/* Room at the end of the last line for the time. */}
+                        <Text variant="caption">{'\u2002'.repeat(11)}</Text>
+                      </Text>
+                      <Text variant="caption" style={[styles.time, mine ? styles.timeMine : styles.timeTheirs]}>
+                        {clock(message.createdAt)}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </SwipeToReply>
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
+        {replying ? (
+          <View style={styles.replyBar}>
+            <View style={styles.replyMark} />
+            <View style={styles.replyText}>
+              <Text variant="label" color="accent">
+                {replying.userId === state.userId ? 'Kendine yanıt' : `${replying.friend.name} adlı okura yanıt`}
+              </Text>
+              <Text variant="small" color="textSecondary" numberOfLines={1}>
+                {isAhead(replying) ? `s. ${replying.page} · senden ileride` : replying.text}
+              </Text>
+            </View>
+            <IconButton plain icon="close" label="Yanıtı iptal et" onPress={() => setReplyTo(null)} />
+          </View>
+        ) : null}
+        <View style={styles.composerRow}>
+          <TextInput
+            ref={input}
+            value={text}
+            onChangeText={setText}
+            placeholder={book ? `Mesaj yaz (s. ${myPage})` : 'Mesaj yaz'}
+            placeholderTextColor={colors.placeholder}
+            style={styles.input}
+            multiline
+            maxLength={1000}
+            onSubmitEditing={send}
+            onKeyPress={(event) => sendOnEnter(event, send)}
+            submitBehavior="submit"
+            returnKeyType="send"
+            accessibilityLabel="Mesaj"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Gönder"
+            disabled={!text.trim()}
+            onPress={send}
+            style={[styles.send, !text.trim() && styles.sendOff]}
+          >
+            <Icon name="chevronRight" size={20} color="textOnAccent" strokeWidth={2.25} />
+          </Pressable>
+        </View>
+      </View>
+
+      <Sheet visible={!!menuMessage} onClose={() => setMenuFor(null)}>
+        {menuMessage ? (
+          <ListGroup>
+            <ListRow
+              leading="comment"
+              title="Yanıtla"
+              chevron={false}
+              onPress={() => {
+                setMenuFor(null);
+                startReply(menuMessage.id);
+              }}
+            />
+            {menuMessage.userId === state.userId ? (
+              <ListRow
+                leading="close"
+                title="Mesajı sil"
+                danger
+                onPress={async () => {
+                  setMenuFor(null);
+                  if (await confirm('Mesaj silinsin mi?', menuMessage.text, 'Sil'))
+                    deleteClubMessage(club.id, menuMessage.id);
+                }}
+              />
+            ) : null}
+          </ListGroup>
+        ) : null}
+      </Sheet>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = themed(() => ({
+  coverPressed: {
+    opacity: 0.6,
+  },
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  gone: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+  },
+  top: {
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  content: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+  },
+  empty: {
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+  },
+  // The day, as a small pill in the middle of the chat.
+  day: {
+    alignSelf: 'center',
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: colors.highlight,
+  },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    marginTop: 3,
+  },
+  lineMine: {
+    justifyContent: 'flex-end',
+  },
+  runStart: {
+    marginTop: spacing.md,
+  },
+  avatarSlot: {
+    width: 30,
+  },
+  bubble: {
+    maxWidth: '78%',
+    paddingHorizontal: spacing.md,
+    paddingTop: 7,
+    paddingBottom: 7,
+    borderRadius: 18,
+  },
+  bubbleMine: {
+    backgroundColor: colors.accent,
+  },
+  bubbleTheirs: {
+    backgroundColor: colors.surface,
+  },
+  // The first bubble of a run points at its writer, top corner squared.
+  tailMine: {
+    borderTopRightRadius: 5,
+  },
+  tailTheirs: {
+    borderTopLeftRadius: 5,
+  },
+  name: {
+    marginBottom: 1,
+  },
+  time: {
+    position: 'absolute',
+    right: spacing.md - 2,
+    bottom: 5,
+    fontSize: 11,
+  },
+  timeMine: {
+    color: colors.textOnAccent,
+    opacity: 0.7,
+  },
+  timeTheirs: {
+    color: colors.textMuted,
+  },
+  sealed: {
+    gap: 2,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+  },
+  sealedLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  quote: {
+    marginTop: 2,
+    marginBottom: spacing.xs,
+    paddingVertical: 5,
+    paddingHorizontal: spacing.sm,
+    borderLeftWidth: 3,
+    borderRadius: 8,
+  },
+  quoteMine: {
+    borderLeftColor: colors.textOnAccent,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  quoteMineText: {
+    opacity: 0.85,
+  },
+  quoteTheirs: {
+    borderLeftColor: colors.accent,
+    backgroundColor: colors.background,
+  },
+  swipeHint: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+    paddingLeft: spacing.md,
+    borderRadius: radii.control,
+    backgroundColor: colors.surface,
+  },
+  replyMark: {
+    width: 3,
+    alignSelf: 'stretch',
+    marginVertical: spacing.sm,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
+  },
+  replyText: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+  },
+  composer: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  composerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+    fontFamily: typography.body.fontFamily,
+    fontSize: typography.body.fontSize,
+    color: colors.text,
+    outlineWidth: 0,
+  },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendOff: {
+    opacity: 0.35,
+  },
+}));

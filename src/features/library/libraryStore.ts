@@ -186,6 +186,8 @@ function bookRow(userId: string, book: Book, coverPath?: string | null) {
     cover_path: coverPath ?? null,
     // A cover from Google Books or Open Library, kept as its address.
     cover_url: !coverPath && book.coverUri?.startsWith('https://') && !book.coverUri.includes('.supabase.co/') ? book.coverUri : null,
+    // Only sent when there is one, so books without it never depend on the column.
+    ...(book.description ? { description: book.description.slice(0, 2000) } : {}),
     created_by: userId,
   };
 }
@@ -194,6 +196,16 @@ function bookRow(userId: string, book: Book, coverPath?: string | null) {
 // time anyone shelves it. Someone else may have done so already.
 function ensureBook(userId: string, book: Book) {
   return supabase.from('books').upsert(bookRow(userId, book), { onConflict: 'id', ignoreDuplicates: true });
+}
+
+// Puts a book in the server's catalogue now, for rows elsewhere (a club's
+// book) that point at it. Waits for the shelf's own writes first.
+export async function saveToCatalogue(book: Book) {
+  const userId = state.userId;
+  if (!userId) throw new Error('Not signed in');
+  await queue;
+  const { error } = await ensureBook(userId, book);
+  if (error) throw new Error(error.message);
 }
 
 function saveEntry(bookId: string) {
@@ -276,11 +288,17 @@ export function setRating(id: string, rating: number | undefined) {
 
 // Moves the bookmark. Reaching the last page does not finish the book on
 // its own; the reader is asked, so a slip of the finger does not.
-export function setPage(id: string, page: number) {
+// Moving the bookmark on counts as reading done today, so the calendar and
+// the stats see it. A reading session logs its own pages and says `log: false`.
+export function setPage(id: string, page: number, options: { log?: boolean } = {}) {
   const book = bookViewById(id);
   if (!book) return;
   const now = todayIso();
   const clamped = Math.max(0, Math.min(book.pages, Math.round(page)));
+  const before = state.entries[id]?.page ?? 0;
+  if (options.log !== false && state.entries[id] && clamped > before) {
+    logSession({ date: now, bookId: id, pages: clamped - before, minutes: 0 });
+  }
   update(id, (entry) => ({
     ...entry,
     page: clamped,
@@ -506,6 +524,7 @@ function bookFromRow(row: Record<string, unknown>): Book {
     moods: (row.moods as Book['moods']) ?? [],
     coverUri: cover,
     isbn: (row.isbn as string | null) ?? undefined,
+    description: (row.description as string | null) ?? undefined,
   };
 }
 

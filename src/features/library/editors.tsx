@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Chip, confirm, Icon, Sheet, showToast, StarRating, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { successFeedback } from '@/lib/haptics';
-import { colors, radii, spacing, themed } from '@/theme';
+import { colors, radii, spacing, themed, typography } from '@/theme';
 
 import {
   deleteNote,
@@ -356,7 +356,7 @@ const styles = themed(() => ({
     gap: spacing.sm,
   },
   bigInput: {
-    fontSize: 34,
+    ...typography.display,
     height: 72,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],

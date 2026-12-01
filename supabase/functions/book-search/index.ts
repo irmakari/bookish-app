@@ -12,13 +12,26 @@ type Found = {
   publisher: string;
   isbn: string | null;
   cover: string | null;
+  // The back-cover text, when the source has one.
+  description: string;
   source: 'google' | 'openlibrary';
 };
 
+// The web app calls this from the browser, which asks first whether it may.
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const clean = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
+// Plain text only: some descriptions arrive with markup in them.
+const plain = (value: unknown, max: number) =>
+  clean(typeof value === 'string' ? value.replace(/<br\s*\/?>(\s*)/gi, '\n').replace(/<[^>]+>/g, '') : '', max);
 
 function isbn13(ids: string[]): string | null {
   return ids.map((id) => id.replace(/[^0-9X]/gi, '')).find((id) => /^97[89]\d{10}$/.test(id)) ?? null;
@@ -47,6 +60,7 @@ async function google(query: string, key: string): Promise<Found[]> {
       publisher: clean(info.publisher, 120),
       isbn,
       cover: thumb ? thumb.replace(/^http:/, 'https:').replace('&edge=curl', '') : null,
+      description: plain(info.description, 2000),
       source: 'google',
     };
   });
@@ -72,6 +86,7 @@ async function openLibrary(query: { q?: string; isbn?: string }): Promise<Found[
       publisher: clean(doc.publisher?.[0], 120),
       isbn,
       cover: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : null,
+      description: '',
       source: 'openlibrary',
     };
   });
@@ -80,7 +95,7 @@ async function openLibrary(query: { q?: string; isbn?: string }): Promise<Found[
 // One entry per book: the same ISBN, or the same title by the same author,
 // is shown once, keeping the entry with the most filled in.
 function dedupe(list: Found[]): Found[] {
-  const score = (b: Found) => (b.cover ? 4 : 0) + (b.pages ? 2 : 0) + (b.isbn ? 1 : 0);
+  const score = (b: Found) => (b.cover ? 4 : 0) + (b.pages ? 2 : 0) + (b.description ? 2 : 0) + (b.isbn ? 1 : 0);
   const seen = new Map<string, Found>();
   for (const book of list) {
     if (!book.title || !book.author) continue;
@@ -94,6 +109,7 @@ function dedupe(list: Found[]): Found[] {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   let body: { q?: string; isbn?: string };
   try {

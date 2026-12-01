@@ -1,5 +1,13 @@
 import { type ReactNode, type RefObject, useState } from 'react';
-import { Platform, RefreshControl, type StyleProp, View, type ViewStyle } from 'react-native';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Platform,
+  RefreshControl,
+  type StyleProp,
+  View,
+  type ViewStyle,
+} from 'react-native';
 // Gesture handler's own scroll view, so a hold-and-drag inside it (rearranging
 // the shelf) can take over from scrolling.
 import { ScrollView } from 'react-native-gesture-handler';
@@ -21,6 +29,9 @@ type ScreenProps = {
   scrollEnabled?: boolean;
   // For gestures on the page that the scroll should wait for.
   scrollRef?: RefObject<ScrollView | null>;
+  // Children (by index) that stay pinned to the top while the page scrolls.
+  stickyHeaderIndices?: number[];
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 export function Screen({
@@ -32,6 +43,8 @@ export function Screen({
   onRefresh,
   scrollEnabled = true,
   scrollRef,
+  stickyHeaderIndices,
+  onScroll,
 }: ScreenProps) {
   const padding = padded && styles.padded;
   const [refreshing, setRefreshing] = useState(false);
@@ -59,6 +72,9 @@ export function Screen({
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           scrollEnabled={scrollEnabled}
+          stickyHeaderIndices={stickyHeaderIndices}
+          onScroll={onScroll}
+          scrollEventThrottle={onScroll ? 16 : undefined}
           showsVerticalScrollIndicator={false}
           refreshControl={
             onRefresh ? (

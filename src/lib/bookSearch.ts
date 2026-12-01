@@ -15,6 +15,7 @@ type Found = {
   publisher: string;
   isbn: string | null;
   cover: string | null;
+  description?: string;
 };
 
 // Until colours are taken from the cover, each book gets one of these,
@@ -59,6 +60,7 @@ function toBook(found: Found): Book {
     publisher: found.publisher,
     isbn: found.isbn ?? undefined,
     coverUri: found.cover ?? undefined,
+    description: found.description || undefined,
   };
 }
 

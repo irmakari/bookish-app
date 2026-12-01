@@ -8,7 +8,7 @@ import Animated, { interpolate, useAnimatedStyle, useSharedValue, type SharedVal
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
-import { Button, Chip, confirm, Icon, type IconName, Sheet, showToast, Text } from '@/components/ui';
+import { Button, Chip, confirm, EmptyState, Icon, IconButton, type IconName, Sheet, showToast, Text, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { type JournalItem, buildJournal, PAGE_RATIO, paperLabel, placementFor } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
@@ -91,9 +91,11 @@ export default function JournalScreen() {
   if (!book || !entry) {
     return (
       <View style={[styles.root, { paddingTop: insets.top + spacing.lg, paddingHorizontal: spacing.screen }]}>
-        <Text variant="heading">Bu kitabın defteri yok</Text>
-        <Text color="textSecondary">Kitabı rafına ekleyince defteri açılır.</Text>
-        <Button label="Geri dön" onPress={() => goBack()} />
+        <EmptyState
+          title="Bu kitabın defteri yok"
+          body="Kitabı rafına ekleyince defteri açılır."
+          action={{ label: 'Geri dön', onPress: () => goBack() }}
+        />
       </View>
     );
   }
@@ -174,18 +176,12 @@ export default function JournalScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Round icon="close" label="Kapat" onPress={close} />
-        <View style={styles.headerText}>
-          <Text variant="subheading" numberOfLines={1} align="center">
-            {book.title}
-          </Text>
-          <Text variant="caption" color="textSecondary" align="center">
-            Sayfa {current + 1} / {pageCount} · {paperLabel[journal.paper]}
-          </Text>
-        </View>
-        <View style={{ width: 40 }} />
-      </View>
+      <TopBar
+        style={[styles.header, { paddingTop: insets.top + spacing.sm }]}
+        left={<IconButton plain icon="close" label="Kapat" onPress={close} />}
+        title={book.title}
+        subtitle={`Sayfa ${current + 1} / ${pageCount} · ${paperLabel[journal.paper]}`}
+      />
 
       <ScrollView
         ref={scroll}
@@ -428,14 +424,7 @@ const styles = themed(() => ({
     gap: spacing.md,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: spacing.screen,
-  },
-  headerText: {
-    flex: 1,
-    paddingHorizontal: spacing.md,
   },
   carousel: {
     flexGrow: 1,

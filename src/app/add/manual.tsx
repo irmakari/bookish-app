@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { BackButton, Button, Chip, Icon, Screen, showToast, Text, TextField } from '@/components/ui';
+import { BackButton, Button, Chip, Icon, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
 import { type Book, type BookFormat, catalogue, statusLabel } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { addCustomBook, type Entry, newId, setStatus, useLibrary } from '@/features/library/libraryStore';
@@ -98,12 +98,7 @@ export default function ManualAddScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <View style={styles.header}>
-        <Text variant="eyebrow" color="textSecondary">
-          Elle ekle
-        </Text>
-        <Text variant="title">Kitabın bilgileri</Text>
-      </View>
+      <PageHeader style={styles.header} eyebrow="Elle ekle" title="Kitabın bilgileri" />
 
       <View style={styles.preview}>
         <Pressable accessibilityRole="button" accessibilityLabel="Kapak fotoğrafı seç" onPress={pick}>
@@ -248,7 +243,6 @@ const styles = themed(() => ({
     gap: spacing.lg,
   },
   header: {
-    gap: 2,
     marginTop: -spacing.md,
   },
   preview: {

@@ -1,0 +1,515 @@
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { showToast } from '@/components/ui';
+import { type Book, bookById } from '@/data/books';
+import type { Friend } from '@/data/feed';
+import { me, personFromRow } from '@/features/feed/feedStore';
+import { fetchUnknownBooks, libraryState, newId, saveToCatalogue, setStatus } from '@/features/library/libraryStore';
+import { timeAgo } from '@/lib/dates';
+import { supabase } from '@/lib/supabase';
+
+// Book clubs the reader is in: who else is in them, the book each is on,
+// how far everyone has got and what they said about it. Read on sign-in and
+// whenever a club screen opens; a copy stays on the phone so the clubs show
+// before the network answers.
+
+export type ClubBook = { id: string; bookId: string; status: 'current' | 'done'; startsOn: string; endsOn?: string };
+export type ClubMember = { userId: string; role: 'owner' | 'member' };
+export type Club = {
+  id: string;
+  name: string;
+  about: string;
+  color: string;
+  owner: string;
+  inviteCode: string;
+  members: ClubMember[];
+  current?: ClubBook;
+  past: ClubBook[];
+};
+export type ClubNote = { id: string; clubBookId: string; userId: string; page: number; text: string; createdAt: string };
+// A line in the club's chat, with the page its writer was on in the club's book.
+export type ClubMessage = {
+  id: string;
+  clubId: string;
+  userId: string;
+  clubBookId?: string;
+  page: number;
+  text: string;
+  createdAt: string;
+  // The earlier message this one answers.
+  replyTo?: string;
+};
+// How far a member is in a book, from their shelf.
+type Progress = { page: number; status: string };
+
+type State = {
+  userId: string | null;
+  loaded: boolean;
+  clubs: Club[];
+  people: Record<string, Friend>;
+  // Keyed `${userId}:${bookId}`.
+  progress: Record<string, Progress>;
+  // Keyed by club book.
+  notes: Record<string, ClubNote[]>;
+  // Keyed by club, oldest first.
+  messages: Record<string, ClubMessage[]>;
+  // When the reader last had each club's chat open.
+  seen: Record<string, string>;
+};
+
+const empty: State = { userId: null, loaded: false, clubs: [], people: {}, progress: {}, notes: {}, messages: {}, seen: {} };
+
+export const clubColors = ['#2F4A3A', '#7A4E3A', '#3A4E7A', '#7A3A5C', '#B8893B', '#4E6B6B'];
+
+const cacheKey = (userId: string) => `bookish.clubs.${userId}`;
+const listeners = new Set<() => void>();
+let state: State = empty;
+
+function commit(next: State) {
+  state = next;
+  if (next.userId) {
+    try {
+      localStorage.setItem(cacheKey(next.userId), JSON.stringify(next));
+    } catch {
+      // Still applied for this session.
+    }
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useClubs(): State {
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+export function clubById(id: string, current: State = state): Club | undefined {
+  return current.clubs.find((club) => club.id === id);
+}
+
+export function isClubOwner(club: Club): boolean {
+  return club.owner === state.userId;
+}
+
+export function clubPerson(id: string, current: State = state): Friend {
+  if (id === current.userId) return me();
+  return current.people[id] ?? { id, name: 'Bir okur', handle: '' };
+}
+
+// Where a member is in a book. The reader's own page comes straight from
+// their shelf, so it moves the moment they log a page.
+export function pageOf(userId: string, bookId: string, current: State = state): number {
+  const book = bookById(bookId);
+  const pages = book?.pages ?? 0;
+  if (userId === current.userId) {
+    const entry = libraryState().entries[bookId];
+    if (!entry) return 0;
+    return entry.status === 'read' ? pages : entry.page;
+  }
+  const progress = current.progress[`${userId}:${bookId}`];
+  if (!progress) return 0;
+  return progress.status === 'read' ? pages : progress.page;
+}
+
+// Notes on a club's book, by page, with who wrote them.
+export function notesFor(clubBookId: string, current: State = state) {
+  return (current.notes[clubBookId] ?? [])
+    .map((note) => ({ ...note, friend: clubPerson(note.userId, current), when: timeAgo(note.createdAt) }))
+    .sort((a, b) => a.page - b.page || a.createdAt.localeCompare(b.createdAt));
+}
+
+// --- Reading ---------------------------------------------------------------
+
+type ClubRow = {
+  id: string;
+  name: string;
+  about: string;
+  color: string;
+  owner: string;
+  invite_code: string;
+  created_at: string;
+  club_members: { user_id: string; role: ClubMember['role']; joined_at: string }[];
+  club_books: { id: string; book_id: string; status: ClubBook['status']; starts_on: string; ends_on: string | null; created_at: string }[];
+  club_messages: MessageRow[];
+};
+
+type MessageRow = {
+  id: string;
+  club_id: string;
+  user_id: string;
+  club_book_id: string | null;
+  page: number;
+  body: string;
+  created_at: string;
+  // Missing on a database that has not had the replies migration yet.
+  reply_to?: string | null;
+};
+
+// Every column, so a database with or without `reply_to` reads the same.
+const messageColumns = '*';
+
+function messageFromRow(row: MessageRow): ClubMessage {
+  return {
+    id: row.id,
+    clubId: row.club_id,
+    userId: row.user_id,
+    clubBookId: row.club_book_id ?? undefined,
+    page: row.page,
+    text: row.body,
+    createdAt: row.created_at,
+    replyTo: row.reply_to ?? undefined,
+  };
+}
+
+// Merges messages by id, oldest first.
+function mergeMessages(...lists: ClubMessage[][]): ClubMessage[] {
+  const byId = new Map<string, ClubMessage>();
+  for (const list of lists) for (const message of list) byId.set(message.id, message);
+  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+function clubFromRow(row: ClubRow): Club {
+  const books = [...row.club_books]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map(
+      (b): ClubBook => ({ id: b.id, bookId: b.book_id, status: b.status, startsOn: b.starts_on, endsOn: b.ends_on ?? undefined }),
+    );
+  return {
+    id: row.id,
+    name: row.name,
+    about: row.about,
+    color: row.color,
+    owner: row.owner,
+    inviteCode: row.invite_code,
+    members: [...row.club_members]
+      .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joined_at.localeCompare(b.joined_at)))
+      .map((m) => ({ userId: m.user_id, role: m.role })),
+    current: books.find((b) => b.status === 'current'),
+    past: books.filter((b) => b.status === 'done'),
+  };
+}
+
+async function fetchClubs(userId: string) {
+  // With each club, the last few lines of its chat for the preview and the unread count.
+  const { data, error } = await supabase
+    .from('clubs')
+    .select(
+      `*, club_members(user_id, role, joined_at), club_books(id, book_id, status, starts_on, ends_on, created_at), club_messages(${messageColumns})`,
+    )
+    .order('created_at', { ascending: false })
+    .order('created_at', { referencedTable: 'club_messages', ascending: false })
+    .limit(30, { referencedTable: 'club_messages' });
+  if (error) throw error;
+  const rows = (data ?? []) as ClubRow[];
+  const clubs = rows.map(clubFromRow);
+  const latest: Record<string, ClubMessage[]> = {};
+  for (const row of rows) latest[row.id] = row.club_messages.map(messageFromRow);
+
+  const others = [...new Set(clubs.flatMap((c) => c.members.map((m) => m.userId)))].filter((id) => id !== userId);
+  const bookIds = [...new Set(clubs.flatMap((c) => [c.current, ...c.past].filter(Boolean).map((b) => b!.bookId)))];
+  const currentIds = [...new Set(clubs.flatMap((c) => (c.current ? [c.current.bookId] : [])))];
+
+  const [peopleRes, progressRes] = await Promise.all([
+    others.length
+      ? supabase.from('profiles').select('id, name, handle, avatar_path').in('id', others)
+      : Promise.resolve({ data: [], error: null }),
+    others.length && currentIds.length
+      ? supabase.from('user_books').select('user_id, book_id, page, status').in('user_id', others).in('book_id', currentIds)
+      : Promise.resolve({ data: [], error: null }),
+    fetchUnknownBooks(bookIds),
+  ]);
+  if (peopleRes.error) throw peopleRes.error;
+  if (progressRes.error) throw progressRes.error;
+
+  const people: Record<string, Friend> = {};
+  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+  const progress: Record<string, Progress> = {};
+  for (const row of progressRes.data ?? []) progress[`${row.user_id}:${row.book_id}`] = { page: row.page, status: row.status };
+  return { userId, loaded: true, clubs, people, progress, latest };
+}
+
+let loading: Promise<void> | null = null;
+
+export function refreshClubs(): Promise<void> {
+  const owner = state.userId;
+  if (!owner) return Promise.resolve();
+  if (loading) return loading;
+  loading = fetchClubs(owner)
+    .then(({ latest, ...fresh }) => {
+      if (state.userId !== owner) return;
+      const messages: State['messages'] = {};
+      for (const club of fresh.clubs) messages[club.id] = mergeMessages(state.messages[club.id] ?? [], latest[club.id] ?? []);
+      commit({ ...state, ...fresh, messages });
+    })
+    .catch((error: Error) => {
+      console.warn('Clubs not loaded', error.message);
+      if (state.userId === owner) commit({ ...state, loaded: true });
+    })
+    .finally(() => {
+      loading = null;
+    });
+  return loading;
+}
+
+export async function refreshNotes(clubBookId: string) {
+  const { data, error } = await supabase
+    .from('club_notes')
+    .select('id, club_book_id, user_id, page, body, created_at')
+    .eq('club_book_id', clubBookId)
+    .order('created_at');
+  if (error) {
+    console.warn('Club notes not loaded', error.message);
+    return;
+  }
+  const notes = (data ?? []).map(
+    (row): ClubNote => ({
+      id: row.id,
+      clubBookId: row.club_book_id,
+      userId: row.user_id,
+      page: row.page,
+      text: row.body,
+      createdAt: row.created_at,
+    }),
+  );
+  commit({ ...state, notes: { ...state.notes, [clubBookId]: notes } });
+}
+
+// Swaps in the signed-in reader's clubs: the phone's copy first, then the account's.
+export function useClubSync(userId: string | null) {
+  useEffect(() => {
+    if (!userId) {
+      commit(empty);
+      return;
+    }
+    try {
+      const cached = localStorage.getItem(cacheKey(userId));
+      commit(cached ? { ...empty, ...(JSON.parse(cached) as State), userId, loaded: false } : { ...empty, userId });
+    } catch {
+      commit({ ...empty, userId });
+    }
+    refreshClubs();
+  }, [userId]);
+}
+
+// --- Changes ---------------------------------------------------------------
+
+// The club's book goes on the reader's shelf as being read, unless it is
+// already there as being read or read.
+function shelveForClub(book: Book) {
+  const status = libraryState().entries[book.id]?.status;
+  if (status !== 'reading' && status !== 'read') setStatus(book.id, 'reading');
+}
+
+export async function createClub(draft: { name: string; about: string; color: string; book: Book; endsOn?: string }) {
+  await saveToCatalogue(draft.book);
+  const { data, error } = await supabase.rpc('create_club', {
+    name: draft.name.trim(),
+    about: draft.about.trim(),
+    color: draft.color,
+    book: draft.book.id,
+    ends: draft.endsOn ?? null,
+  });
+  if (error) throw error;
+  shelveForClub(draft.book);
+  await refreshClubs();
+  return data as string;
+}
+
+export async function startNextBook(clubId: string, book: Book, endsOn?: string) {
+  await saveToCatalogue(book);
+  const { error } = await supabase.rpc('start_club_book', { club: clubId, book: book.id, ends: endsOn ?? null });
+  if (error) throw error;
+  shelveForClub(book);
+  await refreshClubs();
+}
+
+export type ClubPreview = { id: string; name: string; about: string; color: string; bookId: string | null; members: number; joined: boolean };
+
+export async function previewClub(code: string): Promise<ClubPreview | null> {
+  const { data, error } = await supabase.rpc('club_preview', { code });
+  if (error) throw error;
+  const row = (data as { id: string; name: string; about: string; color: string; book_id: string | null; members: number; joined: boolean }[])[0];
+  if (!row) return null;
+  if (row.book_id) await fetchUnknownBooks([row.book_id]);
+  return { id: row.id, name: row.name, about: row.about, color: row.color, bookId: row.book_id, members: row.members, joined: row.joined };
+}
+
+export async function joinClub(code: string): Promise<string> {
+  const { data, error } = await supabase.rpc('join_club', { code });
+  if (error) throw error;
+  await refreshClubs();
+  const book = clubById(data as string)?.current;
+  const found = book ? bookById(book.bookId) : undefined;
+  if (found) shelveForClub(found);
+  return data as string;
+}
+
+export async function leaveClub(clubId: string) {
+  const owner = state.userId;
+  if (!owner) return;
+  const { error } = await supabase.from('club_members').delete().eq('club_id', clubId).eq('user_id', owner);
+  if (error) throw error;
+  commit({ ...state, clubs: state.clubs.filter((club) => club.id !== clubId) });
+}
+
+export async function deleteClub(clubId: string) {
+  const { error } = await supabase.from('clubs').delete().eq('id', clubId);
+  if (error) throw error;
+  commit({ ...state, clubs: state.clubs.filter((club) => club.id !== clubId) });
+}
+
+export function addClubNote(clubBookId: string, page: number, text: string) {
+  const owner = state.userId;
+  if (!owner) return;
+  const note: ClubNote = { id: newId(), clubBookId, userId: owner, page, text, createdAt: new Date().toISOString() };
+  commit({ ...state, notes: { ...state.notes, [clubBookId]: [...(state.notes[clubBookId] ?? []), note] } });
+  supabase
+    .from('club_notes')
+    .insert({ id: note.id, club_book_id: clubBookId, user_id: owner, page, body: text })
+    .then(({ error }) => {
+      if (!error) return;
+      console.warn('Not saved: club note', error.message);
+      showToast('Not kaydedilemedi. İnternetini kontrol et.');
+      refreshNotes(clubBookId);
+    });
+}
+
+export function deleteClubNote(clubBookId: string, noteId: string) {
+  commit({ ...state, notes: { ...state.notes, [clubBookId]: (state.notes[clubBookId] ?? []).filter((n) => n.id !== noteId) } });
+  supabase
+    .from('club_notes')
+    .delete()
+    .eq('id', noteId)
+    .then(({ error }) => {
+      if (error) refreshNotes(clubBookId);
+    });
+}
+
+// --- Chat --------------------------------------------------------------------
+
+export function messagesFor(clubId: string, current: State = state) {
+  return (current.messages[clubId] ?? []).map((message) => ({
+    ...message,
+    friend: clubPerson(message.userId, current),
+    when: timeAgo(message.createdAt),
+  }));
+}
+
+// Lines from others since the reader last had the chat open.
+export function unreadIn(clubId: string, current: State = state): number {
+  const since = current.seen[clubId] ?? '';
+  return (current.messages[clubId] ?? []).filter((m) => m.userId !== current.userId && m.createdAt > since).length;
+}
+
+export function markChatSeen(clubId: string) {
+  const last = state.messages[clubId]?.at(-1)?.createdAt ?? '';
+  if (state.seen[clubId] && state.seen[clubId] >= last) return;
+  // The server's clock may run ahead of the phone's.
+  const now = new Date().toISOString();
+  commit({ ...state, seen: { ...state.seen, [clubId]: last > now ? last : now } });
+}
+
+export async function refreshMessages(clubId: string) {
+  const { data, error } = await supabase
+    .from('club_messages')
+    .select(messageColumns)
+    .eq('club_id', clubId)
+    .order('created_at', { ascending: false })
+    .limit(300);
+  if (error) {
+    console.warn('Club chat not loaded', error.message);
+    return;
+  }
+  const fresh = ((data ?? []) as MessageRow[]).map(messageFromRow);
+  // Lines not saved yet stay; everything else comes from the server.
+  const pending = (state.messages[clubId] ?? []).filter((m) => unsent.has(m.id));
+  commit({ ...state, messages: { ...state.messages, [clubId]: mergeMessages(fresh, pending) } });
+}
+
+// Keeps the chat live while it is open: lines others write arrive as they
+// are sent. Returns the function that stops listening.
+export function listenToChat(clubId: string): () => void {
+  // A fresh topic each time: the client hands back a channel that is still
+  // closing if the same name is asked for again right after leaving it.
+  const channel = supabase
+    .channel(`club-chat-${clubId}-${newId()}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'club_messages', filter: `club_id=eq.${clubId}` },
+      (payload) => {
+        const message = messageFromRow(payload.new as MessageRow);
+        if (!state.people[message.userId] && message.userId !== state.userId) refreshClubs();
+        commit({ ...state, messages: { ...state.messages, [clubId]: mergeMessages(state.messages[clubId] ?? [], [message]) } });
+      },
+    )
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'club_messages' }, (payload) => {
+      const gone = (payload.old as { id?: string }).id;
+      if (!gone || !state.messages[clubId]?.some((m) => m.id === gone)) return;
+      commit({ ...state, messages: { ...state.messages, [clubId]: state.messages[clubId].filter((m) => m.id !== gone) } });
+    })
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+const unsent = new Set<string>();
+
+export function sendClubMessage(club: Club, text: string, replyTo?: string) {
+  const owner = state.userId;
+  if (!owner) return;
+  const clubBook = club.current;
+  const message: ClubMessage = {
+    id: newId(),
+    clubId: club.id,
+    userId: owner,
+    clubBookId: clubBook?.id,
+    page: clubBook ? pageOf(owner, clubBook.bookId) : 0,
+    text,
+    createdAt: new Date().toISOString(),
+    replyTo,
+  };
+  unsent.add(message.id);
+  commit({
+    ...state,
+    messages: { ...state.messages, [club.id]: mergeMessages(state.messages[club.id] ?? [], [message]) },
+    seen: { ...state.seen, [club.id]: message.createdAt },
+  });
+  const row: Record<string, string | number | null> = {
+    id: message.id,
+    club_id: club.id,
+    user_id: owner,
+    club_book_id: message.clubBookId ?? null,
+    page: message.page,
+    body: text,
+  };
+  const insert = (withReply: boolean) =>
+    supabase.from('club_messages').insert(withReply && replyTo ? { ...row, reply_to: replyTo } : row);
+  insert(true)
+    // Until the replies migration is on the database, the answer still goes
+    // out, only without its quote.
+    .then((result) => (result.error && replyTo && /reply_to/.test(result.error.message) ? insert(false) : result))
+    .then(({ error }) => {
+      unsent.delete(message.id);
+      if (!error) return;
+      console.warn('Not sent: club message', error.message);
+      showToast('Mesaj gönderilemedi. İnternetini kontrol et.');
+      commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });
+    });
+}
+
+export function deleteClubMessage(clubId: string, messageId: string) {
+  commit({ ...state, messages: { ...state.messages, [clubId]: (state.messages[clubId] ?? []).filter((m) => m.id !== messageId) } });
+  supabase
+    .from('club_messages')
+    .delete()
+    .eq('id', messageId)
+    .then(({ error }) => {
+      if (error) refreshMessages(clubId);
+    });
+}

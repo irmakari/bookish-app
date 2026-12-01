@@ -11,7 +11,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="feed" />
-      <Tabs.Screen name="discover" />
+      <Tabs.Screen name="clubs" />
       <Tabs.Screen name="profile" />
     </Tabs>
   );

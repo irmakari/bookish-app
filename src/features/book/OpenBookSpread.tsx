@@ -80,13 +80,16 @@ type OpenBookSpreadProps = {
   book: Book;
   pageWidth: number;
   onOpenJournal?: () => void;
-  // Closing the book: a tap on the left page, or a swipe to the right.
+  // Putting the book away: a swipe to the right, and a tap on the left page
+  // unless `onShut` takes the tap.
   onClose?: () => void;
+  // Shutting the book where it lies, to look at its cover.
+  onShut?: () => void;
   ownerName?: string;
 };
 
 // Both pages side by side, as the book lies open.
-export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, ownerName }: OpenBookSpreadProps) {
+export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut, ownerName }: OpenBookSpreadProps) {
   const swipe = Gesture.Pan()
     .activeOffsetX(24)
     .failOffsetY([-16, 16])
@@ -96,7 +99,12 @@ export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, ownerN
   return (
     <GestureDetector gesture={swipe}>
     <View style={styles.spread}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Kitabı kapat" disabled={!onClose} onPress={onClose}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={onShut ? 'Kitabı kapat, kapağını gör' : 'Kitabı kapat'}
+        disabled={!onShut && !onClose}
+        onPress={onShut ?? onClose}
+      >
         <TitlePage book={book} width={pageWidth} ownerName={ownerName} />
       </Pressable>
       <Pressable
