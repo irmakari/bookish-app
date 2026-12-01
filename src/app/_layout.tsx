@@ -14,6 +14,8 @@ import { useLibrarySync } from '@/features/library/libraryStore';
 import { useSocialSync } from '@/features/feed/feedStore';
 import { useClubSync } from '@/features/club/clubStore';
 import { useWishlistSync } from '@/features/wishlist/wishlistStore';
+import { useWidgetSync } from '@/features/widget/widgetSync';
+import { useReminderSync } from '@/features/reminders/reminders';
 import { useTheme } from '@/features/theme';
 import { colors, fontAssets, isDarkTheme } from '@/theme';
 
@@ -39,6 +41,8 @@ function RootNavigator() {
   // The splash stays until we know which side of sign-in to show.
   const ready = (fontsLoaded || !!fontError) && !loading;
   const signedIn = session !== null;
+  useWidgetSync(signedIn && !loading);
+  useReminderSync(signedIn && !loading);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

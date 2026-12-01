@@ -12,6 +12,11 @@
       "bundleIdentifier": "com.irmakari.bookish",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.irmakari.bookish"
+        ]
       }
     },
     "android": {
@@ -49,7 +54,8 @@
           "cameraPermission": "Bookish, kitap kapağının ya da bir sayfanın fotoğrafını çekmen ve barkod okutman için kamerayı kullanır.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true
