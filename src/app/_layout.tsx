@@ -6,6 +6,7 @@ import { Fragment, useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ConfirmHost, ToastHost } from '@/components/ui';
+import { useMarkSeen } from '@/features/admin/adminApi';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { BookOpenHost } from '@/features/book/BookOpenHost';
 import { useServerProfile } from '@/features/profile/profileStore';
@@ -38,6 +39,7 @@ function RootNavigator() {
   useSocialSync(session?.user.id ?? null);
   useClubSync(session?.user.id ?? null);
   useWishlistSync(session?.user.id ?? null);
+  useMarkSeen(session?.user.id ?? null);
   // The splash stays until we know which side of sign-in to show.
   const ready = (fontsLoaded || !!fontError) && !loading;
   const signedIn = session !== null;
@@ -117,6 +119,7 @@ function RootNavigator() {
           <Stack.Screen name="club/[id]/next" />
           <Stack.Screen name="journal/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="wrapped" options={{ animation: 'fade' }} />
+          <Stack.Screen name="admin" />
           </Stack.Protected>
         </Stack>
         <BookOpenHost />

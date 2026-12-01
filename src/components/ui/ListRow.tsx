@@ -9,6 +9,8 @@ import { Text } from './Text';
 type ListRowProps = {
   title: string;
   subtitle?: string;
+  // How many lines the subtitle may take before it is cut short.
+  subtitleLines?: number;
   // An icon name, or any node such as a book cover or an avatar.
   leading?: IconName | ReactNode;
   // Anything at the right: a value, a switch, a button. Pressable rows
@@ -34,6 +36,7 @@ type ListRowProps = {
 export function ListRow({
   title,
   subtitle,
+  subtitleLines = 2,
   leading,
   trailing,
   chevron = true,
@@ -70,7 +73,7 @@ export function ListRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="small" color="textSecondary" numberOfLines={2}>
+          <Text variant="small" color="textSecondary" numberOfLines={subtitleLines}>
             {subtitle}
           </Text>
         ) : null}
