@@ -3,7 +3,7 @@ export { BackButton } from './BackButton';
 export { Button } from './Button';
 export { Card, CARD_PADDING, CardHeader } from './Card';
 export { Chip } from './Chip';
-export { confirm } from './confirm';
+export { confirm, ConfirmHost } from './confirm';
 export { EmptyState } from './EmptyState';
 export { Icon, type IconName } from './Icon';
 export { IconButton } from './IconButton';
