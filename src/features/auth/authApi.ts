@@ -34,9 +34,39 @@ export function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-export async function signIn(email: string, password: string): Promise<AuthResult> {
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  return error ? { ok: false, message: describe(error) } : { ok: true, value: undefined };
+// A username as it is kept on profiles, with or without a leading @.
+export function isValidUsername(value: string) {
+  return /^@?[a-z0-9._]{3,20}$/i.test(value.trim());
+}
+
+// Signs in with an email or a username. A username is turned into the
+// account's email by the sign-in function on the server, which keeps the
+// email to itself. `email` comes back when the account's email still needs
+// confirming, so the code can be sent to it.
+export async function signIn(login: string, password: string): Promise<AuthResult & { email?: string }> {
+  const value = login.trim();
+  if (value.includes('@') && !value.startsWith('@')) {
+    const { error } = await supabase.auth.signInWithPassword({ email: value, password });
+    return error ? { ok: false, message: describe(error), email: value } : { ok: true, value: undefined };
+  }
+
+  const { data, error } = await supabase.functions.invoke<{
+    access_token?: string;
+    refresh_token?: string;
+    error?: string;
+    email?: string;
+  }>('sign-in', { body: { username: value, password } });
+  if (error || !data) return { ok: false, message: 'Bağlantı kurulamadı. İnternetini kontrol et.' };
+  if (data.error) {
+    const message =
+      data.error === 'invalid_credentials' ? 'Kullanıcı adı ya da şifre yanlış.' : messages[data.error] ?? 'Bir şeyler ters gitti. Tekrar dene.';
+    return { ok: false, message, email: data.email };
+  }
+  const { error: sessionError } = await supabase.auth.setSession({
+    access_token: data.access_token!,
+    refresh_token: data.refresh_token!,
+  });
+  return sessionError ? { ok: false, message: describe(sessionError) } : { ok: true, value: undefined };
 }
 
 // Resolves to whether the account still needs its email confirmed. When it

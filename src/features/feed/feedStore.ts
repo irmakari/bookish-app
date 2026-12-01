@@ -383,6 +383,19 @@ export function friendsReading(bookId: string, current: State = state): Friend[]
     .filter((friend): friend is Friend => !!friend);
 }
 
+// Whether this person is reading this book now, as far as the feed knows.
+export function isReading(userId: string, bookId: string, current: State = state): boolean {
+  return current.reading.some((row) => row.userId === userId && row.bookId === bookId && row.status === 'reading');
+}
+
+// The books this person is reading now, as far as the feed knows.
+export function readingNow(userId: string, current: State = state): Book[] {
+  return current.reading
+    .filter((row) => row.userId === userId && row.status === 'reading')
+    .map((row) => bookById(row.bookId))
+    .filter((book): book is Book => !!book);
+}
+
 // What the people the reader follows are reading now, most shared first.
 export function readingWithFriends(current: State = state): { book: Book; readers: Friend[] }[] {
   const byBook = new Map<string, Friend[]>();
@@ -401,21 +414,40 @@ export function readingWithFriends(current: State = state): { book: Book; reader
 // --- A friend's shelf --------------------------------------------------------
 
 // `followed` says whether the reader was among the followers when counted.
-export type FriendShelf = { friend: Friend; bio: string; entries: ShelfEntry[]; books: number; followers: number; followed: boolean };
+export type FriendShelf = {
+  friend: Friend;
+  bio: string;
+  entries: ShelfEntry[];
+  books: number;
+  followers: number;
+  followed: boolean;
+  // The books they are reading now.
+  reading: Book[];
+};
 
 export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> {
-  const [profileRes, shelfRes, booksRes, followersRes] = await Promise.all([
+  const [profileRes, shelfRes, booksRes, followersRes, readingRes] = await Promise.all([
     supabase.from('profiles').select('id, name, handle, avatar_path, bio').eq('id', id).maybeSingle(),
     supabase.from('shelf_layouts').select('entries').eq('user_id', id).maybeSingle(),
     supabase.from('user_books').select('book_id', { count: 'exact', head: true }).eq('user_id', id),
     supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id),
+    supabase.from('user_books').select('book_id').eq('user_id', id).eq('status', 'reading'),
   ]);
   if (profileRes.error) throw profileRes.error;
   if (!profileRes.data) return null;
   const entries = (shelfRes.data?.entries ?? []) as ShelfEntry[];
-  await fetchUnknownBooks(entries.flatMap((entry) => (typeof entry === 'string' ? [entry] : 'stack' in entry ? entry.stack : [])));
+  const readingIds = (readingRes.data ?? []).map((row) => row.book_id as string);
+  await fetchUnknownBooks([
+    ...entries.flatMap((entry) => (typeof entry === 'string' ? [entry] : 'stack' in entry ? entry.stack : [])),
+    ...readingIds,
+  ]);
   const friend = personFromRow(profileRes.data);
-  commit({ ...state, people: { ...state.people, [id]: friend } });
+  // Kept with the feed's, so the feed and lists agree with this page.
+  const reading = [
+    ...state.reading.filter((row) => row.userId !== id),
+    ...readingIds.map((bookId) => ({ userId: id, bookId, status: 'reading' })),
+  ];
+  commit({ ...state, people: { ...state.people, [id]: friend }, reading });
   return {
     friend,
     bio: profileRes.data.bio ?? '',
@@ -423,6 +455,7 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
     books: booksRes.count ?? 0,
     followers: followersRes.count ?? 0,
     followed: state.following.includes(id),
+    reading: readingIds.map((bookId) => bookById(bookId)).filter((book): book is Book => !!book),
   };
 }
 
@@ -441,27 +474,32 @@ async function fetchSocial(userId: string): Promise<State> {
   const following = (followingRes.data ?? []).map((r) => r.followee as string);
   const followers = (followersRes.data ?? []).map((r) => r.follower as string);
 
-  const [postsRes, notesRes, readingRes] = await Promise.all([
+  const [postsRes, notesRes] = await Promise.all([
     // Everyone's latest posts; the feed can narrow them to who the reader follows.
     supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(100),
     following.length
       ? supabase.from('notes').select('id, user_id, book_id, page, body, created_at').in('user_id', following).limit(1000)
       : Promise.resolve({ data: [], error: null }),
-    following.length
-      ? supabase.from('user_books').select('user_id, book_id, status').in('user_id', following).eq('status', 'reading')
-      : Promise.resolve({ data: [], error: null }),
   ]);
-  const failedToo = [postsRes, notesRes, readingRes].find((r) => r.error);
+  const failedToo = [postsRes, notesRes].find((r) => r.error);
   if (failedToo?.error) throw failedToo.error;
 
   const posts = (postsRes.data ?? []) as PostRow[];
   const postIds = posts.map((p) => p.id);
-  const [likesRes, commentsRes] = postIds.length
-    ? await Promise.all([
-        supabase.from('post_likes').select('post_id, user_id').in('post_id', postIds),
-        supabase.from('comments').select('*').in('post_id', postIds).order('created_at'),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }];
+  // What the people followed, and everyone in the feed, are reading now.
+  const readers = [...new Set([...following, ...posts.map((p) => p.user_id)])].filter((id) => id !== userId);
+  const [likesRes, commentsRes, readingRes] = await Promise.all([
+    postIds.length
+      ? supabase.from('post_likes').select('post_id, user_id').in('post_id', postIds)
+      : Promise.resolve({ data: [], error: null }),
+    postIds.length
+      ? supabase.from('comments').select('*').in('post_id', postIds).order('created_at')
+      : Promise.resolve({ data: [], error: null }),
+    readers.length
+      ? supabase.from('user_books').select('user_id, book_id, status').in('user_id', readers).eq('status', 'reading')
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (readingRes.error) throw readingRes.error;
 
   const postits: PostIt[] = (postitsRes.data ?? []).map((row) => ({
     id: row.id,

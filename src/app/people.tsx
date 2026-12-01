@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Avatar, BackButton, EmptyState, ListRow, PageHeader, Screen, SectionHeader, showToast, Tabs, Text, TextField } from '@/components/ui';
 import type { Friend } from '@/data/feed';
-import { followsMe, searchPeople, toggleFollow, useFeedState, usePeople } from '@/features/feed/feedStore';
+import { followsMe, readingNow, searchPeople, toggleFollow, useFeedState, usePeople } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
@@ -13,6 +13,11 @@ type Tab = 'following' | 'followers' | 'find';
 export default function PeopleScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>();
   const social = useFeedState();
+  // "· şu an okuyor: X", when what they are reading is known.
+  const nowReading = (id: string) => {
+    const book = readingNow(id, social)[0];
+    return book ? ` · şu an okuyor: ${book.title}` : '';
+  };
   const [tab, setTab] = useState<Tab>(params.tab ?? 'following');
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<Friend[] | null>(null);
@@ -90,7 +95,7 @@ export default function PeopleScreen() {
                 bare
                 leading={<Avatar uri={person.avatarUri} name={person.name} size={44} />}
                 title={person.name}
-                subtitle={`@${person.handle}${followsMe(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}`}
+                subtitle={`@${person.handle}${followsMe(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}${nowReading(person.id)}`}
                 onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
                 trailing={
                   <Pressable

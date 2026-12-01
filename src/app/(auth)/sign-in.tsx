@@ -4,41 +4,43 @@ import { StyleSheet, type TextInput } from 'react-native';
 
 import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from '@/features/auth/AuthScreen';
-import { EMAIL_NOT_CONFIRMED, isValidEmail, resendSignUpCode, signIn } from '@/features/auth/authApi';
+import { EMAIL_NOT_CONFIRMED, isValidEmail, isValidUsername, resendSignUpCode, signIn } from '@/features/auth/authApi';
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
 import { PasswordField } from '@/features/auth/PasswordField';
 
 export default function SignInScreen() {
-  const [email, setEmail] = useState('');
+  // An email or a username.
+  const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Set when the account exists but its email was never confirmed.
-  const [confirming, setConfirming] = useState(false);
+  // Holds the address the code goes to.
+  const [confirming, setConfirming] = useState<string | null>(null);
   const passwordField = useRef<TextInput>(null);
 
-  const emailError = isValidEmail(email) ? undefined : 'Geçerli bir e-posta yaz';
+  const loginError = isValidEmail(login) || isValidUsername(login) ? undefined : 'E-postanı ya da kullanıcı adını yaz';
   const passwordError = password ? undefined : 'Şifreni yaz';
 
   const submit = async () => {
     setShowErrors(true);
     setFailure(null);
-    if (emailError || passwordError) return;
+    if (loginError || passwordError) return;
     setSubmitting(true);
-    const result = await signIn(email, password);
+    const result = await signIn(login, password);
     // On success the root layout swaps to the signed-in screens by itself.
-    if (!result.ok && result.message === EMAIL_NOT_CONFIRMED) {
-      await resendSignUpCode(email);
+    if (!result.ok && result.message === EMAIL_NOT_CONFIRMED && result.email) {
+      await resendSignUpCode(result.email);
       setSubmitting(false);
-      setConfirming(true);
+      setConfirming(result.email);
     } else if (!result.ok) {
       setFailure(result.message);
       setSubmitting(false);
     }
   };
 
-  if (confirming) return <ConfirmEmail email={email} onBack={() => setConfirming(false)} />;
+  if (confirming) return <ConfirmEmail email={confirming} onBack={() => setConfirming(null)} />;
 
   return (
     <AuthScreen
@@ -47,17 +49,17 @@ export default function SignInScreen() {
       footer={{ prompt: 'Hesabın yok mu?', action: 'Kayıt ol', href: '/sign-up' }}
     >
       <TextField
-        label="E-posta"
+        label="E-posta ya da kullanıcı adı"
         placeholder="user@example.com"
-        value={email}
-        onChangeText={setEmail}
-        error={showErrors && !!emailError}
-        hint={showErrors ? emailError : undefined}
+        value={login}
+        onChangeText={setLogin}
+        error={showErrors && !!loginError}
+        hint={showErrors ? loginError : undefined}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
         textContentType="username"
-        autoComplete="email"
+        autoComplete="username"
         returnKeyType="next"
         submitBehavior="submit"
         onSubmitEditing={() => passwordField.current?.focus()}
