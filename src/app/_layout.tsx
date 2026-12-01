@@ -107,6 +107,8 @@ function RootNavigator() {
           <Stack.Screen name="add/search" />
           <Stack.Screen name="add/scan" />
           <Stack.Screen name="add/manual" />
+          {/* Corners are dragged near the screen edge, so no edge swipe here. */}
+          <Stack.Screen name="add/crop" options={{ gestureEnabled: false }} />
           <Stack.Screen name="add/quote" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/profile" />
