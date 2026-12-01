@@ -48,7 +48,7 @@ export default function SignInScreen() {
     >
       <TextField
         label="E-posta"
-        placeholder="sen@ornek.com"
+        placeholder="user@example.com"
         value={email}
         onChangeText={setEmail}
         error={showErrors && !!emailError}

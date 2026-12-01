@@ -76,7 +76,7 @@ export default function ForgotPasswordScreen() {
       {step === 'email' ? (
         <TextField
           label="E-posta"
-          placeholder="sen@ornek.com"
+          placeholder="user@example.com"
           value={email}
           onChangeText={setEmail}
           error={showErrors && !!emailError}

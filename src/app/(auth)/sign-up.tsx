@@ -112,7 +112,7 @@ export default function SignUpScreen() {
     >
       <TextField
         label="Adın"
-        placeholder="Deniz"
+        placeholder="user"
         value={name}
         onChangeText={setName}
         error={showErrors && !!nameError}
@@ -127,6 +127,7 @@ export default function SignUpScreen() {
       <TextField
         ref={handleField}
         label="Kullanıcı adı"
+        placeholder="user"
         value={handle}
         onChangeText={(text) => setTypedHandle(text.toLocaleLowerCase('tr-TR').replace(/\s/g, ''))}
         error={!!handleError && (showErrors || availability === 'taken')}
@@ -141,7 +142,7 @@ export default function SignUpScreen() {
       <TextField
         ref={emailField}
         label="E-posta"
-        placeholder="sen@ornek.com"
+        placeholder="user@example.com"
         value={email}
         onChangeText={setEmail}
         error={showErrors && !!emailError}
