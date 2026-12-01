@@ -35,8 +35,9 @@ const STAMP = 92;
 
 const sample = (ids: string[]) => ids.map((id) => books.find((book) => book.id === id)).filter(Boolean) as Book[];
 
-// A cut of a real screen, in a soft frame like a phone's. It fades in from
-// nothing as its page opens, in place, and then holds still.
+// The bookcase cut out of a real screen, on its own: its wooden frame is
+// border enough. It fades in from nothing as its page opens, in place, and
+// then holds still.
 function Screenshot({ source, ratio }: { source: number; ratio: number }) {
   return (
     <Animated.View entering={FadeIn.delay(80).duration(700)} style={styles.shot}>
@@ -46,11 +47,12 @@ function Screenshot({ source, ratio }: { source: number; ratio: number }) {
 }
 
 export function ShelfScene() {
-  return <Screenshot source={shelfShot} ratio={737 / 1000} />;
+  return <Screenshot source={shelfShot} ratio={646 / 674} />;
 }
 
+// The same bookcase in edit mode, every ornament with its remove button.
 export function DecorScene() {
-  return <Screenshot source={decorShot} ratio={842 / 1000} />;
+  return <Screenshot source={decorShot} ratio={718 / 752} />;
 }
 
 // The Starry Night painting itself in, a day's piece at a time, then
@@ -354,15 +356,8 @@ const styles = themed(() => ({
   shot: {
     alignSelf: 'center',
     width: '86%',
-    borderRadius: radii.frame,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    borderRadius: radii.control,
     overflow: 'hidden',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
   },
   center: {
     alignItems: 'center',
