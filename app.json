@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.irmakari.bookish",
+      "appleTeamId": "A42UL288PN",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -59,6 +60,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f980f3c5-afe1-4071-bd09-4c9004fdba48"
+      }
+    },
+    "owner": "irmakari"
   }
 }
