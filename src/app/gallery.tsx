@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
-
-import { BackButton, IconButton, Screen, Sheet, Text } from '@/components/ui';
+import { BackButton, IconButton, PageHeader, Screen, Sheet } from '@/components/ui';
 import { allSessions, daysOfMonth, monthNames, TODAY, YEAR } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { MonthPainting } from '@/features/year/MonthPainting';
@@ -34,31 +32,28 @@ export default function GalleryScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="eyebrow" color="textSecondary">
-            Tablo koleksiyonu
-          </Text>
-          <Text variant="display" accessibilityRole="header">
-            {year}
-          </Text>
-          <Text variant="small" color="textSecondary">
-            {finished > 0
-              ? `${months.length} tablodan ${finished} tanesi tamamlandı.`
-              : 'Bir ayı her gün okursan tablosu tamamlanır.'}
-          </Text>
-        </View>
-        {firstYear < YEAR ? (
-          <View style={styles.arrows}>
-            {year > firstYear ? (
-              <IconButton icon="chevronLeft" label="Önceki yıl" onPress={() => setYear(year - 1)} />
-            ) : null}
-            {year < YEAR ? (
-              <IconButton icon="chevronRight" label="Sonraki yıl" onPress={() => setYear(year + 1)} />
-            ) : null}
-          </View>
-        ) : null}
-      </View>
+      <PageHeader
+        style={styles.header}
+        eyebrow="Tablo koleksiyonu"
+        title={String(year)}
+        subtitle={
+          finished > 0
+            ? `${months.length} tablodan ${finished} tanesi tamamlandı.`
+            : 'Bir ayı her gün okursan tablosu tamamlanır.'
+        }
+        actions={
+          firstYear < YEAR ? (
+            <>
+              {year > firstYear ? (
+                <IconButton plain icon="chevronLeft" label="Önceki yıl" onPress={() => setYear(year - 1)} />
+              ) : null}
+              {year < YEAR ? (
+                <IconButton plain icon="chevronRight" label="Sonraki yıl" onPress={() => setYear(year + 1)} />
+              ) : null}
+            </>
+          ) : null
+        }
+      />
 
       <PaintingWall
         year={year}
@@ -81,17 +76,6 @@ const styles = themed(() => ({
     gap: spacing.xl,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
     marginTop: -spacing.md,
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  arrows: {
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
 }));

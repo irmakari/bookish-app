@@ -1,13 +1,19 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Avatar, Button, Icon, IconButton, Screen, Text } from '@/components/ui';
-import { daysOfMonth, mainBook, monthNames, TODAY, weekday, YEAR, yearInBooks } from '@/data/readingLog';
+import { Avatar, Button, Card, CardHeader, Icon, IconButton, Screen, StarRating, StatTile, Text } from '@/components/ui';
+import { daysOfMonth, mainBook, monthNames, monthStats, TODAY, weekday, YEAR, yearInBooks } from '@/data/readingLog';
+import { everyRating } from '@/data/stats';
 import { bookById } from '@/data/books';
+import { BookCover } from '@/features/book/BookCover';
 import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
-import { StatTile } from '@/features/year/StatTile';
+import { WishlistCard } from '@/features/wishlist/WishlistCard';
+import { PaintingCanvas } from '@/features/year/MonthPainting';
+import { usePaintings } from '@/features/year/paintingChoice';
+import { StampShelf } from '@/features/stats/StampShelf';
 import { WeekCandles } from '@/features/year/WeekCandles';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
@@ -26,8 +32,8 @@ export default function ProfileScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <View style={styles.topActions}>
-        <IconButton icon="edit" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
-        <IconButton icon="more" label="Ayarlar" onPress={() => router.push('/settings')} />
+        <IconButton plain icon="edit" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
+        <IconButton plain icon="more" label="Ayarlar" onPress={() => router.push('/settings')} />
       </View>
       <View style={styles.header}>
         <Avatar uri={profile.avatarUri} name={profile.name} size={72} />
@@ -53,12 +59,38 @@ export default function ProfileScreen() {
       </View>
       {profile.bio ? <Text color="textSecondary">{profile.bio}</Text> : null}
 
-      <View style={styles.stats}>
-        <StatTile value={String(year.finished.length)} label={`${YEAR}'da bitirdiğin`} />
-        <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa" />
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="İstatistikleri açar"
+        onPress={() => router.push('/stats')}
+        style={({ pressed }) => [styles.statsLink, pressed && styles.pressed]}
+      >
+        <View style={styles.stats}>
+          <StatTile value={String(year.finished.length)} label={`${YEAR}'da bitirdiğin`} />
+          <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa" />
+        </View>
+        <View style={styles.statsMore}>
+          <Text variant="label" color="accent">
+            Tüm istatistikler
+          </Text>
+          <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
+        </View>
+      </Pressable>
 
       <WeekCandles />
+
+      <Card onPress={() => router.push('/picks')}>
+        <CardHeader
+          kicker="Kararsız kaldıysan"
+          title="Ne okumak istersin?"
+          trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
+        />
+        <Text variant="small" color="textSecondary">
+          Bir ruh hali seç, sana bir kitap çekelim.
+        </Text>
+      </Card>
+
+      <WishlistCard />
 
       <Pressable
         accessibilityRole="button"
@@ -95,54 +127,45 @@ export default function ProfileScreen() {
         </View>
       </Pressable>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/calendar')}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-      >
-        <View style={styles.cardHead}>
-          <View>
-            <Text variant="eyebrow" color="textSecondary">
-              Okuma takvimi
-            </Text>
-            <Text variant="heading">{monthNames[Number(TODAY.slice(5, 7)) - 1]}</Text>
-          </View>
-          <Icon name="chevronRight" size={18} color="textMuted" />
-        </View>
+      <Card onPress={() => router.push('/calendar')}>
+        <CardHeader
+          kicker="Okuma takvimi"
+          title={monthNames[Number(TODAY.slice(5, 7)) - 1]}
+          trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
+        />
         <MiniMonth />
-      </Pressable>
+      </Card>
 
-      <View style={styles.card}>
-        <View style={styles.cardHead}>
-          <View>
-            <Text variant="eyebrow" color="textSecondary">
-              {YEAR} hedefin
+      {/* The month's painting and its board each have a page of their own. */}
+      <View style={styles.pair}>
+        <PaintingCard />
+        <BoardCard />
+      </View>
+
+      <StampShelf />
+
+      <RatingsCard />
+
+      <Card>
+        <CardHeader
+          kicker={`${YEAR} hedefin`}
+          title={`${year.finished.length} / ${GOAL} kitap`}
+          trailing={
+            <Text variant="subheading" color="textSecondary">
+              %{Math.round(done * 100)}
             </Text>
-            <Text variant="heading">
-              {year.finished.length} / {GOAL} kitap
-            </Text>
-          </View>
-          <Text variant="subheading" color="textSecondary">
-            %{Math.round(done * 100)}
-          </Text>
-        </View>
+          }
+        />
         <View style={styles.goalTrack}>
           <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
         </View>
         <Text variant="small" color="textSecondary">
           Yıl bitmeden {Math.max(0, GOAL - year.finished.length)} kitap daha. Acele yok.
         </Text>
-      </View>
+      </Card>
 
-      <View style={styles.card}>
-        <View style={styles.cardHead}>
-          <View>
-            <Text variant="eyebrow" color="textSecondary">
-              Son alıntıların
-            </Text>
-            <Text variant="heading">Altını çizdiklerin</Text>
-          </View>
-        </View>
+      <Card>
+        <CardHeader kicker="Son alıntıların" title="Altını çizdiklerin" />
         {quotes.length === 0 ? (
           <View style={styles.noQuotes}>
             <Text variant="small" color="textSecondary">
@@ -161,7 +184,7 @@ export default function ProfileScreen() {
                 onPress={() => router.push({ pathname: '/quote-card', params: { bookId: book.id, quoteId: quote.id } })}
                 style={[styles.quote, { borderLeftColor: book.spine }]}
               >
-                <Text variant="quote" style={styles.quoteText} numberOfLines={3}>
+                <Text variant="quote" numberOfLines={3}>
                   “{quote.text}”
                 </Text>
                 <Text variant="caption" color="textSecondary">
@@ -172,8 +195,87 @@ export default function ProfileScreen() {
             );
           })
         )}
-      </View>
+      </Card>
     </Screen>
+  );
+}
+
+const THIS_YEAR = Number(TODAY.slice(0, 4));
+const THIS_MONTH = Number(TODAY.slice(5, 7)) - 1;
+
+// The books the reader gave stars to, best first, as a row of covers.
+function RatingsCard() {
+  const rated = everyRating();
+  const average = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : 0;
+  return (
+    <Card onPress={() => router.push('/ratings')}>
+      <CardHeader
+        kicker="Puanların"
+        title={rated.length ? `${rated.length} kitap` : 'Henüz puan yok'}
+        subtitle={
+          rated.length
+            ? `ortalama ${average.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} yıldız`
+            : 'Bir kitaba yıldız verince burada toplanır'
+        }
+        trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
+      />
+      {rated.length ? (
+        <View style={styles.rated}>
+          {rated.slice(0, 5).map((item) => (
+            <View key={item.book.id} style={styles.ratedItem}>
+              <BookCover book={item.book} width={48} />
+              <StarRating value={item.rating} size={9} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+// This month's painting, as far as it has got.
+function PaintingCard() {
+  const [width, setWidth] = useState(0);
+  const painting = usePaintings()(THIS_YEAR, THIS_MONTH);
+  const days = daysOfMonth(THIS_YEAR, THIS_MONTH);
+  const painted = days.filter((day) => day.sessions.length > 0).length;
+  return (
+    <Card onPress={() => router.push('/painting')} style={styles.half}>
+      <CardHeader kicker="Ayın tablosu" title={`${painted} / ${days.length}`} />
+      <View style={styles.preview} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        {width > 0 ? (
+          <PaintingCanvas painting={painting} days={days.length} painted={painted} width={width} small label={painting.title} />
+        ) : null}
+      </View>
+    </Card>
+  );
+}
+
+// The books finished this month, fanned like pinned photos.
+function BoardCard() {
+  const { finished } = monthStats(THIS_YEAR, THIS_MONTH);
+  return (
+    <Card onPress={() => router.push('/board')} style={styles.half}>
+      <CardHeader kicker="Okuma panosu" title={`${finished.length} kitap`} />
+      <View style={styles.preview}>
+        {finished.length ? (
+          <View style={styles.fan}>
+            {finished.slice(0, 4).map((entry, index) => (
+              <View
+                key={entry.book.id}
+                style={[styles.fanItem, { marginLeft: index ? -18 : 0, transform: [{ rotate: `${(index % 2 ? 4 : -4) * (index + 1) / 2}deg` }] }]}
+              >
+                <BookCover book={entry.book} width={44} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text variant="small" color="textSecondary">
+            Bu ay bitirdiğin kitaplar buraya iğnelenir.
+          </Text>
+        )}
+      </View>
+    </Card>
   );
 }
 
@@ -211,6 +313,37 @@ function MiniMonth() {
 }
 
 const styles = themed(() => ({
+  rated: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  ratedItem: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  pair: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  half: {
+    flex: 1,
+  },
+  preview: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    minHeight: 96,
+  },
+  fan: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingLeft: spacing.xs,
+  },
+  fanItem: {
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
   content: {
     gap: spacing.xl,
   },
@@ -242,13 +375,18 @@ const styles = themed(() => ({
     paddingLeft: spacing.md,
     borderLeftWidth: 3,
   },
-  quoteText: {
-    fontSize: 16,
-    lineHeight: 23,
-  },
   stats: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  statsLink: {
+    gap: spacing.sm,
+  },
+  statsMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 2,
   },
   wrapped: {
     padding: spacing.xl - 4,
@@ -286,17 +424,6 @@ const styles = themed(() => ({
   },
   pressed: {
     opacity: 0.85,
-  },
-  card: {
-    padding: spacing.xl - 4,
-    gap: spacing.md,
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   mini: {
     flexDirection: 'row',

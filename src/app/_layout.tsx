@@ -12,6 +12,8 @@ import { useServerProfile } from '@/features/profile/profileStore';
 // Registers the reader's library over the catalogue before any screen reads it.
 import { useLibrarySync } from '@/features/library/libraryStore';
 import { useSocialSync } from '@/features/feed/feedStore';
+import { useClubSync } from '@/features/club/clubStore';
+import { useWishlistSync } from '@/features/wishlist/wishlistStore';
 import { useTheme } from '@/features/theme';
 import { colors, fontAssets, isDarkTheme } from '@/theme';
 
@@ -32,6 +34,8 @@ function RootNavigator() {
   useServerProfile(session?.user.id ?? null);
   useLibrarySync(session?.user.id ?? null);
   useSocialSync(session?.user.id ?? null);
+  useClubSync(session?.user.id ?? null);
+  useWishlistSync(session?.user.id ?? null);
   // The splash stays until we know which side of sign-in to show.
   const ready = (fontsLoaded || !!fontError) && !loading;
   const signedIn = session !== null;
@@ -75,7 +79,15 @@ function RootNavigator() {
           />
           <Stack.Screen name="add/index" />
           <Stack.Screen name="calendar" />
+          <Stack.Screen name="painting" />
+          <Stack.Screen name="board" />
           <Stack.Screen name="gallery" />
+          <Stack.Screen name="stats" />
+          <Stack.Screen name="wheel" />
+          <Stack.Screen name="styleguide" />
+          <Stack.Screen name="picks" />
+          <Stack.Screen name="stamps" />
+          <Stack.Screen name="ratings" />
           <Stack.Screen name="friend/[id]" />
           <Stack.Screen name="compose" />
           <Stack.Screen name="post/[id]" />
@@ -90,6 +102,12 @@ function RootNavigator() {
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/profile" />
           <Stack.Screen name="people" />
+          <Stack.Screen name="club/new" />
+          <Stack.Screen name="club/join" />
+          <Stack.Screen name="club/[id]/index" />
+          <Stack.Screen name="club/[id]/notes" />
+          <Stack.Screen name="club/[id]/chat" />
+          <Stack.Screen name="club/[id]/next" />
           <Stack.Screen name="journal/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="wrapped" options={{ animation: 'fade' }} />
           </Stack.Protected>

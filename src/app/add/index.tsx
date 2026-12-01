@@ -1,8 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { BackButton, Icon, type IconName, Screen, showToast, Text } from '@/components/ui';
+import { BackButton, type IconName, ListRow, PageHeader, Screen, SectionHeader, showToast } from '@/components/ui';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing, themed } from '@/theme';
 
@@ -90,16 +90,9 @@ export default function AddScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton onPress={close} />
-      <View style={styles.headerText}>
-        <Text variant="eyebrow" color="textSecondary">
-          Rafına ekle
-        </Text>
-        <Text variant="title">Yeni kitap</Text>
-      </View>
+      <PageHeader style={styles.header} eyebrow="Rafına ekle" title="Yeni kitap" />
       <List ways={books} />
-      <Text variant="eyebrow" color="textSecondary">
-        Ya da
-      </Text>
+      <SectionHeader title="Ya da" />
       <List ways={more} />
     </Screen>
   );
@@ -109,23 +102,7 @@ function List({ ways }: { ways: Way[] }) {
   return (
     <View style={styles.list}>
       {ways.map((way) => (
-        <Pressable
-          key={way.title}
-          accessibilityRole="button"
-          onPress={way.onPress}
-          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-        >
-          <View style={styles.icon}>
-            <Icon name={way.icon} size={20} />
-          </View>
-          <View style={styles.rowText}>
-            <Text variant="bodyStrong">{way.title}</Text>
-            <Text variant="small" color="textSecondary">
-              {way.detail}
-            </Text>
-          </View>
-          <Icon name="chevronRight" size={18} color="textMuted" />
-        </Pressable>
+        <ListRow key={way.title} bare leading={way.icon} title={way.title} subtitle={way.detail} onPress={way.onPress} />
       ))}
     </View>
   );
@@ -135,8 +112,7 @@ const styles = themed(() => ({
   content: {
     gap: spacing.lg,
   },
-  headerText: {
-    gap: 2,
+  header: {
     marginTop: -spacing.md,
     marginBottom: spacing.sm,
   },
@@ -144,25 +120,5 @@ const styles = themed(() => ({
   list: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  rowPressed: {
-    backgroundColor: colors.surfacePressed,
-  },
-  icon: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
   },
 }));

@@ -1,41 +1,44 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 
-import { Button, Chip, IconButton, Screen, Text } from '@/components/ui';
+import { EmptyState, IconButton, PageHeader, Screen, Section, Tabs } from '@/components/ui';
 import type { FeedItem } from '@/data/feed';
+import { DiscoverView } from '@/features/discover/DiscoverView';
 import { allPosts, friendNotesFor, isMine, refreshSocial, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { FeedCard } from '@/features/feed/FeedCard';
 import { PageNotes } from '@/features/feed/PageNotes';
-import { spacing, themed } from '@/theme';
+import { colors, sizes, spacing, themed } from '@/theme';
 
-type Filter = 'all' | 'following' | 'quote' | 'finished' | 'shelf' | 'mine';
+// Only "whose posts", never "what kind": one question per row keeps it clear.
+type Filter = 'all' | 'following' | 'mine';
 
 const filters: { value: Filter; label: string }[] = [
   { value: 'all', label: 'Tümü' },
   { value: 'following', label: 'Takip' },
-  { value: 'quote', label: 'Alıntılar' },
-  { value: 'finished', label: 'Bitirilenler' },
-  { value: 'shelf', label: 'Raflar' },
   { value: 'mine', label: 'Benim' },
 ];
 
 function matches(item: FeedItem, filter: Filter, following: string[]): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'following') return following.includes(item.friend.id) || item.kind === 'postit';
-  if (filter === 'shelf') return item.kind === 'shelf' || item.kind === 'postit';
+  if (filter === 'following') return following.includes(item.friend.id);
   if (filter === 'mine') return isMine(item);
-  return item.kind === filter;
+  return true;
 }
 
 export default function FeedScreen() {
+  const [side, setSide] = useState<'feed' | 'discover'>('feed');
   const [filter, setFilter] = useState<Filter>('all');
+  // Draws a hairline under the pinned bar once the page has moved under it.
+  const [scrolled, setScrolled] = useState(false);
   const state = useFeedState();
   const library = useLibrary();
-  useFocusEffect(() => {
-    refreshSocial();
-  });
+  // Read again each time the tab comes into view (not on every render).
+  useFocusEffect(
+    useCallback(() => {
+      refreshSocial();
+    }, []),
+  );
   // The book being read that friends left the most notes in.
   const notesBookId = Object.entries(library.entries)
     .filter(([, entry]) => entry.status === 'reading')
@@ -45,112 +48,103 @@ export default function FeedScreen() {
   const items = allPosts(state).filter((item) => matches(item, filter, state.following));
 
   return (
-    <Screen scroll contentStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="eyebrow" color="textSecondary">
-            Okurlar
-          </Text>
-          <Text variant="display" accessibilityRole="header">
-            Akış
-          </Text>
-        </View>
-        <View style={styles.headerActions}>
-          <IconButton icon="addFriend" label="Arkadaş bul" onPress={() => router.push('/people')} />
-          <IconButton icon="plus" label="Gönderi paylaş" onPress={() => router.push('/compose')} />
-        </View>
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroller}
-        contentContainerStyle={styles.chips}
+    <Screen
+      scroll
+      contentStyle={styles.content}
+      stickyHeaderIndices={[0]}
+      // Pulling the page down reads the feed again.
+      onRefresh={refreshSocial}
+      onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 4)}
+    >
+      <PageHeader
+        style={[styles.bar, scrolled && styles.barScrolled]}
+        tabs={[
+          { label: 'Akış', selected: side === 'feed', onPress: () => setSide('feed') },
+          { label: 'Keşfet', selected: side === 'discover', onPress: () => setSide('discover') },
+        ]}
+        actions={
+          <>
+            <IconButton plain icon="addFriend" label="Arkadaş bul" onPress={() => router.push('/people')} />
+            <IconButton plain icon="plus" label="Gönderi paylaş" onPress={() => router.push('/compose')} />
+          </>
+        }
       >
-        {filters.map((option) => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            selected={filter === option.value}
-            onPress={() => setFilter(option.value)}
-          />
-        ))}
-      </ScrollView>
+        {side === 'feed' ? <Tabs options={filters} value={filter} onChange={setFilter} /> : null}
+      </PageHeader>
 
-      {filter === 'all' && notesBookId ? (
-        <View style={styles.section}>
-          <Text variant="subheading">Okuduğun kitapta</Text>
-          <PageNotes bookId={notesBookId} />
-        </View>
-      ) : null}
+      {side === 'discover' ? (
+        <DiscoverView />
+      ) : (
+        <>
+          {filter === 'all' && notesBookId ? (
+            <Section title="Okuduğun kitapta">
+              <PageNotes bookId={notesBookId} />
+            </Section>
+          ) : null}
 
-      <View style={styles.section}>
-        
-        {items.map((item) => (
-          <FeedCard key={item.id} item={item} />
-        ))}
-        {items.length === 0 ? (
-          <View style={styles.empty}>
-            <Text variant="subheading" align="center">
-              {filter === 'mine'
-                ? 'Henüz bir şey paylaşmadın'
-                : filter === 'following' && state.following.length === 0
-                  ? 'Henüz kimseyi takip etmiyorsun'
-                  : filter === 'all'
-                    ? 'Henüz kimse paylaşmadı'
-                    : 'Burada şimdilik bir şey yok'}
-            </Text>
-            <Text color="textSecondary" align="center">
-              {filter === 'mine'
-                ? 'Bir alıntı, kısa bir inceleme ya da okurken aklına gelenler. Arkadaşların akışında görünür.'
-                : filter === 'following' && state.following.length === 0
-                  ? 'Okurları takip et; paylaştıkları alıntılar ve incelemeler burada toplanır.'
-                  : filter === 'all'
-                    ? 'İlk alıntıyı ya da incelemeyi sen paylaş.'
-                    : 'Okurlar paylaştıkça burada görünecek.'}
-            </Text>
-            {filter === 'following' && state.following.length === 0 ? (
-              <Button label="Okur bul" onPress={() => router.push({ pathname: '/people', params: { tab: 'find' } })} />
-            ) : (
-              <Button label="Gönderi paylaş" onPress={() => router.push('/compose')} />
-            )}
+          <View style={[styles.section, styles.posts]}>
+            {items.map((item) => (
+              <FeedCard key={item.id} item={item} />
+            ))}
+            {items.length === 0 ? <FeedEmpty filter={filter} followsNobody={state.following.length === 0} /> : null}
           </View>
-        ) : null}
-      </View>
+        </>
+      )}
     </Screen>
   );
+}
+
+function FeedEmpty({ filter, followsNobody }: { filter: Filter; followsNobody: boolean }) {
+  const compose = { label: 'Gönderi paylaş', onPress: () => router.push('/compose') };
+  if (filter === 'mine') {
+    return (
+      <EmptyState
+        title="Henüz bir şey paylaşmadın"
+        body="Bir alıntı, kısa bir inceleme ya da okurken aklına gelenler. Arkadaşların akışında görünür."
+        action={compose}
+      />
+    );
+  }
+  if (filter === 'following' && followsNobody) {
+    return (
+      <EmptyState
+        title="Henüz kimseyi takip etmiyorsun"
+        body="Okurları takip et; paylaştıkları alıntılar ve incelemeler burada toplanır."
+        action={{ label: 'Okur bul', onPress: () => router.push({ pathname: '/people', params: { tab: 'find' } }) }}
+      />
+    );
+  }
+  if (filter === 'all') {
+    return <EmptyState title="Henüz kimse paylaşmadı" body="İlk alıntıyı ya da incelemeyi sen paylaş." action={compose} />;
+  }
+  return <EmptyState title="Burada şimdilik bir şey yok" body="Okurlar paylaştıkça burada görünecek." action={compose} />;
 }
 
 const styles = themed(() => ({
   content: {
     gap: spacing.xl,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  headerText: {
-    gap: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  empty: {
-    gap: spacing.md,
-    paddingVertical: spacing.xl,
-  },
-  chipsScroller: {
-    flexGrow: 0,
+  // The header stays pinned; it carries the page colour so posts slide
+  // under it, and a hairline once they do.
+  bar: {
     marginHorizontal: -spacing.screen,
-    marginBottom: -spacing.sm,
-  },
-  chips: {
-    gap: spacing.sm,
+    marginTop: -spacing.lg,
+    // Pulls the first section up; the posts bring their own top padding.
+    marginBottom: -spacing.lg,
     paddingHorizontal: spacing.screen,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.background,
+    borderBottomWidth: sizes.hairline,
+    borderBottomColor: 'transparent',
+  },
+  barScrolled: {
+    borderBottomColor: colors.border,
   },
   section: {
     gap: spacing.md,
+  },
+  posts: {
+    marginTop: -spacing.md,
   },
 }));

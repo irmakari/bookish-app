@@ -89,6 +89,29 @@ export function daysOfMonth(year: number, month: number): Day[] {
   });
 }
 
+// How far into a book the reader was by the end of a day, from 0 to 1.
+// Counted back from where they are now (or the last page, once finished)
+// by taking off what they logged after that day, so reading done before
+// anything was logged still counts.
+export function progressOn(book: Book, date: string): number {
+  const entry = libraryState().entries[book.id];
+  if (!entry || !book.pages) return 0;
+  const finished = entry.status === 'read' && entry.finishedAt ? entry.finishedAt.slice(0, 10) : null;
+  if (finished && date >= finished) return 1;
+  const now = finished ? book.pages : entry.page;
+  const after = libraryState()
+    .sessions.filter((session) => session.bookId === book.id && session.date > date)
+    .reduce((sum, session) => sum + session.pages, 0);
+  return Math.max(0, Math.min(1, (now - after) / book.pages));
+}
+
+// The different books touched on a day.
+export function booksOn(day: Day): number {
+  const ids = new Set(day.sessions.map((session) => session.book.id));
+  if (day.finished) ids.add(day.finished.id);
+  return ids.size;
+}
+
 // The book most read on a day, for the colour of its square.
 export function mainBook(day: Day): Book | null {
   if (day.finished) return day.finished;

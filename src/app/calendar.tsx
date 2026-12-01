@@ -1,79 +1,47 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { BackButton, Button, Chip, IconButton, Screen, Text } from '@/components/ui';
-import { type Day, monthNames, monthStats, shortDate, TODAY } from '@/data/readingLog';
+import { BackButton, IconButton, PageHeader, Screen, StatTile, Text } from '@/components/ui';
+import { type Day, monthNames, monthStats, shortDate } from '@/data/readingLog';
 import { MonthCalendar } from '@/features/year/MonthCalendar';
-import { MonthPainting } from '@/features/year/MonthPainting';
-import { PolaroidBoard } from '@/features/year/PolaroidBoard';
-import { StatTile } from '@/features/year/StatTile';
+import { useMonthStepper } from '@/features/year/useMonthStepper';
 import { colors, radii, spacing, themed } from '@/theme';
 
-type View_ = 'calendar' | 'painting' | 'board';
-
+// The month day by day: what was read on each, and the month's numbers.
+// Its painting and its board have pages of their own.
 export default function CalendarScreen() {
-  const [year, setYear] = useState(Number(TODAY.slice(0, 4)));
-  const [month, setMonth] = useState(Number(TODAY.slice(5, 7)) - 1);
-  // The shelf's painting row opens straight on the painting.
-  const { view: opened } = useLocalSearchParams<{ view?: string }>();
-  const [view, setView] = useState<View_>(opened === 'painting' ? 'painting' : 'calendar');
+  const { year, month, atToday, step } = useMonthStepper();
   const [day, setDay] = useState<Day | null>(null);
+  // Older links asked for the painting here; it lives on its own page now.
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const stats = monthStats(year, month);
-  const atToday = year === Number(TODAY.slice(0, 4)) && month === Number(TODAY.slice(5, 7)) - 1;
 
-  const step = (by: number) => {
-    const next = new Date(Date.UTC(year, month + by, 1));
-    setYear(next.getUTCFullYear());
-    setMonth(next.getUTCMonth());
+  const move = (by: number) => {
+    step(by);
     setDay(null);
   };
+
+  if (view === 'painting') return <Redirect href="/painting" />;
 
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="eyebrow" color="textSecondary">
-            Okuma takvimi
-          </Text>
-          <Text variant="display" accessibilityRole="header">
-            {monthNames[month]}
-          </Text>
-          <Text variant="small" color="textSecondary">
-            {year}
-          </Text>
-        </View>
-        <View style={styles.arrows}>
-          <IconButton icon="chevronLeft" label="Önceki ay" onPress={() => step(-1)} />
-          {atToday ? null : <IconButton icon="chevronRight" label="Sonraki ay" onPress={() => step(1)} />}
-        </View>
-      </View>
+      <PageHeader
+        style={styles.header}
+        eyebrow="Okuma takvimi"
+        title={monthNames[month]}
+        subtitle={String(year)}
+        actions={
+          <>
+            <IconButton plain icon="chevronLeft" label="Önceki ay" onPress={() => move(-1)} />
+            {atToday ? null : <IconButton plain icon="chevronRight" label="Sonraki ay" onPress={() => move(1)} />}
+          </>
+        }
+      />
 
-      <View style={styles.toggle}>
-        <Chip label="Takvim" selected={view === 'calendar'} onPress={() => setView('calendar')} />
-        <Chip label="Tablo" selected={view === 'painting'} onPress={() => setView('painting')} />
-        <Chip label="Pano" selected={view === 'board'} onPress={() => setView('board')} />
-      </View>
-
-      {view === 'calendar' ? (
-        <>
-          <MonthCalendar year={year} month={month} selected={day?.date ?? null} onSelect={setDay} />
-          {day ? <DayNote day={day} /> : null}
-        </>
-      ) : view === 'painting' ? (
-        <>
-          <MonthPainting year={year} month={month} />
-          <Button
-            variant="quiet"
-            label="Tüm tabloları gör"
-            onPress={() => router.push('/gallery')}
-            style={styles.link}
-          />
-        </>
-      ) : (
-        <PolaroidBoard finished={stats.finished} />
-      )}
+      <MonthCalendar year={year} month={month} selected={day?.date ?? null} onSelect={setDay} />
+      {day ? <DayNote day={day} /> : null}
 
       <View style={styles.stats}>
         <StatTile value={String(stats.finished.length)} label="kitap bitirdin" />
@@ -119,24 +87,6 @@ const styles = themed(() => ({
     gap: spacing.xl,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginTop: -spacing.md,
-  },
-  headerText: {
-    gap: 2,
-  },
-  arrows: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  toggle: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  link: {
-    alignSelf: 'center',
     marginTop: -spacing.md,
   },
   stats: {

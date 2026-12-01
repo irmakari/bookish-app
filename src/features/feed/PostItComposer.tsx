@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'reac
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Text } from '@/components/ui';
+import { Button, IconButton, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { postitColors } from '@/features/feed/feedStore';
@@ -32,26 +32,32 @@ export function PostItComposer({
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
 
-  // Focus once the sheet has risen; focusing mid-slide is dropped on web.
+  // On the phone the keyboard comes up with the sheet, in one movement
+  // rather than the sheet rising and then jumping again. The web drops a
+  // focus made mid-slide, so there it waits for the sheet.
   useEffect(() => {
-    const timer = setTimeout(() => input.current?.focus(), 380);
+    const timer = setTimeout(() => input.current?.focus(), Platform.OS === 'web' ? 380 : 0);
     return () => clearTimeout(timer);
   }, []);
 
   // The note rides up on the keyboard, so what is written and the button
   // to stick it stay in sight.
   return (
-    <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      // Never up under the clock and the notch, however tall the keyboard.
+      style={[styles.overlay, { paddingTop: insets.top + spacing.sm }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.scrim}>
         <Pressable accessibilityLabel="Vazgeç" style={styles.fill} onPress={onCancel} />
       </Animated.View>
       <Animated.View
         entering={SlideInDown.springify().damping(18)}
         exiting={SlideOutDown}
-        style={[styles.sheet, { paddingBottom: keyboard ? spacing.lg : Math.max(insets.bottom, spacing.lg) + spacing.lg }]}
+        style={[styles.sheet, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.lg) + spacing.sm }]}
       >
         <View style={styles.sheetHead}>
-          <BookCover book={book} width={40} />
+          <BookCover book={book} width={36} />
           <View style={styles.sheetTitle}>
             <Text variant="eyebrow" color="textSecondary">
               {genitive(friendName)} rafına
@@ -60,9 +66,11 @@ export function PostItComposer({
               {book.title}
             </Text>
           </View>
+          <IconButton plain icon="close" label="Vazgeç" onPress={onCancel} />
         </View>
 
-        <View style={[styles.note, { backgroundColor: color }]}>
+        {/* Shorter while typing, so the whole sheet fits above the keyboard. */}
+        <View style={[styles.note, { backgroundColor: color, height: keyboard ? 150 : 200 }]}>
           <View style={styles.tape} />
           <TextInput
             ref={input}
@@ -90,7 +98,6 @@ export function PostItComposer({
         </View>
 
         <Button label="Yapıştır" disabled={!text.trim()} onPress={() => onLeave(text.trim(), color)} />
-        <Button variant="quiet" label="Vazgeç" onPress={onCancel} />
       </Animated.View>
     </KeyboardAvoidingView>
   );
@@ -117,8 +124,10 @@ const styles = themed(() => ({
     flex: 1,
   },
   sheet: {
+    flexShrink: 1,
     gap: spacing.lg,
-    padding: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingHorizontal: spacing.screen,
     borderTopLeftRadius: radii.frame,
     borderTopRightRadius: radii.frame,
     backgroundColor: colors.background,
@@ -135,7 +144,6 @@ const styles = themed(() => ({
   note: {
     alignSelf: 'center',
     width: 230,
-    height: 200,
     padding: spacing.lg,
     paddingTop: spacing.xl,
     transform: [{ rotate: '-2deg' }],

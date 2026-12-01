@@ -3,12 +3,12 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BackButton, Button, confirm, Icon, Text } from '@/components/ui';
+import { Avatar, BackButton, confirm, EmptyState, Icon, SectionHeader, Text } from '@/components/ui';
 import { FeedCard } from '@/features/feed/FeedCard';
 import { addComment, allPosts, deleteComment, isMe, useFeedState } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
 import { useKeyboardVisible } from '@/lib/keyboard';
-import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
+import { colors, radii, spacing, themed, typography } from '@/theme';
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,9 +25,11 @@ export default function PostScreen() {
       <View style={[styles.root, { paddingTop: insets.top + spacing.lg }]}>
         <View style={styles.gone}>
           <BackButton />
-          <Text variant="heading">Bu gönderi artık yok</Text>
-          <Text color="textSecondary">Silinmiş ya da gizlenmiş olabilir.</Text>
-          <Button label="Akışa dön" onPress={() => router.navigate('/feed')} />
+          <EmptyState
+            title="Bu gönderi artık yok"
+            body="Silinmiş ya da gizlenmiş olabilir."
+            action={{ label: 'Akışa dön', onPress: () => router.navigate('/feed') }}
+          />
         </View>
       </View>
     );
@@ -57,9 +59,7 @@ export default function PostScreen() {
       >
         <BackButton />
         <FeedCard item={post} detail />
-        <Text variant="subheading">
-          {comments.length ? `${comments.length} yorum` : 'Henüz yorum yok'}
-        </Text>
+        <SectionHeader title={comments.length ? `${comments.length} yorum` : 'Henüz yorum yok'} />
         {comments.length === 0 ? (
           <Text color="textSecondary">İlk yorumu sen yaz.</Text>
         ) : (
@@ -181,12 +181,11 @@ const styles = themed(() => ({
     minHeight: 44,
     maxHeight: 120,
     paddingHorizontal: spacing.lg,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: 10,
+    paddingBottom: 10,
     borderRadius: 22,
     backgroundColor: colors.surface,
-    fontFamily: fonts.sans,
-    fontSize: 16,
+    ...typography.body,
     color: colors.text,
     outlineWidth: 0,
   },
@@ -200,8 +199,5 @@ const styles = themed(() => ({
   },
   sendOff: {
     opacity: 0.35,
-  },
-  sizesTouch: {
-    minHeight: sizes.touch,
   },
 }));

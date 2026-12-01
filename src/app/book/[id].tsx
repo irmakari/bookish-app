@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text as RNText, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,11 +8,15 @@ import { scheduleOnRN } from 'react-native-worklets';
 import {
   BackButton,
   Button,
+  Card,
   confirm,
+  EmptyState,
   Icon,
-  type IconName,
   IconButton,
+  ListGroup,
+  ListRow,
   Screen,
+  Section,
   Sheet,
   showToast,
   StarRating,
@@ -20,6 +24,8 @@ import {
 } from '@/components/ui';
 import { bookById, progress, statusLabel } from '@/data/books';
 import { shortDate } from '@/data/readingLog';
+import { BookFlip } from '@/features/book/BookFlip';
+import { BookAbout, BookPreview } from '@/features/book/BookPreview';
 import { closeBook } from '@/features/book/openBook';
 import {
   friendNotesFor,
@@ -41,7 +47,14 @@ import { genitive } from '@/lib/turkish';
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 
 export default function BookScreen() {
-  const { id, from, friend: friendId } = useLocalSearchParams<{ id: string; from?: string; friend?: string }>();
+  // `closed`: show the book shut, cover up, until the reader opens it (as
+  // when it is opened from a club rather than from the shelf).
+  const { id, from, friend: friendId, closed } = useLocalSearchParams<{
+    id: string;
+    from?: string;
+    friend?: string;
+    closed?: string;
+  }>();
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const geometry = spreadGeometry(screen.width, insets.top);
@@ -54,6 +67,15 @@ export default function BookScreen() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [writing, setWriting] = useState(false);
+  // The open copy being shut where it lies to show its cover ('shut'), or
+  // opened again ('open'); null while it simply lies open.
+  const [flip, setFlip] = useState<'shut' | 'open' | null>(closed === '1' ? 'shut' : null);
+  // Only the first shut is already in place; any later one is animated.
+  const [startShut, setStartShut] = useState(closed === '1');
+  const flipDone = useCallback(() => {
+    setFlip(null);
+    setStartShut(false);
+  }, []);
   // Opened from someone else's shelf: the reader can stick a note on it.
   const owner = friendId && !isMe(friendId) ? person(friendId) : undefined;
 
@@ -68,16 +90,19 @@ export default function BookScreen() {
     return (
       <Screen>
         <BackButton />
-        <View style={styles.missing}>
-          <Text variant="heading">Bu kitap bulunamadı</Text>
-          <Text color="textSecondary">Raftan kaldırılmış ya da bağlantı eski olabilir.</Text>
-          <Button label="Rafıma dön" onPress={() => router.replace('/')} />
-        </View>
+        <EmptyState
+          title="Bu kitap bulunamadı"
+          body="Raftan kaldırılmış ya da bağlantı eski olabilir."
+          action={{ label: 'Rafıma dön', onPress: () => router.replace('/') }}
+        />
       </Screen>
     );
   }
 
   const owned = !!entry;
+  // Not on the reader's shelf, nor opened from a friend's: a book being
+  // looked over, shown by its cover instead of as an open copy.
+  const preview = !owned && !owner;
   const read = progress(book);
   const friendNotes = friendNotesFor(book.id, social);
   const postits = postitsOnBook(book.id, social);
@@ -110,18 +135,43 @@ export default function BookScreen() {
           <View>
             <View style={styles.topBar}>
               <BackButton onPress={goBack} />
-              {owned ? <IconButton icon="more" label="Diğer" onPress={() => setMenuOpen(true)} /> : null}
+              {owned ? <IconButton plain icon="more" label="Diğer" onPress={() => setMenuOpen(true)} /> : null}
             </View>
-            <View style={styles.spreadWrap}>
-              <OpenBookSpread
-                book={book}
-                pageWidth={geometry.pageWidth}
-                onOpenJournal={owned ? openJournal : undefined}
-                onClose={goBack}
-                ownerName={owner?.name}
-              />
-            </View>
+            {preview ? null : (
+              <View style={styles.spreadWrap}>
+                {flip ? (
+                  <BookFlip
+                    book={book}
+                    pageWidth={geometry.pageWidth}
+                    pageHeight={geometry.pageHeight}
+                    shut={flip === 'shut'}
+                    startShut={startShut}
+                    ownerName={owner?.name}
+                    onOpen={() => setFlip('open')}
+                    onOpened={flipDone}
+                  />
+                ) : (
+                  <OpenBookSpread
+                    book={book}
+                    pageWidth={geometry.pageWidth}
+                    onOpenJournal={owned ? openJournal : undefined}
+                    onClose={goBack}
+                    onShut={() => setFlip('shut')}
+                    ownerName={owner?.name}
+                  />
+                )}
+              </View>
+            )}
           </View>
+
+          {preview ? (
+            <BookPreview
+              book={book}
+              onAdded={(status) =>
+                showToast(status === 'read' ? 'Okudum rafına geçti. Puan vermeyi unutma' : 'Rafına eklendi')
+              }
+            />
+          ) : null}
 
           {owner ? (
             myNote ? (
@@ -131,15 +181,17 @@ export default function BookScreen() {
                   <RNText style={styles.postitText}>{myNote.text}</RNText>
                   <RNText style={styles.postitSign}>— sen, {genitive(owner.name)} rafına</RNText>
                 </View>
-                <Button variant="secondary" label="Notu değiştir" onPress={() => setWriting(true)} />
+                <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={() => setWriting(true)} style={styles.center} />
               </View>
             ) : (
-              <View style={styles.leftBlock}>
-                <Button label="Post-it bırak" onPress={() => setWriting(true)} />
-                <Text variant="small" color="textSecondary" align="center">
-                  {genitive(owner.name)} rafındaki bu kitaba not yapıştır: “bunu ben de sevdim”
-                </Text>
-              </View>
+              <ListGroup>
+                <ListRow
+                  leading={<View style={styles.postitMark} />}
+                  title="Post-it bırak"
+                  subtitle={`${genitive(owner.name)} rafındaki bu kitaba bir not yapıştır`}
+                  onPress={() => setWriting(true)}
+                />
+              </ListGroup>
             )
           ) : null}
 
@@ -151,10 +203,10 @@ export default function BookScreen() {
                 onPress={() => setStatusOpen(true)}
                 style={({ pressed }) => [styles.statusPill, pressed && styles.pressed]}
               >
-                <Text variant="label" color="textOnAccent">
+                <Text variant="label" color="accent">
                   {statusLabel[book.status]}
                 </Text>
-                <Icon name="chevronRight" size={14} color="textOnAccent" strokeWidth={2} />
+                <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
               </Pressable>
               {book.status === 'read' || book.status === 'dnf' ? (
                 <View style={styles.rating}>
@@ -165,12 +217,12 @@ export default function BookScreen() {
                 </View>
               ) : null}
             </View>
-          ) : (
-            <Button variant={owner ? 'secondary' : 'primary'} label="Rafıma ekle" onPress={() => setStatusOpen(true)} />
+          ) : preview ? null : (
+            <Button variant="secondary" label="Rafıma ekle" onPress={() => setStatusOpen(true)} />
           )}
 
           {owned && (book.status === 'reading' || book.status === 'dnf') ? (
-            <View style={styles.progressCard}>
+            <Card style={styles.progressCard}>
               <View style={styles.progressHead}>
                 <Text variant="eyebrow" color="textSecondary">
                   {book.status === 'dnf' ? 'Bıraktığın yer' : 'İlerleme'}
@@ -191,20 +243,25 @@ export default function BookScreen() {
                   onPress={startSession}
                   style={styles.flex}
                 />
-                <Button variant="secondary" label="Sayfa" onPress={() => setPageOpen(true)} style={styles.pageButton} />
+                <Button variant="secondary" label="Sayfa gir" onPress={() => setPageOpen(true)} style={styles.pageButton} />
               </View>
-            </View>
+            </Card>
           ) : null}
 
           {owned && book.status === 'tbr' ? (
             <Button variant="secondary" label="Okumaya başla" onPress={startSession} />
           ) : null}
 
-          <View style={styles.facts}>
-            <Fact label="Sayfa" value={String(book.pages)} />
-            <Fact label="Yıl" value={book.year ? String(book.year) : '—'} divided />
-            <Fact label="Yayınevi" value={book.publisher || '—'} divided />
-          </View>
+          {/* The preview already says these under the title. */}
+          {preview ? null : (
+            <View style={styles.facts}>
+              <Fact label="Sayfa" value={String(book.pages)} />
+              <Fact label="Yıl" value={book.year ? String(book.year) : '—'} divided />
+              <Fact label="Yayınevi" value={book.publisher || '—'} divided />
+            </View>
+          )}
+
+          <BookAbout book={book} />
 
           {entry ? (
             <View style={styles.dates}>
@@ -233,31 +290,15 @@ export default function BookScreen() {
           ))}
 
           {owned ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={openJournal}
-              style={({ pressed }) => [styles.journalCard, pressed && styles.pressedCard]}
-            >
-              <View style={styles.journalIcon}>
-                <Icon name="book" size={20} />
-              </View>
-              <View style={styles.flex}>
-                <Text variant="bodyStrong">Defterim</Text>
-                <Text variant="small" color="textSecondary">
-                  {journalSummary(entry)}
-                </Text>
-              </View>
-              <Icon name="chevronRight" size={18} color="textMuted" />
-            </Pressable>
+            <ListRow bare leading="book" title="Defterim" subtitle={journalSummary(entry)} onPress={openJournal} />
           ) : null}
 
           {friendNotes.length ? (
-            <View style={styles.section}>
-              <Text variant="heading">Arkadaşlarının notları</Text>
+            <Section title="Arkadaşlarının notları">
               {friendNotes.map((item) => {
                 const open = book.status === 'read' || item.page <= currentPage;
                 return (
-                  <View key={item.id} style={[styles.note, !open && styles.sealed]}>
+                  <Card key={item.id} style={[styles.note, !open && styles.sealed]}>
                     <View style={styles.friendHead}>
                       <Text variant="label">{item.friend.name}</Text>
                       <Text variant="caption" color="textMuted">
@@ -272,10 +313,10 @@ export default function BookScreen() {
                         {item.page - currentPage} sayfa sonra açılacak. {genitive(item.friend.name)} notu seni bekliyor.
                       </Text>
                     )}
-                  </View>
+                  </Card>
                 );
               })}
-            </View>
+            </Section>
           ) : null}
         </Screen>
 
@@ -306,26 +347,28 @@ export default function BookScreen() {
         <PageSheet book={book} visible={pageOpen} onClose={() => setPageOpen(false)} onFinished={() => setFinishOpen(true)} />
         <FinishSheet book={book} visible={finishOpen} onClose={() => setFinishOpen(false)} />
         <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={book.title}>
-          <View style={styles.menu}>
-            <MenuRow
-              icon="feed"
-              label="İnceleme paylaş"
+          <ListGroup>
+            <ListRow
+              leading="feed"
+              title="İnceleme paylaş"
+              chevron={false}
               onPress={() => {
                 setMenuOpen(false);
                 router.push({ pathname: '/compose', params: { kind: 'review', bookId: book.id } });
               }}
             />
-            <MenuRow
-              icon="edit"
-              label="Durumu değiştir"
+            <ListRow
+              leading="edit"
+              title="Durumu değiştir"
+              chevron={false}
               onPress={() => {
                 setMenuOpen(false);
                 setStatusOpen(true);
               }}
             />
-            <MenuRow
-              icon="close"
-              label="Raftan kaldır"
+            <ListRow
+              leading="close"
+              title="Raftan kaldır"
               danger
               onPress={async () => {
                 setMenuOpen(false);
@@ -342,7 +385,7 @@ export default function BookScreen() {
                 else router.replace('/');
               }}
             />
-          </View>
+          </ListGroup>
         </Sheet>
       </View>
     </GestureDetector>
@@ -358,31 +401,6 @@ function journalSummary(entry: Entry | undefined): string {
     entry.stickers?.length ? `${entry.stickers.length} çıkartma` : '',
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'Henüz boş. Not, alıntı ve fotoğraflarını buraya yapıştır';
-}
-
-function MenuRow({
-  icon,
-  label,
-  danger = false,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  danger?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.menuRow, pressed && styles.pressedCard]}
-    >
-      <Icon name={icon} size={20} color={danger ? 'danger' : 'text'} />
-      <Text variant="bodyStrong" color={danger ? 'danger' : 'text'}>
-        {label}
-      </Text>
-    </Pressable>
-  );
 }
 
 function Fact({ label, value, divided = false }: { label: string; value: string; divided?: boolean }) {
@@ -402,6 +420,17 @@ const styles = themed(() => ({
   leftBlock: {
     gap: spacing.md,
   },
+  center: {
+    alignSelf: 'center',
+  },
+  // A tiny yellow note, tilted, as the row's picture.
+  postitMark: {
+    width: 26,
+    height: 26,
+    borderRadius: 2,
+    backgroundColor: '#F7DC7C',
+    transform: [{ rotate: '-6deg' }],
+  },
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -415,39 +444,8 @@ const styles = themed(() => ({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  missing: {
-    gap: spacing.md,
-    paddingTop: spacing.xl,
-  },
   spreadWrap: {
     marginTop: spacing.lg,
-  },
-  journalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.lg,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  journalIcon: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  coverStage: {
-    alignItems: 'center',
-    paddingTop: spacing.sm,
-    marginTop: -spacing.md,
-    // The cover stands on the page itself, lifted by its own shadow.
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.22,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 12 },
-  },
-  titleBlock: {
-    gap: spacing.xs,
   },
   statusBlock: {
     alignItems: 'center',
@@ -459,9 +457,9 @@ const styles = themed(() => ({
     gap: 4,
     paddingLeft: spacing.lg,
     paddingRight: spacing.md,
-    height: 36,
+    height: 34,
     borderRadius: radii.pill,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.highlight,
   },
   rating: {
     alignItems: 'center',
@@ -470,14 +468,8 @@ const styles = themed(() => ({
   pressed: {
     opacity: 0.8,
   },
-  pressedCard: {
-    backgroundColor: colors.surfacePressed,
-  },
   progressCard: {
     gap: spacing.sm,
-    padding: spacing.xl - 4,
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
   },
   progressHead: {
     flexDirection: 'row',
@@ -561,37 +553,8 @@ const styles = themed(() => ({
     textAlign: 'right',
     marginTop: spacing.sm,
   },
-  section: {
-    gap: spacing.md,
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  add: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 34,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    backgroundColor: colors.accent,
-  },
-  empty: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radii.control,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.borderStrong,
-  },
   note: {
     gap: spacing.xs,
-    padding: spacing.xl - 4,
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
   },
   sealed: {
     opacity: 0.7,
@@ -599,41 +562,5 @@ const styles = themed(() => ({
   friendHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-  },
-  quote: {
-    gap: spacing.md,
-    padding: spacing.xl,
-    borderRadius: radii.frame,
-  },
-  quotePhoto: {
-    height: 140,
-    borderRadius: radii.control,
-  },
-  quoteActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  quoteAction: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-  },
-  quoteActionText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-  },
-  menu: {
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
   },
 }));

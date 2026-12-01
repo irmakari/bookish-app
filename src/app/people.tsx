@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Avatar, BackButton, Chip, Screen, showToast, Text, TextField } from '@/components/ui';
+import { Avatar, BackButton, EmptyState, ListRow, PageHeader, Screen, SectionHeader, showToast, Tabs, Text, TextField } from '@/components/ui';
 import type { Friend } from '@/data/feed';
 import { followsMe, searchPeople, toggleFollow, useFeedState, usePeople } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
@@ -46,74 +46,68 @@ export default function PeopleScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <Text variant="title" style={styles.title}>
-        Okurlar
-      </Text>
-      <View style={styles.tabs}>
-        <Chip label={`Takip ettiklerin · ${social.following.length}`} selected={tab === 'following'} onPress={() => setTab('following')} />
-        <Chip label={`Takipçiler · ${social.followers.length}`} selected={tab === 'followers'} onPress={() => setTab('followers')} />
-        <Chip label="Bul" icon="search" selected={tab === 'find'} onPress={() => setTab('find')} />
-      </View>
+      <PageHeader style={styles.header} title="Okurlar" />
+      <Tabs
+        options={[
+          { value: 'following', label: `Takip ettiklerin · ${social.following.length}` },
+          { value: 'followers', label: `Takipçiler · ${social.followers.length}` },
+          { value: 'find', label: 'Bul' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'find' ? (
         <TextField value={query} onChangeText={setQuery} placeholder="İsim ya da kullanıcı adı" autoCapitalize="none" autoCorrect={false} />
       ) : null}
       {tab === 'find' && !query.trim() && found?.length ? (
-        <Text variant="label" color="textSecondary">
-          Yeni katılanlar
-        </Text>
+        <SectionHeader title="Yeni katılanlar" />
       ) : null}
 
       {searching ? (
         <ActivityIndicator color={colors.textSecondary} />
       ) : failed ? (
-        <Text color="textSecondary">Okurlar yüklenemedi. İnternetini kontrol et.</Text>
+        <EmptyState title="Okurlar yüklenemedi." body="İnternetini kontrol et." />
       ) : list.length === 0 ? (
-        <Text color="textSecondary">
-          {tab === 'following'
-            ? 'Henüz kimseyi takip etmiyorsun. “Bul” sekmesinden okurlar keşfet.'
-            : tab === 'find'
-              ? query.trim()
-                ? 'Bu isimde bir okur bulunamadı.'
-                : 'Henüz başka okur yok. Arkadaşlarını Bookish’e davet et.'
-              : 'Henüz takipçin yok.'}
-        </Text>
+        tab === 'following' ? (
+          <EmptyState title="Henüz kimseyi takip etmiyorsun." body="“Bul” sekmesinden okurlar keşfet." />
+        ) : tab === 'find' ? (
+          query.trim() ? (
+            <EmptyState title="Bu isimde bir okur bulunamadı." />
+          ) : (
+            <EmptyState title="Henüz başka okur yok." body="Arkadaşlarını Bookish’e davet et." />
+          )
+        ) : (
+          <EmptyState title="Henüz takipçin yok." />
+        )
       ) : (
         <View style={styles.list}>
           {list.map((person) => {
             const following = social.following.includes(person.id);
             return (
-              <View key={person.id} style={styles.row}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
-                  style={styles.person}
-                >
-                  <Avatar uri={person.avatarUri} name={person.name} size={44} />
-                  <View style={styles.personText}>
-                    <Text variant="bodyStrong" numberOfLines={1}>
-                      {person.name}
+              <ListRow
+                key={person.id}
+                bare
+                leading={<Avatar uri={person.avatarUri} name={person.name} size={44} />}
+                title={person.name}
+                subtitle={`@${person.handle}${followsMe(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}`}
+                onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
+                trailing={
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      tapFeedback();
+                      toggleFollow(person);
+                      showToast(following ? `${person.name} takipten çıkarıldı` : `${person.name} takip ediliyor`);
+                    }}
+                    style={[styles.follow, following && styles.following]}
+                  >
+                    <Text variant="label" color={following ? 'text' : 'textOnAccent'}>
+                      {following ? 'Takiptesin' : followsMe(person.id) ? 'Geri takip et' : 'Takip et'}
                     </Text>
-                    <Text variant="small" color="textSecondary" numberOfLines={1}>
-                      @{person.handle}
-                      {followsMe(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}
-                    </Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    tapFeedback();
-                    toggleFollow(person);
-                    showToast(following ? `${person.name} takipten çıkarıldı` : `${person.name} takip ediliyor`);
-                  }}
-                  style={[styles.follow, following && styles.following]}
-                >
-                  <Text variant="label" color={following ? 'text' : 'textOnAccent'}>
-                    {following ? 'Takiptesin' : followsMe(person.id) ? 'Geri takip et' : 'Takip et'}
-                  </Text>
-                </Pressable>
-              </View>
+                  </Pressable>
+                }
+              />
             );
           })}
         </View>
@@ -126,35 +120,12 @@ const styles = themed(() => ({
   content: {
     gap: spacing.lg,
   },
-  title: {
+  header: {
     marginTop: -spacing.md,
-  },
-  tabs: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
   list: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  person: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  personText: {
-    flex: 1,
-    gap: 1,
   },
   follow: {
     height: 34,

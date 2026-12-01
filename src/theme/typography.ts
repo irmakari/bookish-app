@@ -50,7 +50,7 @@ export const typography = {
   bodyStrong: { fontFamily: fonts.sansMedium, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   label: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 18 },
-  button: { fontFamily: fonts.sansMedium, fontSize: 16, lineHeight: 20, letterSpacing: 0.1 },
+  button: { fontFamily: fonts.sansStrong, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   caption: { fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 16, letterSpacing: 0.1 },
   eyebrow: {
     fontFamily: fonts.sansStrong,
@@ -63,7 +63,9 @@ export const typography = {
   bookTitle: { fontFamily: fonts.serifBold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
   bookTitleSmall: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   quote: { fontFamily: fonts.serifItalic, fontSize: 19, lineHeight: 28 },
-  hand: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24 },
+  // The handwriting leans right past its own box; the padding keeps the
+  // last letter from being cut off.
+  hand: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24, paddingRight: 4 },
 } as const satisfies Record<string, TextStyle>;
 
 export type TextVariant = keyof typeof typography;

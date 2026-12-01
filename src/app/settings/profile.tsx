@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Avatar, BackButton, Button, Icon, Screen, showToast, Text, TextField } from '@/components/ui';
+import { Avatar, BackButton, Button, Icon, PageHeader, Screen, showToast, TextField } from '@/components/ui';
 import { isUsernameAvailable } from '@/features/auth/authApi';
 import { handleProblem, updateProfile, useProfile } from '@/features/profile/profileStore';
 import { successFeedback } from '@/lib/haptics';
@@ -61,9 +61,7 @@ export default function EditProfileScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <Text variant="title" style={styles.title}>
-        Profili düzenle
-      </Text>
+      <PageHeader style={styles.title} title="Profili düzenle" />
 
       <View style={styles.avatarBlock}>
         <Pressable accessibilityRole="button" accessibilityLabel="Profil fotoğrafını değiştir" onPress={pick}>

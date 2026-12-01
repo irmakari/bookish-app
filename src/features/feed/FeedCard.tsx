@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 
-import { Avatar, confirm, Icon, Sheet, showToast, Text } from '@/components/ui';
+import { Avatar, confirm, Icon, ListGroup, ListRow, Sheet, showToast, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import type { FeedItem, Friend } from '@/data/feed';
 import { BookCover } from '@/features/book/BookCover';
@@ -196,11 +196,12 @@ function Shell({ item, action, children }: { item: FeedItem; action: string; chi
         {children}
       </View>
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Gönderi">
-        <View style={styles.menu}>
+        <ListGroup>
           {mine ? (
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
+            <ListRow
+              leading="close"
+              title="Gönderiyi sil"
+              danger
               onPress={async () => {
                 setMenu(false);
                 if (await confirm('Gönderi silinsin mi?', 'Bu gönderi akıştan kalıcı olarak kalkar.', 'Sil')) {
@@ -209,40 +210,31 @@ function Shell({ item, action, children }: { item: FeedItem; action: string; chi
                   if (router.canGoBack() && router.canDismiss?.()) router.back();
                 }
               }}
-            >
-              <Icon name="close" size={20} color="danger" />
-              <Text variant="bodyStrong" color="danger">
-                Gönderiyi sil
-              </Text>
-            </Pressable>
+            />
           ) : (
             <>
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
+              <ListRow
+                leading="shelf"
+                title={`${friend.name} rafını ziyaret et`}
+                chevron={false}
                 onPress={() => {
                   setMenu(false);
                   visit(friend);
                 }}
-              >
-                <Icon name="shelf" size={20} />
-                <Text variant="bodyStrong">{friend.name} rafını ziyaret et</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
+              />
+              <ListRow
+                leading="close"
+                title="Bu gönderiyi gizle"
+                chevron={false}
                 onPress={() => {
                   setMenu(false);
                   hidePost(item.id);
                   showToast('Gönderi akışından gizlendi');
                 }}
-              >
-                <Icon name="close" size={20} />
-                <Text variant="bodyStrong">Bu gönderiyi gizle</Text>
-              </Pressable>
+              />
             </>
           )}
-        </View>
+        </ListGroup>
       </Sheet>
     </View>
   );
@@ -381,12 +373,6 @@ const styles = themed(() => ({
     flex: 1,
     gap: spacing.md,
   },
-  card: {
-    gap: spacing.lg,
-    padding: spacing.xl - 4,
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-  },
   headRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -397,20 +383,6 @@ const styles = themed(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  menu: {
-    borderRadius: radii.frame,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  menuPressed: {
-    backgroundColor: colors.surfacePressed,
   },
   updateTrack: {
     alignSelf: 'stretch',

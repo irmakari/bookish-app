@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
-
-import { Card, Screen, Text } from '@/components/ui';
+import { Card, PageHeader, Screen, Text } from '@/components/ui';
 import { spacing, themed } from '@/theme';
 
 type TabPlaceholderProps = {
@@ -15,14 +13,7 @@ type TabPlaceholderProps = {
 export function TabPlaceholder({ eyebrow, title, plan, children }: TabPlaceholderProps) {
   return (
     <Screen scroll contentStyle={styles.content}>
-      <View style={styles.header}>
-        <Text variant="eyebrow" color="textSecondary">
-          {eyebrow}
-        </Text>
-        <Text variant="display" accessibilityRole="header">
-          {title}
-        </Text>
-      </View>
+      <PageHeader eyebrow={eyebrow} title={title} />
       {children}
       <Card style={styles.card}>
         <Text variant="eyebrow" color="textSecondary">
@@ -41,9 +32,6 @@ export function TabPlaceholder({ eyebrow, title, plan, children }: TabPlaceholde
 const styles = themed(() => ({
   content: {
     gap: spacing.xl,
-  },
-  header: {
-    gap: 2,
   },
   card: {
     gap: spacing.sm,

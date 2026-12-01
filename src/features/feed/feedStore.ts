@@ -103,7 +103,7 @@ function avatarUrl(path: string | null | undefined): string | undefined {
   return path ? supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl : undefined;
 }
 
-function personFromRow(row: { id: string; name: string | null; handle: string | null; avatar_path?: string | null }): Friend {
+export function personFromRow(row: { id: string; name: string | null; handle: string | null; avatar_path?: string | null }): Friend {
   return { id: row.id, name: row.name || row.handle || 'Okur', handle: row.handle ?? '', avatarUri: avatarUrl(row.avatar_path) };
 }
 
@@ -373,6 +373,14 @@ export function friendNotesFor(bookId: string, current: State = state): PageNote
       when: timeAgo(note.createdAt),
     }))
     .sort((a, b) => a.page - b.page);
+}
+
+// The people the reader follows who are reading this book now.
+export function friendsReading(bookId: string, current: State = state): Friend[] {
+  return current.reading
+    .filter((row) => row.bookId === bookId && row.status === 'reading' && current.following.includes(row.userId))
+    .map((row) => current.people[row.userId])
+    .filter((friend): friend is Friend => !!friend);
 }
 
 // What the people the reader follows are reading now, most shared first.

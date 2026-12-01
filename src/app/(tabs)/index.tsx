@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { Button, Chip, Icon, IconButton, Screen, Text } from '@/components/ui';
+import { Button, EmptyState, Icon, IconButton, ListRow, PageHeader, Screen, Section, SectionHeader, Tabs, Text } from '@/components/ui';
 import { type BookStatus, progress, statusLabel } from '@/data/books';
 import { currentStreak, monthNames, readToday } from '@/data/readingLog';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
@@ -23,6 +23,9 @@ const decorKinds: DecorKind[] = [
   'candle',
   'cat',
   'tabby',
+  'ginger',
+  'blackcat',
+  'tuxedo',
   'coffee',
   'ivy',
   'globe',
@@ -53,58 +56,48 @@ export default function ShelfScreen() {
 
   return (
     <Screen scroll scrollRef={scrollRef} contentStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="eyebrow" color="textSecondary">
-            Kitaplığın
-          </Text>
-          <Text variant="display" accessibilityRole="header">
-            Rafım
-          </Text>
-          <Text variant="small" color="textSecondary">
-            {books.length} kitap · {reading.length} tanesi okunuyor
-          </Text>
-        </View>
-        <View style={styles.headerActions}>
-          <IconButton icon={lit ? 'sparkle' : 'moon'} label={lit ? 'Işıkları kapat' : 'Işıkları aç'} onPress={() => setLit(!lit)} />
-          <IconButton
-            icon={editing ? 'check' : 'edit'}
-            label={editing ? 'Düzenlemeyi bitir' : 'Rafı düzenle'}
-            onPress={() => {
-              setEditing(!editing);
-              setFilter(null);
-            }}
-          />
-        </View>
-      </View>
+      <PageHeader
+        eyebrow="Kitaplığın"
+        title="Rafım"
+        subtitle={`${books.length} kitap · ${reading.length} tanesi okunuyor`}
+        actions={
+          <>
+            <IconButton
+              plain
+              icon="lamp"
+              filled={lit}
+              label={lit ? 'Işıkları kapat' : 'Işıkları aç'}
+              onPress={() => setLit(!lit)}
+            />
+            <IconButton
+              plain
+              icon={editing ? 'check' : 'edit'}
+              label={editing ? 'Düzenlemeyi bitir' : 'Rafı düzenle'}
+              onPress={() => {
+                setEditing(!editing);
+                setFilter(null);
+              }}
+            />
+          </>
+        }
+      />
 
       {!current && !editing && books.length > 0 ? (
-        <Pressable
-          accessibilityRole="button"
+        <ListRow
+          bare
+          leading={<Icon name="bookmark" size={20} color="textSecondary" />}
+          title="Şu an bir kitap okumuyorsun"
+          subtitle="Okuyacaklarından birini seç; ayracı sırtında görünsün."
           onPress={() => setFilter('tbr')}
-          style={({ pressed }) => [styles.nudge, pressed && styles.nudgePressed]}
-        >
-          <Icon name="bookmark" size={20} color="textSecondary" />
-          <View style={styles.nudgeText}>
-            <Text variant="bodyStrong">Şu an bir kitap okumuyorsun</Text>
-            <Text variant="small" color="textSecondary">
-              Okuyacaklarından birini seç; ayracı sırtında görünsün.
-            </Text>
-          </View>
-          <Icon name="chevronRight" size={18} color="textMuted" />
-        </Pressable>
+        />
       ) : null}
 
       {books.length === 0 && library.loaded && !editing ? (
-        <View style={styles.emptyShelf}>
-          <Text variant="heading" align="center">
-            Rafın seni bekliyor
-          </Text>
-          <Text color="textSecondary" align="center">
-            İlk kitabını ekle; sırtı kapağından, kalınlığı sayfa sayısından gelsin.
-          </Text>
-          <Button label="Kitap ekle" onPress={() => router.push('/add')} />
-        </View>
+        <EmptyState
+          title="Rafın seni bekliyor"
+          body="İlk kitabını ekle; sırtı kapağından, kalınlığı sayfa sayısından gelsin."
+          action={{ label: 'Kitap ekle', onPress: () => router.push('/add') }}
+        />
       ) : null}
 
       {editing ? (
@@ -117,21 +110,11 @@ export default function ShelfScreen() {
       ) : null}
 
       {editing ? null : (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroller}
-        contentContainerStyle={styles.chips}
-      >
-        {filters.map((value) => (
-          <Chip
-            key={value ?? 'all'}
-            label={value ? statusLabel[value] : 'Tümü'}
-            selected={filter === value}
-            onPress={() => setFilter(value)}
-          />
-        ))}
-      </ScrollView>
+        <Tabs
+          options={filters.map((value) => ({ value, label: value ? statusLabel[value] : 'Tümü' }))}
+          value={filter}
+          onChange={setFilter}
+        />
       )}
 
       <Bookcase
@@ -148,10 +131,7 @@ export default function ShelfScreen() {
       {/* What is being read, under the shelf: slim rows, the ribbon on the
           spine already marks them on the shelf itself. */}
       {reading.length && !editing ? (
-        <View style={styles.readingList}>
-          <Text variant="eyebrow" color="textSecondary">
-            Şu an okuyorsun
-          </Text>
+        <Section title="Şu an okuyorsun" style={styles.readingList}>
           {reading.map((book) => {
             const pct = Math.round(progress(book) * 100);
             return (
@@ -187,16 +167,14 @@ export default function ShelfScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </Section>
       ) : null}
 
       {editing ? null : <PaintingNudge />}
 
       {editing ? (
         <View style={styles.tray}>
-          <Text variant="eyebrow" color="textSecondary">
-            Süs ekle
-          </Text>
+          <SectionHeader title="Süs ekle" />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -222,9 +200,7 @@ export default function ShelfScreen() {
           </ScrollView>
           {/* Paintings are earned, not picked: a month read every day gives
               its own to stand on the shelf. */}
-          <Text variant="eyebrow" color="textSecondary">
-            Tablolarım
-          </Text>
+          <SectionHeader title="Tablolarım" />
           {finished.length ? (
             <ScrollView
               horizontal
@@ -264,20 +240,13 @@ export default function ShelfScreen() {
       ) : null}
 
       {dusty > 0 && !editing ? (
-        <Pressable
-          accessibilityRole="button"
+        <ListRow
+          bare
+          leading={<Icon name="book" size={20} color="textSecondary" />}
+          title="Rafında toz birikiyor"
+          subtitle={`${dusty} kitap iki aydan uzun süredir seni bekliyor. Birini açınca tozu silinir.`}
           onPress={() => setFilter('tbr')}
-          style={({ pressed }) => [styles.nudge, pressed && styles.nudgePressed]}
-        >
-          <Icon name="book" size={20} color="textSecondary" />
-          <View style={styles.nudgeText}>
-            <Text variant="bodyStrong">Rafında toz birikiyor</Text>
-            <Text variant="small" color="textSecondary">
-              {dusty} kitap iki aydan uzun süredir seni bekliyor. Birini açınca tozu silinir.
-            </Text>
-          </View>
-          <Icon name="chevronRight" size={18} color="textMuted" />
-        </Pressable>
+        />
       ) : null}
     </Screen>
   );
@@ -286,19 +255,6 @@ export default function ShelfScreen() {
 const styles = themed(() => ({
   content: {
     gap: spacing.xl,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  headerText: {
-    gap: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingTop: spacing.sm,
   },
   progressTrack: {
     height: 6,
@@ -316,14 +272,6 @@ const styles = themed(() => ({
     flexGrow: 0,
     marginHorizontal: -spacing.screen,
     marginBottom: -spacing.sm,
-  },
-  chips: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.screen,
-  },
-  emptyShelf: {
-    gap: spacing.md,
-    paddingVertical: spacing.lg,
   },
   editHint: {
     flexDirection: 'row',
@@ -367,7 +315,8 @@ const styles = themed(() => ({
     transform: [{ scale: 0.85 }],
   },
   readingList: {
-    gap: spacing.xs,
+    // The rows bring their own vertical padding.
+    gap: 0,
   },
   readingRow: {
     flexDirection: 'row',
@@ -388,19 +337,7 @@ const styles = themed(() => ({
     backgroundColor: colors.accent,
     justifyContent: 'center',
   },
-  nudge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
   nudgePressed: {
     backgroundColor: colors.surfacePressed,
-  },
-  nudgeText: {
-    flex: 1,
-    gap: 2,
   },
 }));

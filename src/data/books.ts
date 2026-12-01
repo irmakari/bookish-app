@@ -42,6 +42,8 @@ export type Book = {
   // online, used instead of the drawn cover.
   coverUri?: string;
   isbn?: string;
+  // The back-cover text, for books found online.
+  description?: string;
 };
 
 export const books: Book[] = [

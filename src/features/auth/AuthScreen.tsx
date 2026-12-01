@@ -40,7 +40,7 @@ export function AuthScreen({ title, subtitle, children, footer }: AuthScreenProp
                 {footer.prompt}
               </Text>
               <Link href={footer.href} replace style={styles.link}>
-                <Text variant="label" style={styles.linkText}>
+                <Text variant="small" style={styles.linkText}>
                   {footer.action}
                 </Text>
               </Link>
@@ -90,8 +90,6 @@ const styles = themed(() => ({
     marginVertical: -(sizes.touch - 18) / 2,
   },
   linkText: {
-    fontSize: 14,
-    lineHeight: 20,
     textDecorationLine: 'underline',
   },
 }));
