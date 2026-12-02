@@ -29,6 +29,13 @@ export function upperTr<T>(node: T): T {
   return node;
 }
 
+// The locative ending for a word: Aralık’ta, Nisan’da, Eylül’de. After ç,
+// f, h, k, p, s, ş, t the d hardens to t.
+export function inWord(word: string): string {
+  const hard = /[çfhkpsşt]$/i.test(word);
+  return `${word}’${hard ? 't' : 'd'}${BACK.includes(lastVowel(word)) ? 'a' : 'e'}`;
+}
+
 // The locative ending for a year as it is read aloud: 2026'da, 2027'de,
 // 2030'da, 2040'ta. Follows the last word spoken: "altı", "yedi", "otuz",
 // "kırk"; after ç, f, h, k, p, s, ş, t the d hardens to t.

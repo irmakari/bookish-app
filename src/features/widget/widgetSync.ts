@@ -16,9 +16,9 @@ import { localIso } from '@/lib/dates';
 // Same group as in app.json and targets/widget/expo-target.config.js.
 const APP_GROUP = 'group.com.irmakari.bookish';
 const KEY = 'snapshot';
-// Days of reading sent along, enough for any streak the widget can show
-// and for this week.
-const DAYS_KEPT = 120;
+// Days of reading sent along: two years, so even a long streak is counted
+// whole on the widget, as in the app.
+const DAYS_KEPT = 730;
 
 const storage = Platform.OS === 'ios' ? new ExtensionStorage(APP_GROUP) : null;
 

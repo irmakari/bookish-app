@@ -15,6 +15,7 @@ import { useLibrarySync } from '@/features/library/libraryStore';
 import { useSocialSync } from '@/features/feed/feedStore';
 import { useClubSync } from '@/features/club/clubStore';
 import { useWishlistSync } from '@/features/wishlist/wishlistStore';
+import { usePaintingSync } from '@/features/year/paintingChoice';
 import { useWidgetSync } from '@/features/widget/widgetSync';
 import { useReminderSync } from '@/features/reminders/reminders';
 import { useTheme } from '@/features/theme';
@@ -39,6 +40,7 @@ function RootNavigator() {
   useSocialSync(session?.user.id ?? null);
   useClubSync(session?.user.id ?? null);
   useWishlistSync(session?.user.id ?? null);
+  usePaintingSync(session?.user.id ?? null);
   useMarkSeen(session?.user.id ?? null);
   // The splash stays until we know which side of sign-in to show.
   const ready = (fontsLoaded || !!fontError) && !loading;
@@ -103,6 +105,7 @@ function RootNavigator() {
               the edge swipe takes the reader back like everywhere else. */}
           <Stack.Screen name="session/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="quote-card" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="share/painting" options={{ presentation: 'modal' }} />
           <Stack.Screen name="postit" />
           <Stack.Screen name="add/search" />
           <Stack.Screen name="add/scan" />
