@@ -174,6 +174,9 @@ function Shell({ item, action, detail, children }: { item: FeedItem; action: str
       accessibilityRole="button"
       accessibilityHint={mine ? 'Profiline git' : 'Rafını ziyaret et'}
       onPress={() => visit(friend)}
+      // Only as big as the picture: stretched down the post's left side, it
+      // took taps on the empty space under it to the person too.
+      style={styles.avatar}
     >
       <Avatar uri={friend.avatarUri} name={friend.name} size={detail ? 48 : 40} />
     </Pressable>
@@ -182,7 +185,13 @@ function Shell({ item, action, detail, children }: { item: FeedItem; action: str
   // feed it sits beside the avatar, as in a timeline.
   return (
     <View style={detail ? styles.postDetail : styles.post}>
-      {detail ? null : avatar}
+      {detail ? null : (
+        <View>
+          {avatar}
+          {/* The space under the avatar opens the post, like the rest of it. */}
+          <Pressable accessible={false} onPress={() => openPost(item)} style={styles.underAvatar} />
+        </View>
+      )}
       <Pressable
         accessibilityHint={detail ? undefined : 'Gönderiyi aç'}
         disabled={detail}
@@ -457,6 +466,12 @@ const styles = themed(() => ({
   headText: {
     flex: 1,
     gap: 0,
+  },
+  avatar: {
+    alignSelf: 'flex-start',
+  },
+  underAvatar: {
+    flex: 1,
   },
   name: {
     alignSelf: 'flex-start',

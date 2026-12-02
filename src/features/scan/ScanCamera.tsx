@@ -7,8 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 import { Button, IconButton, Sheet, showToast, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
-import { useLibrary } from '@/features/library/libraryStore';
-import { StatusSheet } from '@/features/library/StatusSheet';
+import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { findByIsbn, validIsbn } from '@/lib/bookSearch';
 import { successFeedback } from '@/lib/haptics';
 import { finishFlow, goBack } from '@/lib/navigation';
@@ -20,8 +19,14 @@ export function ScanCamera() {
   const library = useLibrary();
   const [permission, requestPermission] = useCameraPermissions();
   const [found, setFound] = useState<Book | null>(null);
-  const [adding, setAdding] = useState<Book | null>(null);
+  // The book to open once the found sheet has gone: navigating while it is
+  // still up leaves iOS with a dark screen. `added` when just shelved.
+  const [opening, setOpening] = useState<{ id: string; added: boolean } | null>(null);
   const [typing, setTyping] = useState(false);
+  // The ISBN sheet stays on screen a moment after closing; the found sheet
+  // waits for it to go, as iOS shows one at a time.
+  const [typingUp, setTypingUp] = useState(false);
+  if (typing && !typingUp) setTypingUp(true);
   const [looking, setLooking] = useState(false);
   const [isbn, setIsbn] = useState('');
   // The camera reports the same code many times a second; one at a time.
@@ -66,7 +71,7 @@ export function ScanCamera() {
   };
 
   const owned = found ? !!library.entries[found.id] : false;
-  const cameraOn = !!permission?.granted && !found && !adding && !typing;
+  const cameraOn = !!permission?.granted && !found && !opening && !typing;
 
   return (
     <View style={styles.root}>
@@ -115,7 +120,13 @@ export function ScanCamera() {
         </Pressable>
       </View>
 
-      <Sheet visible={typing} onClose={() => setTyping(false)} title="ISBN yaz" subtitle="Barkodun altındaki 13 hane">
+      <Sheet
+        visible={typing}
+        onClose={() => setTyping(false)}
+        onHidden={() => setTypingUp(false)}
+        title="ISBN yaz"
+        subtitle="Barkodun altındaki 13 hane"
+      >
         <TextField
           value={isbn}
           onChangeText={(text) => setIsbn(text.replace(/[^0-9]/g, '').slice(0, 13))}
@@ -128,7 +139,17 @@ export function ScanCamera() {
         <Button label="Bul" disabled={isbn.length !== 13} loading={looking} onPress={() => lookUp(isbn)} />
       </Sheet>
 
-      <Sheet visible={!!found} onClose={() => setFound(null)} title="Bulundu">
+      <Sheet
+        visible={!!found && !typingUp}
+        onClose={() => setFound(null)}
+        onHidden={() => {
+          if (!opening) return;
+          if (opening.added) showToast('Rafına eklendi');
+          finishFlow({ pathname: '/book/[id]', params: { id: opening.id } });
+          setOpening(null);
+        }}
+        title="Bulundu"
+      >
         {found ? (
           <View style={styles.result}>
             <BookCover book={found} width={72} />
@@ -154,29 +175,27 @@ export function ScanCamera() {
         {owned ? (
           <Button
             label="Zaten rafında · Kitabı aç"
-            onPress={() => found && finishFlow({ pathname: '/book/[id]', params: { id: found.id } })}
+            onPress={() => {
+              if (!found) return;
+              setOpening({ id: found.id, added: false });
+              setFound(null);
+            }}
           />
         ) : (
           <Button
             label="Rafıma ekle"
             onPress={() => {
-              setAdding(found);
+              if (!found) return;
+              // Straight onto the shelf to read; its page, opened next, can
+              // change that.
+              setStatus(found.id, 'tbr');
+              setOpening({ id: found.id, added: true });
               setFound(null);
             }}
           />
         )}
         <Button variant="quiet" label="Başka bir kitap tara" onPress={() => setFound(null)} />
       </Sheet>
-
-      <StatusSheet
-        book={adding}
-        onClose={() => setAdding(null)}
-        onPicked={() => {
-          const added = adding;
-          showToast('Rafına eklendi');
-          if (added) finishFlow({ pathname: '/book/[id]', params: { id: added.id } });
-        }}
-      />
     </View>
   );
 }

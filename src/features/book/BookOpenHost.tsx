@@ -26,6 +26,9 @@ const PULL = 220;
 const TURN = 460;
 const OPEN = 560;
 const HOLD = 240;
+// A book put back already shut first slides from the middle of the page to
+// where an open one ends up once closed, then goes back the same way.
+const SLIDE = 380;
 
 // Drawn over everything, at the root, so the book can travel between the
 // shelf and the open book at the top of its page.
@@ -36,7 +39,8 @@ export function BookOpenHost() {
 }
 
 function MovingBook({ opening }: { opening: Opening }) {
-  const { book, from, mode, owner } = opening;
+  const { book, from, mode, owner, shutWidth } = opening;
+  const shut = mode === 'close' && shutWidth !== undefined;
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Lands exactly where the book page draws its open book.
@@ -44,11 +48,15 @@ function MovingBook({ opening }: { opening: Opening }) {
   const width = spread.pageWidth;
   const height = spread.pageHeight;
   const to = { x: spread.left + width, y: spread.top };
+  // Where a shut book's cover lies on its page: in the middle, as wide as drawn there.
+  const lying = { x: spread.left + width - (shutWidth ?? width) / 2, width: shutWidth ?? width };
 
   const start = mode === 'open' ? 0 : 1;
   const pull = useSharedValue(start);
   const turn = useSharedValue(start);
-  const open = useSharedValue(start);
+  const open = useSharedValue(shut ? 0 : start);
+  // 1 while a shut book still lies in the middle of its page.
+  const shift = useSharedValue(shut ? 1 : 0);
   // The page colour over the shelf, and the whole layer at the very end.
   const veil = useSharedValue(start);
   const fade = useSharedValue(1);
@@ -81,23 +89,26 @@ function MovingBook({ opening }: { opening: Opening }) {
       return;
     }
     // Closing: the page goes from under the book at once; the book then
-    // closes, turns back to its spine and slides into its slot.
+    // closes (or, already shut, slides over to where it would have closed),
+    // turns back to its spine and slides into its slot.
     const timer = setTimeout(() => {
       if (router.canGoBack()) router.back();
     }, 16);
-    open.set(withTiming(0, { duration: OPEN, easing: swing }));
-    turn.set(withDelay(OPEN, withTiming(0, { duration: TURN, easing: ease })));
-    veil.set(withDelay(OPEN, withTiming(0, { duration: TURN })));
+    const closing = shut ? SLIDE : OPEN;
+    if (shut) shift.set(withTiming(0, { duration: SLIDE, easing: swing }));
+    else open.set(withTiming(0, { duration: OPEN, easing: swing }));
+    turn.set(withDelay(closing, withTiming(0, { duration: TURN, easing: ease })));
+    veil.set(withDelay(closing, withTiming(0, { duration: TURN })));
     pull.set(
       withDelay(
-        OPEN + TURN,
+        closing + TURN,
         withTiming(0, { duration: PULL, easing: Easing.in(Easing.quad) }, (done) => {
           if (done) scheduleOnRN(finishOpening);
         }),
       ),
     );
     return () => clearTimeout(timer);
-  }, [book.id, mode, owner, pull, turn, open, veil, fade]);
+  }, [book.id, mode, owner, shut, pull, turn, open, shift, veil, fade]);
 
   const layer = useAnimatedStyle(() => ({ opacity: fade.value }));
   const backdrop = useAnimatedStyle(() => ({ opacity: veil.value }));
@@ -108,9 +119,9 @@ function MovingBook({ opening }: { opening: Opening }) {
     const t = turn.value;
     const lift = interpolate(pull.value, [0, 1], [0, -from.height * 0.22]);
     return {
-      left: interpolate(t, [0, 1], [from.x, to.x]),
+      left: interpolate(t, [0, 1], [from.x, to.x + (lying.x - to.x) * shift.value]),
       top: interpolate(t, [0, 1], [from.y + lift, to.y]),
-      width: interpolate(t, [0, 1], [from.width, width]),
+      width: interpolate(t, [0, 1], [from.width, width + (lying.width - width) * shift.value]),
       height: interpolate(t, [0, 1], [from.height, height]),
       transform: [{ rotate: `${interpolate(t, [0, 0.5, 1], [0, -4, 0])}deg` }],
     };
@@ -127,7 +138,8 @@ function MovingBook({ opening }: { opening: Opening }) {
     transformOrigin: 'left center',
     transform: [
       { perspective: 1200 },
-      { scaleX: interpolate(turn.value, [0.5, 1], [0.05, 1], Extrapolation.CLAMP) },
+      // A shut cover drawn narrower or wider than a page fits itself to it.
+      { scaleX: interpolate(turn.value, [0.5, 1], [0.05, 1], Extrapolation.CLAMP) * (1 + (lying.width / width - 1) * shift.value) },
       { rotateY: `${interpolate(open.value, [0, 0.5], [0, -90], Extrapolation.CLAMP)}deg` },
     ],
   }));
@@ -139,7 +151,8 @@ function MovingBook({ opening }: { opening: Opening }) {
     transform: [{ perspective: 1200 }, { rotateY: `${interpolate(open.value, [0.5, 1], [90, 0], Extrapolation.CLAMP)}deg` }],
   }));
 
-  const firstPage = useAnimatedStyle(() => ({ opacity: turn.value >= 0.98 ? 1 : 0 }));
+  // Not under a shut book's cover, which may be narrower than the page.
+  const firstPage = useAnimatedStyle(() => ({ opacity: !shut && turn.value >= 0.98 ? 1 : 0 }));
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, layer]} pointerEvents="auto">

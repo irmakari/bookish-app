@@ -44,6 +44,8 @@ export type Book = {
   isbn?: string;
   // The back-cover text, for books found online.
   description?: string;
+  // The colour of the reader's ribbon in it, when they picked one.
+  ribbon?: string;
 };
 
 export const books: Book[] = [

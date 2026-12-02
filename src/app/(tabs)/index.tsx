@@ -8,6 +8,7 @@ import { type BookStatus, progress, statusLabel } from '@/data/books';
 import { currentStreak, monthNames, readToday } from '@/data/readingLog';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { BookCover } from '@/features/book/BookCover';
+import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { Decor, type DecorKind, decorLabel } from '@/features/shelf/decor';
 import { addDecor, addPainting, arrangeShelf, removeEntry, resetShelf, useArrangement } from '@/features/shelf/shelfStore';
@@ -48,6 +49,8 @@ export default function ShelfScreen() {
   const scrollRef = useRef<GestureScrollView>(null);
   const entries = useArrangement();
   const library = useLibrary();
+  // Friends' post-its on these books show as tabs on their spines.
+  const social = useFeedState();
   const books = myBooks();
   const dusty = useDustyCount(books);
   const finished = useFinishedPaintings();
@@ -122,6 +125,7 @@ export default function ShelfScreen() {
 
       <Bookcase
         entries={entries}
+        notes={postitColoursByBook(social)}
         filter={filter}
         lit={lit}
         editing={editing}

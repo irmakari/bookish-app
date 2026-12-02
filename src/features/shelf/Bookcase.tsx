@@ -209,8 +209,8 @@ type BookcaseProps = {
   borrowed?: boolean;
   // Whose shelf this is, when it is someone else's; books open with it.
   owner?: string;
-  // Books carrying a post-it, by book id, with its colour.
-  notes?: Record<string, string>;
+  // Books carrying post-its, by book id, with their colours.
+  notes?: Record<string, string[]>;
   onBookPress?: (book: Book) => void;
   // Rearranging: hold anything and drag it to a new place, on any shelf.
   // Gets the arrangement as the drag left it.
@@ -473,7 +473,7 @@ type ItemProps = {
   lit: boolean;
   borrowed: boolean;
   owner?: string;
-  notes: Record<string, string>;
+  notes: Record<string, string[]>;
   onBookPress?: (book: Book) => void;
   inert: boolean;
   candle?: { streak: number; litToday: boolean };
@@ -488,7 +488,7 @@ function Item({ item, matches, lit, borrowed, owner, notes, onBookPress, inert, 
         dimmed={!matches(item.book)}
         borrowed={borrowed}
         owner={owner}
-        note={notes[item.book.id]}
+        notes={notes[item.book.id]}
         onPress={onBookPress}
         inert={inert}
       />

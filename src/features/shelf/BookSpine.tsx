@@ -10,6 +10,10 @@ import { colors, fonts } from '@/theme';
 
 import { useDust } from './dustStore';
 import { spineWidth } from './layout';
+import { Ribbon, RIBBON_ARCH, ribbonColour } from './Ribbon';
+
+// Narrow on a thin spine, so it stays clear of the title.
+const ribbonWidth = (spine: number) => (spine >= 24 ? 4.5 : 3.5);
 
 type BookSpineProps = {
   book: Book;
@@ -20,8 +24,8 @@ type BookSpineProps = {
   borrowed?: boolean;
   // Whose shelf it stands on, when not the reader's.
   owner?: string;
-  // A post-it stuck to the spine, in its colour.
-  note?: string;
+  // Post-its in the book, by colour: each peeks out of the pages as a tab.
+  notes?: string[];
   // Replaces opening the book, for other uses of a tap.
   onPress?: (book: Book) => void;
   // Taps go to whatever wraps the spine, as while rearranging.
@@ -36,7 +40,7 @@ export function BookSpine({
   dimmed = false,
   borrowed = false,
   owner,
-  note,
+  notes,
   onPress,
   inert = false,
 }: BookSpineProps) {
@@ -141,16 +145,20 @@ export function BookSpine({
         {dust > 0 ? <Dust bookId={book.id} level={dust} width={width} height={height} /> : null}
       </View>
 
-      {/* A ribbon out of the top of a book in progress: longer the further in. */}
-      {note ? <View style={[styles.postit, { backgroundColor: note }]} /> : null}
-
-      {!borrowed && book.status === 'reading' ? (
+      {/* Post-its peek out of the pages on the left, one under another. */}
+      {notes?.slice(0, 3).map((colour, index) => (
         <View
-          style={[
-            styles.ribbon,
-            { height: 10 + read * 18, top: -(4 + read * 12), left: width / 2 - 3 },
-          ]}
+          key={index}
+          style={[styles.tab, { top: 12 + index * 9, backgroundColor: colour, transform: [{ rotate: index % 2 ? '4deg' : '-3deg' }] }]}
         />
+      ))}
+
+      {/* The ribbon of a book in progress hangs over the top, down the
+          spine's edge clear of the title: further down the further in. */}
+      {!borrowed && book.status === 'reading' ? (
+        <View style={[styles.ribbon, { left: width - ribbonWidth(width) - 1.5 }]} pointerEvents="none">
+          <Ribbon colour={ribbonColour(book)} width={ribbonWidth(width)} hang={6 + read * 12} />
+        </View>
       ) : null}
     </Pressable>
   );
@@ -263,26 +271,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     opacity: 0.85,
   },
-  // A small yellow square stuck across the spine near the top.
-  postit: {
+  // A post-it's end, out past the left edge of the spine.
+  tab: {
     position: 'absolute',
-    top: 14,
-    left: -3,
-    right: -3,
-    height: 16,
-    backgroundColor: '#F7DC7C',
-    transform: [{ rotate: '-6deg' }],
+    left: -4,
+    width: 6,
+    height: 7,
+    borderTopLeftRadius: 1,
+    borderBottomLeftRadius: 1,
     shadowColor: '#000000',
-    shadowOpacity: 0.3,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.25,
+    shadowRadius: 1,
+    shadowOffset: { width: -0.5, height: 0.5 },
   },
   ribbon: {
     position: 'absolute',
-    width: 6,
-    backgroundColor: '#B8322F',
-    borderTopLeftRadius: 1,
-    borderTopRightRadius: 1,
-    overflow: 'hidden',
+    top: -RIBBON_ARCH,
   },
 });
