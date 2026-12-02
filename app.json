@@ -3,6 +3,12 @@
     "name": "Bookish",
     "slug": "bookish",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f980f3c5-afe1-4071-bd09-4c9004fdba48"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
