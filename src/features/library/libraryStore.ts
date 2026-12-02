@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
-import { loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
+import { addBooksToShelf, loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
@@ -221,7 +221,10 @@ function saveEntry(bookId: string) {
 
 // --- Files -----------------------------------------------------------------
 
-const isLocal = (uri: string) => uri.startsWith('file:') || uri.startsWith('ph:') || uri.startsWith('assets-library:');
+// A picture still on this device: a file on the phone, or on the web a
+// blob or data address that is gone once the page closes.
+export const isLocal = (uri: string) =>
+  ['file:', 'ph:', 'assets-library:', 'blob:', 'data:'].some((scheme) => uri.startsWith(scheme));
 
 // Copies a picture from the phone into a storage bucket under the reader's
 // folder and returns where it went.
@@ -229,7 +232,10 @@ export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars', us
   const response = await fetch(uri);
   const body = await response.arrayBuffer();
   const path = `${userId}/${name}.jpg`;
-  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert: true });
+  // Replacing a file needs read access to it as well, which only the private
+  // journal bucket gives. Covers and avatars get a fresh name each time.
+  const upsert = bucket === 'journal';
+  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert });
   if (error) throw error;
   return path;
 }
@@ -244,8 +250,10 @@ function update(id: string, change: (entry: Entry) => Entry, sync = true) {
 }
 
 // Puts a book on the shelf with a status, or changes the status of one
-// already there. Moving to "read" fills the pages and dates the finish.
-export function setStatus(id: string, status: Entry['status']) {
+// already there. Moving to "read" fills the pages and dates the finish:
+// the day the reader gave, `null` when they do not remember (the book then
+// stays out of the yearly numbers), or else today.
+export function setStatus(id: string, status: Entry['status'], options: { finishedAt?: string | null } = {}) {
   const book = baseBook(id) ?? state.custom[id] ?? known[id];
   if (!book) return;
   const now = todayIso();
@@ -255,7 +263,9 @@ export function setStatus(id: string, status: Entry['status']) {
   if (status === 'reading' && !base.startedAt) next.startedAt = now;
   if (status === 'read') {
     next.page = book.pages;
-    next.finishedAt = base.finishedAt ?? now;
+    next.finishedAt = options.finishedAt !== undefined ? (options.finishedAt ?? undefined) : (base.finishedAt ?? now);
+    // A start stamped later than the finish was only the day it was shelved.
+    if (next.finishedAt && next.startedAt && next.startedAt > next.finishedAt) next.startedAt = undefined;
   } else {
     next.finishedAt = undefined;
     if (status === 'tbr') next.page = 0;
@@ -279,6 +289,18 @@ export function removeFromLibrary(id: string) {
       if (error) return { error };
     }
     return supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', id);
+  });
+}
+
+// Corrects the days a book was started and finished. `null` clears one.
+// A start after the finish is not kept.
+export function setDates(id: string, dates: { startedAt?: string | null; finishedAt?: string | null }) {
+  update(id, (entry) => {
+    const next = { ...entry, touchedAt: todayIso() };
+    if (dates.startedAt !== undefined) next.startedAt = dates.startedAt ?? undefined;
+    if (dates.finishedAt !== undefined && entry.status === 'read') next.finishedAt = dates.finishedAt ?? undefined;
+    if (next.startedAt && next.finishedAt && next.startedAt > next.finishedAt) next.startedAt = undefined;
+    return next;
   });
 }
 
@@ -447,17 +469,74 @@ export function removeJournalItem(id: string, itemId: string) {
 }
 
 // A book the catalogue does not have, added by hand.
-export function addCustomBook(book: Book, status: Entry['status']) {
+export function addCustomBook(book: Book, status: Entry['status'], options: { finishedAt?: string | null } = {}) {
   commit({ ...state, custom: { ...state.custom, [book.id]: book } });
   const userId = state.userId;
   if (userId && book.coverUri && isLocal(book.coverUri)) {
     // The cover goes up first, then the book is saved with it.
     write('cover', async () => {
       const path = await uploadPicture('covers', userId, book.id, book.coverUri as string);
-      return supabase.from('books').upsert(bookRow(userId, book, path), { onConflict: 'id' });
+      const saved = await supabase.from('books').upsert(bookRow(userId, book, path), { onConflict: 'id' });
+      if (saved.error) return saved;
+      // From now on the cover is shown from the account, not from a
+      // temporary file the phone may clear or the browser forgets.
+      const coverUri = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
+      const current = state.custom[book.id];
+      if (current && state.userId === userId) {
+        commit({ ...state, custom: { ...state.custom, [book.id]: { ...current, coverUri } } });
+      }
+      return saved;
     });
   }
-  setStatus(book.id, status);
+  setStatus(book.id, status, options);
+}
+
+// A book brought in from another app, with what the reader had recorded.
+export type ImportItem = { book: Book; status: Entry['status']; rating?: number; addedAt?: string; finishedAt?: string };
+
+const CHUNK = 200;
+
+// Puts many books on the shelf at once: one change on the phone, and the
+// rows written in large batches rather than one book at a time. Books
+// already on the shelf are left as they are. Returns how many were added.
+export function importBooks(items: ImportItem[]): number {
+  const now = todayIso();
+  const entries = { ...state.entries };
+  const custom = { ...state.custom };
+  const added: Book[] = [];
+  for (const { book, status, rating, addedAt, finishedAt } of items) {
+    if (entries[book.id]) continue;
+    entries[book.id] = {
+      status,
+      page: status === 'read' ? book.pages : 0,
+      rating,
+      notes: [],
+      quotes: [],
+      addedAt: addedAt && addedAt <= now ? addedAt : now,
+      finishedAt: status === 'read' && finishedAt && finishedAt <= now ? finishedAt : undefined,
+      // Just put on the shelf, so not dusty yet.
+      touchedAt: now,
+    };
+    if (!baseBook(book.id)) custom[book.id] = book;
+    added.push(book);
+  }
+  if (!added.length) return 0;
+  commit({ ...state, entries, custom });
+  addBooksToShelf(added.map((book) => book.id));
+  write('import', async (userId) => {
+    for (let start = 0; start < added.length; start += CHUNK) {
+      const books = added.slice(start, start + CHUNK);
+      const ensured = await supabase
+        .from('books')
+        .upsert(books.map((book) => bookRow(userId, book)), { onConflict: 'id', ignoreDuplicates: true });
+      if (ensured.error) return ensured;
+      const shelved = await supabase
+        .from('user_books')
+        .upsert(books.map((book) => entryRow(userId, book.id, entries[book.id])));
+      if (shelved.error) return shelved;
+    }
+  });
+  return added.length;
 }
 
 export function logSession(session: LoggedSession) {
@@ -594,7 +673,10 @@ async function fetchLibrary(userId: string): Promise<State> {
   const unknown = Object.keys(entries).filter((id) => !baseBook(id));
   const custom: Record<string, Book> = {};
   if (unknown.length) {
-    const { data } = await supabase.from('books').select('*').in('id', unknown);
+    // Failing here fails the whole load, so the device's copy stays: an
+    // empty answer would take every one of these books off the shelf.
+    const { data, error } = await supabase.from('books').select('*').in('id', unknown);
+    if (error) throw error;
     for (const row of data ?? []) custom[row.id] = bookFromRow(row);
   }
 

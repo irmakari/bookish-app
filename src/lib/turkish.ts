@@ -15,3 +15,28 @@ export function genitive(name: string): string {
   const endsInVowel = /[aeıioöuü]$/i.test(name);
   return `${name}’${endsInVowel ? 'n' : ''}${narrow}n`;
 }
+
+// Capitals the Turkish way: i → İ, ı → I. A style's textTransform cannot,
+// on iOS it ignores the language and on the web it needs the page's lang.
+// Names that are not Turkish keep their own capitals: Bookish, not Bookİsh.
+const NOT_TURKISH: [RegExp, string][] = [[/BOOKİSH/g, 'BOOKISH'], [/LİBRİS/g, 'LIBRIS']];
+
+export function upperTr<T>(node: T): T {
+  if (typeof node === 'string') {
+    return NOT_TURKISH.reduce((text, [from, to]) => text.replace(from, to), node.toLocaleUpperCase('tr-TR')) as T;
+  }
+  if (Array.isArray(node)) return node.map((child) => upperTr(child)) as T;
+  return node;
+}
+
+// The locative ending for a year as it is read aloud: 2026'da, 2027'de,
+// 2030'da, 2040'ta. Follows the last word spoken: "altı", "yedi", "otuz",
+// "kırk"; after ç, f, h, k, p, s, ş, t the d hardens to t.
+const ONES = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
+const TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+export function inYear(year: number): string {
+  const word = year % 10 ? ONES[year % 10] : year % 100 ? TENS[Math.floor(year / 10) % 10] : year % 1000 ? 'yüz' : 'bin';
+  const vowel = lastVowel(word);
+  const hard = /[çfhkpsşt]$/.test(word);
+  return `${year}’${hard ? 't' : 'd'}${BACK.includes(vowel) ? 'a' : 'e'}`;
+}

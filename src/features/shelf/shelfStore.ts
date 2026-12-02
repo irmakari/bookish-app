@@ -122,6 +122,12 @@ export function toggleBookEntry(id: string) {
   } else save([...arrangement, id]);
 }
 
+// Many books at once, after an import: saved as one change.
+export function addBooksToShelf(ids: string[]) {
+  const fresh = ids.filter((id) => !hasBook(id));
+  if (fresh.length) save([...arrangement, ...fresh]);
+}
+
 // Back to how the shelf was first set out: every book in the order it was
 // added, the plant and the candle first.
 export function resetShelf(bookIds: string[]) {

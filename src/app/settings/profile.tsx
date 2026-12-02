@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { Avatar, BackButton, Button, Icon, PageHeader, Screen, showToast, TextField } from '@/components/ui';
 import { isUsernameAvailable } from '@/features/auth/authApi';
-import { handleProblem, updateProfile, useProfile } from '@/features/profile/profileStore';
+import { handleProblem, saveProfile, useProfile } from '@/features/profile/profileStore';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -16,6 +16,7 @@ export default function EditProfileScreen() {
   const [bio, setBio] = useState(profile.bio);
   const [city, setCity] = useState(profile.city);
   const [avatar, setAvatar] = useState(profile.avatarUri);
+  const [saving, setSaving] = useState(false);
 
   const nameProblem = !name.trim() ? 'Bir isim yaz' : null;
   const handleIssue = handle === profile.handle ? null : handleProblem(handle);
@@ -45,13 +46,18 @@ export default function EditProfileScreen() {
   };
 
   const save = async () => {
-    if (!valid) return;
+    if (!valid || saving) return;
+    setSaving(true);
     // A new handle must still be free on the server.
     if (handle !== profile.handle && (await isUsernameAvailable(handle)) === false) {
+      setSaving(false);
       showToast(`@${handle} alınmış`);
       return;
     }
-    updateProfile({ name: name.trim(), handle, bio: bio.trim(), city: city.trim(), avatarUri: avatar });
+    const problem = await saveProfile({ name: name.trim(), handle, bio: bio.trim(), city: city.trim(), avatarUri: avatar });
+    setSaving(false);
+    // Not saved: the page stays open with the edits, so nothing is lost.
+    if (problem) return showToast(problem);
     successFeedback();
     showToast('Profilin güncellendi');
     allowLeave();
@@ -96,9 +102,9 @@ export default function EditProfileScreen() {
         placeholder="Nasıl bir okursun?"
         hint={`${bio.length}/160`}
       />
-      <TextField label="Şehir" value={city} onChangeText={setCity} maxLength={40} hint="Keşfet’teki şehir listesi buna göre gelir" />
+      <TextField label="Şehir" value={city} onChangeText={setCity} maxLength={40} />
 
-      <Button label="Kaydet" disabled={!changed || !valid} onPress={save} />
+      <Button label="Kaydet" loading={saving} disabled={!changed || !valid || saving} onPress={save} />
     </Screen>
   );
 }

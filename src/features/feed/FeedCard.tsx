@@ -114,21 +114,6 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
               <Text variant={size.meta} color="textSecondary">
                 {item.book.author} · {item.book.pages} sayfa
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  tapFeedback();
-                  setStatus(item.book.id, 'tbr');
-                  showToast(`${item.friend.name} ile birlikte okuma isteği gönderildi`);
-                }}
-                style={({ pressed }) => [styles.buddy, pressed && styles.pressed]}
-                hitSlop={6}
-              >
-                <Icon name="friends" size={16} color="accent" />
-                <Text variant="label" color="accent">
-                  Birlikte oku
-                </Text>
-              </Pressable>
             </View>
           </View>
           <Actions item={item} book={item.book} detail={detail} />
@@ -535,12 +520,6 @@ const styles = themed(() => ({
   },
   pressed: {
     opacity: 0.7,
-  },
-  buddy: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: spacing.xs,
   },
   miniCase: {
     paddingTop: spacing.lg,

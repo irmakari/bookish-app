@@ -6,6 +6,7 @@ import { BackButton, EmptyState, PageHeader, Screen, Section, Tabs } from '@/com
 import { everyFinish, type Finished } from '@/data/stats';
 import { useLibrary } from '@/features/library/libraryStore';
 import { Stamp } from '@/features/stats/Stamp';
+import { useToday } from '@/lib/today';
 import { contentColumn, spacing, themed } from '@/theme';
 
 type Order = 'date' | 'rating' | 'pages';
@@ -15,6 +16,8 @@ const PER_ROW = 3;
 // The whole stamp collection, laid out in order: by when each book was
 // finished (a sheet per year), by the stars it got, or by how long it was.
 export default function StampsScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   useLibrary();
   const [order, setOrder] = useState<Order>('date');
   const screen = useWindowDimensions();

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { upperTr } from '@/lib/turkish';
 import type { Book } from '@/data/books';
 import { fonts } from '@/theme';
 
@@ -35,7 +36,7 @@ export function BookCover({ book, width }: { book: Book; width: number }) {
           {book.title}
         </Text>
         <Text numberOfLines={1} style={[styles.author, { color: book.ink, fontSize: Math.max(7, titleSize * 0.5) }]}>
-          {book.author}
+          {upperTr(book.author)}
         </Text>
       </View>
       {/* The hinge: a darker strip and a crease near the left edge. */}
@@ -82,7 +83,6 @@ const styles = StyleSheet.create({
   author: {
     fontFamily: fonts.sansStrong,
     letterSpacing: 0.8,
-    textTransform: 'uppercase',
     opacity: 0.9,
   },
 });

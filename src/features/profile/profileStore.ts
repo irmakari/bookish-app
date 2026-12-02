@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { uploadPicture } from '@/features/library/libraryStore';
+import { showToast } from '@/components/ui';
+
+import { isLocal, uploadPicture } from '@/features/library/libraryStore';
 import { supabase } from '@/lib/supabase';
 
 export type Profile = {
@@ -15,7 +17,11 @@ export type Profile = {
   notifications: { notes: boolean; friends: boolean; reminders: boolean };
 };
 
-const KEY = 'bookish.profile.v1';
+// Each account keeps its own copy on the device, so the next person to sign
+// in here never sees the last one's name, photo or settings.
+const cacheKey = (userId: string) => `bookish.profile.${userId}`;
+// Before copies were kept per account there was one for the whole device.
+const LEGACY_KEY = 'bookish.profile.v1';
 
 const initial: Profile = {
   name: '',
@@ -26,16 +32,33 @@ const initial: Profile = {
   notifications: { notes: true, friends: true, reminders: false },
 };
 
-function load(): Profile {
+function read(key: string): Partial<Profile> | null {
   try {
-    const saved = localStorage.getItem(KEY);
-    return saved ? { ...initial, ...(JSON.parse(saved) as Profile) } : initial;
+    const saved = localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as Partial<Profile>) : null;
   } catch {
-    return initial;
+    return null;
   }
 }
 
-let profile = load();
+// The device's copy of this account's profile. The old shared copy is
+// taken over only if it was this account's, and is dropped either way.
+function load(userId: string): Profile {
+  let saved = read(cacheKey(userId));
+  const legacy = read(LEGACY_KEY);
+  if (legacy) {
+    if (!saved && legacy.id === userId) saved = legacy;
+    try {
+      localStorage.removeItem(LEGACY_KEY);
+    } catch {
+      // Ignored on the next start instead.
+    }
+  }
+  return { ...initial, ...saved, id: userId };
+}
+
+// Signed out, there is no profile.
+let profile: Profile = initial;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -61,43 +84,102 @@ function toRow(change: Partial<Profile>) {
   return row;
 }
 
-export function updateProfile(change: Partial<Profile>) {
-  profile = { ...profile, ...change };
-  // Saved to the account too, when there is one; the device copy is shown
-  // straight away either way.
-  const row = toRow(change);
-  // A new photo from the phone goes up to storage first.
-  const owner = profile.id;
-  if (owner && change.avatarUri !== undefined) {
-    const uri = change.avatarUri;
-    if (!uri) {
-      supabase.from('profiles').update({ avatar_path: null }).eq('id', owner).then(() => {});
-    } else if (uri.startsWith('file:') || uri.startsWith('ph:')) {
-      uploadPicture('avatars', owner, `avatar-${Date.now()}`, uri)
-        .then((path) => supabase.from('profiles').update({ avatar_path: path }).eq('id', owner))
-        .then((result) => {
-          if (result?.error) console.warn('Avatar not saved', result.error.message);
-        })
-        .catch((error: Error) => console.warn('Avatar not uploaded', error.message));
-    }
-  }
-  if (profile.id && Object.keys(row).length) {
-    supabase.from('profiles').update(row).eq('id', profile.id).then(({ error }) => {
-      if (error) console.warn('Profile not saved', error.message);
-    });
-  }
+function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(profile));
+    if (profile.id) localStorage.setItem(cacheKey(profile.id), JSON.stringify(profile));
   } catch {
     // Still changed for this session.
   }
   listeners.forEach((listener) => listener());
 }
 
-// Loads the signed-in reader's profile from the server once per account.
+const avatarUrl = (path: string) => supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+
+// A photo picked on this device goes up to storage, then the account points
+// at it and the profile shows it from there, not from a file the phone may
+// clear. Until that has worked the device keeps the picked file and tries
+// again on the next start.
+let uploading: string | null = null;
+function uploadAvatar(owner: string, uri: string) {
+  if (uploading === uri) return;
+  uploading = uri;
+  uploadPicture('avatars', owner, `avatar-${Date.now()}`, uri)
+    .then(async (path) => {
+      const { error } = await supabase.from('profiles').update({ avatar_path: path }).eq('id', owner);
+      if (error) throw error;
+      // Only if it is still the photo the reader has on.
+      if (profile.id === owner && profile.avatarUri === uri) {
+        profile = { ...profile, avatarUri: avatarUrl(path) };
+        save();
+      }
+    })
+    .catch((error: Error) => {
+      console.warn('Avatar not saved', error.message);
+      showToast('Profil fotoğrafı kaydedilemedi. İnternetini kontrol et.');
+    })
+    .finally(() => {
+      if (uploading === uri) uploading = null;
+    });
+}
+
+export function updateProfile(change: Partial<Profile>) {
+  const photoChanged = 'avatarUri' in change && change.avatarUri !== profile.avatarUri;
+  profile = { ...profile, ...change };
+  // Saved to the account too, when there is one; the device copy is shown
+  // straight away either way.
+  const row = toRow(change);
+  const owner = profile.id;
+  if (owner && photoChanged) {
+    const uri = change.avatarUri;
+    if (!uri) row.avatar_path = null;
+    else if (isLocal(uri)) uploadAvatar(owner, uri);
+  }
+  if (owner && Object.keys(row).length) {
+    supabase.from('profiles').update(row).eq('id', owner).then(({ error }) => {
+      if (error) {
+        console.warn('Profile not saved', error.message);
+        showToast('Değişiklik kaydedilemedi. İnternetini kontrol et.');
+      }
+    });
+  }
+  save();
+}
+
+// Saves the profile page's edits and waits for the account to take them,
+// so a refused save is said, not hidden. Nothing changes on failure, and the
+// reason comes back; null means saved. A new photo goes up afterwards.
+export async function saveProfile(change: Partial<Profile>): Promise<string | null> {
+  const owner = profile.id;
+  if (!owner) return 'Profilin henüz yüklenmedi. Biraz sonra tekrar dene.';
+  const photoChanged = 'avatarUri' in change && change.avatarUri !== profile.avatarUri;
+  const row = toRow(change);
+  if (photoChanged && !change.avatarUri) row.avatar_path = null;
+  if (Object.keys(row).length) {
+    const { error } = await supabase.from('profiles').update(row).eq('id', owner);
+    if (error) {
+      // Taken by someone else since the check.
+      if (error.code === '23505') return `@${change.handle} alınmış`;
+      return 'Profilin kaydedilemedi. İnternetini kontrol et.';
+    }
+  }
+  if (profile.id !== owner) return null;
+  profile = { ...profile, ...change };
+  save();
+  if (photoChanged && change.avatarUri && isLocal(change.avatarUri)) uploadAvatar(owner, change.avatarUri);
+  return null;
+}
+
+// Swaps the profile for the signed-in reader's: the device's copy first,
+// then the account's. Signed out, the profile is empty.
 export function useServerProfile(userId: string | null) {
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      profile = initial;
+      listeners.forEach((listener) => listener());
+      return;
+    }
+    profile = load(userId);
+    listeners.forEach((listener) => listener());
     let current = true;
     supabase
       .from('profiles')
@@ -106,6 +188,11 @@ export function useServerProfile(userId: string | null) {
       .single()
       .then(({ data }) => {
         if (!current || !data) return;
+        // A photo picked here that has not reached the account yet stays,
+        // and goes up now, rather than being replaced by the empty one. A
+        // browser's blob address dies with the page, so that one cannot.
+        const local = profile.avatarUri;
+        const waiting = local && isLocal(local) && !local.startsWith('blob:') ? local : undefined;
         profile = {
           ...profile,
           id: userId,
@@ -114,21 +201,15 @@ export function useServerProfile(userId: string | null) {
           bio: data.bio ?? '',
           city: data.city ?? '',
           goal: data.goal ?? 24,
-          avatarUri: data.avatar_path
-            ? supabase.storage.from('avatars').getPublicUrl(data.avatar_path).data.publicUrl
-            : undefined,
+          avatarUri: waiting ?? (data.avatar_path ? avatarUrl(data.avatar_path) : undefined),
           notifications: {
             notes: data.notify_notes,
             friends: data.notify_friends,
             reminders: data.notify_reminders,
           },
         };
-        try {
-          localStorage.setItem(KEY, JSON.stringify(profile));
-        } catch {
-          // Shown from memory for this session.
-        }
-        listeners.forEach((listener) => listener());
+        save();
+        if (waiting) uploadAvatar(userId, waiting);
       });
     return () => {
       current = false;
@@ -150,8 +231,4 @@ export function handleProblem(handle: string): string | null {
   if (handle.length > 20) return 'En fazla 20 karakter olabilir';
   if (!/^[a-z0-9._]+$/.test(handle)) return 'Sadece küçük harf, rakam, nokta ve alt çizgi';
   return null;
-}
-
-export function resetProfile() {
-  updateProfile(initial);
 }

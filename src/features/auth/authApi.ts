@@ -141,8 +141,11 @@ export async function cancelPasswordReset(): Promise<void> {
   releaseSignIn();
 }
 
+// Signs out of this device only; the reader stays signed in on their others.
+// Works offline too: the session here is dropped even if the server cannot
+// be told.
 export async function signOut(): Promise<AuthResult> {
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   return error ? { ok: false, message: describe(error) } : { ok: true, value: undefined };
 }
 

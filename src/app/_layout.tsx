@@ -83,7 +83,6 @@ function RootNavigator() {
               return { animation: fromShelf ? 'none' : 'default', gestureEnabled: !fromShelf };
             }}
           />
-          <Stack.Screen name="add/index" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="painting" />
           <Stack.Screen name="board" />

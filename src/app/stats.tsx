@@ -9,6 +9,7 @@ import { useLibrary } from '@/features/library/libraryStore';
 import { Columns, Rows } from '@/features/stats/Bars';
 import { Stamp } from '@/features/stats/Stamp';
 import { MonthCalendar } from '@/features/year/MonthCalendar';
+import { useToday } from '@/lib/today';
 import { colors, contentColumn, radii, spacing, themed } from '@/theme';
 
 const kinds: { kind: Period['kind']; label: string }[] = [
@@ -33,6 +34,8 @@ function change(now: number, before: number | undefined, period: Period): string
 // The reader's reading in numbers, month by month and year by year: what
 // they finished, laid out as a sheet of stamps, and how they read.
 export default function StatsScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   useLibrary();
   const screen = useWindowDimensions();
   const [period, setPeriod] = useState<Period>(() => currentPeriod('month'));
@@ -183,7 +186,7 @@ export default function StatsScreen() {
       {period.kind === 'year' && stats.books ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/wrapped')}
+          onPress={() => router.push({ pathname: '/wrapped', params: { year: String(period.year) } })}
           style={({ pressed }) => [styles.wrapped, pressed && styles.pressed]}
         >
           <View style={styles.wrappedText}>

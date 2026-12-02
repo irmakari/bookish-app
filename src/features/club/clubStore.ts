@@ -59,7 +59,8 @@ type State = {
 
 const empty: State = { userId: null, loaded: false, clubs: [], people: {}, progress: {}, notes: {}, messages: {}, seen: {} };
 
-export const clubColors = ['#2F4A3A', '#7A4E3A', '#3A4E7A', '#7A3A5C', '#B8893B', '#4E6B6B'];
+// Clubs no longer pick a colour; the column still wants one.
+const clubColor = '#2F4A3A';
 
 const cacheKey = (userId: string) => `bookish.clubs.${userId}`;
 const listeners = new Set<() => void>();
@@ -170,7 +171,7 @@ function messageFromRow(row: MessageRow): ClubMessage {
 function mergeMessages(...lists: ClubMessage[][]): ClubMessage[] {
   const byId = new Map<string, ClubMessage>();
   for (const list of lists) for (const message of list) byId.set(message.id, message);
-  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return [...byId.values()].sort((a, b) => moment(a.createdAt) - moment(b.createdAt));
 }
 
 function clubFromRow(row: ClubRow): Club {
@@ -305,12 +306,12 @@ function shelveForClub(book: Book) {
   if (status !== 'reading' && status !== 'read') setStatus(book.id, 'reading');
 }
 
-export async function createClub(draft: { name: string; about: string; color: string; book: Book; endsOn?: string }) {
+export async function createClub(draft: { name: string; about: string; book: Book; endsOn?: string }) {
   await saveToCatalogue(draft.book);
   const { data, error } = await supabase.rpc('create_club', {
     name: draft.name.trim(),
     about: draft.about.trim(),
-    color: draft.color,
+    color: clubColor,
     book: draft.book.id,
     ends: draft.endsOn ?? null,
   });
@@ -400,18 +401,29 @@ export function messagesFor(clubId: string, current: State = state) {
   }));
 }
 
-// Lines from others since the reader last had the chat open.
+// A server time ("…05.123456+00:00") or a phone time ("…05.123Z") as a
+// number, so the two compare by the moment and not by their spelling.
+function moment(iso: string | undefined): number {
+  if (!iso) return 0;
+  return Date.parse(iso.replace(/(\.\d{3})\d+/, '$1')) || 0;
+}
+
+// Lines from others since the reader last had the chat open, or since they
+// last wrote there themselves, from any device: whoever answers has read.
 export function unreadIn(clubId: string, current: State = state): number {
-  const since = current.seen[clubId] ?? '';
-  return (current.messages[clubId] ?? []).filter((m) => m.userId !== current.userId && m.createdAt > since).length;
+  const lines = current.messages[clubId] ?? [];
+  let since = moment(current.seen[clubId]);
+  for (const line of lines) if (line.userId === current.userId) since = Math.max(since, moment(line.createdAt));
+  return lines.filter((line) => line.userId !== current.userId && moment(line.createdAt) > since).length;
 }
 
 export function markChatSeen(clubId: string) {
-  const last = state.messages[clubId]?.at(-1)?.createdAt ?? '';
-  if (state.seen[clubId] && state.seen[clubId] >= last) return;
+  const last = state.messages[clubId]?.at(-1)?.createdAt;
+  const seen = state.seen[clubId];
+  if (seen && moment(seen) >= moment(last)) return;
   // The server's clock may run ahead of the phone's.
   const now = new Date().toISOString();
-  commit({ ...state, seen: { ...state.seen, [clubId]: last > now ? last : now } });
+  commit({ ...state, seen: { ...state.seen, [clubId]: last && moment(last) > moment(now) ? last : now } });
 }
 
 export async function refreshMessages(clubId: string) {

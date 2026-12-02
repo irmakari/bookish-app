@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { Avatar, Button, Icon, Section, showToast, Text } from '@/components/ui';
+import { Avatar, Button, Icon, Section, Sheet, showToast, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { forYou } from '@/data/discover';
 import { useClubs } from '@/features/club/clubStore';
 import { friendsReading, useFeedState } from '@/features/feed/feedStore';
+import { FinishDateChoice } from '@/features/library/DayPicker';
 import { type Entry, setStatus } from '@/features/library/libraryStore';
 import { addToWishlist, isWished, removeFromWishlist, useWishlist } from '@/features/wishlist/wishlistStore';
 import { successFeedback } from '@/lib/haptics';
@@ -31,9 +32,12 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
     .filter(Boolean)
     .join(' · ');
 
-  const add = (status: Entry['status']) => {
+  // Marking it read asks first when it was finished.
+  const [askingDate, setAskingDate] = useState(false);
+
+  const add = (status: Entry['status'], finishedAt?: string | null) => {
     successFeedback();
-    setStatus(book.id, status);
+    setStatus(book.id, status, finishedAt === undefined ? {} : { finishedAt });
     // On the shelf now, so no longer only wished for.
     removeFromWishlist(book.id);
     onAdded(status);
@@ -115,7 +119,7 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
         <Button label="Okuyacağım" onPress={() => add('tbr')} />
         <View style={styles.actionRow}>
           <Button variant="secondary" label="Okuyorum" onPress={() => add('reading')} style={styles.flex} />
-          <Button variant="secondary" label="Okudum" onPress={() => add('read')} style={styles.flex} />
+          <Button variant="secondary" label="Okudum" onPress={() => setAskingDate(true)} style={styles.flex} />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -130,6 +134,15 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
           </Text>
         </Pressable>
       </View>
+
+      <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title="Ne zaman bitirdin?" subtitle={book.title}>
+        <FinishDateChoice
+          onPick={(date) => {
+            setAskingDate(false);
+            add('read', date);
+          }}
+        />
+      </Sheet>
     </View>
   );
 }

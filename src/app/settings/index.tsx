@@ -1,9 +1,11 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
-import { BackButton, Button, confirm, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Sheet, showToast, Text } from '@/components/ui';
+import { BackButton, confirm, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Sheet, showToast, Text } from '@/components/ui';
 import { deleteAccount, signOut } from '@/features/auth/authApi';
+import { GoodreadsImport } from '@/features/library/GoodreadsImport';
 import { useFeedState } from '@/features/feed/feedStore';
 import { updateProfile, useProfile } from '@/features/profile/profileStore';
 import { allowReminders, remindersSupported, setReminderTime, timeLabel, useReminderTime } from '@/features/reminders/reminders';
@@ -112,19 +114,10 @@ export default function SettingsScreen() {
         </View>
       </ListGroup>
 
+      {/* Only the reminder, which the phone sets itself. Notes and friends'
+          activity get their switches back once there are push notifications
+          to send them; the account already keeps those choices. */}
       <ListGroup title="Bildirimler">
-        <Toggle
-          label="Sayfa notları"
-          detail="Bir arkadaşının notu açıldığında"
-          value={profile.notifications.notes}
-          onChange={(value) => notify('notes', value)}
-        />
-        <Toggle
-          label="Arkadaş etkinliği"
-          detail="Post-it, yorum ve birlikte okuma istekleri"
-          value={profile.notifications.friends}
-          onChange={(value) => notify('friends', value)}
-        />
         <Toggle
           label="Okuma hatırlatıcısı"
           detail="O gün okumadıysan nazik bir dürtme. Mum sönerse ceza yok"
@@ -164,7 +157,7 @@ export default function SettingsScreen() {
       </ListGroup>
 
       <ListGroup title="Bookish">
-        <Row icon="book" label="Sürüm" detail="0.1 · prototip" />
+        <Row icon="book" label="Sürüm" detail={Constants.expoConfig?.version ?? '—'} />
         <Row
           icon="close"
           label="Çıkış yap"
@@ -180,17 +173,7 @@ export default function SettingsScreen() {
       </ListGroup>
 
       <Sheet visible={importing} onClose={() => setImporting(false)} title="Goodreads’ten içe aktar">
-        <Text color="textSecondary">
-          Goodreads’te Hesabım → İçe/Dışa Aktar’dan kütüphaneni CSV olarak indir, sonra buradan seç. Kitapların, puanların
-          ve rafların Bookish rafına dizilir.
-        </Text>
-        <Button
-          label="CSV dosyası seç"
-          onPress={() => {
-            setImporting(false);
-            showToast('İçe aktarma hesap sistemiyle birlikte gelecek');
-          }}
-        />
+        <GoodreadsImport onClose={() => setImporting(false)} />
       </Sheet>
     </Screen>
   );

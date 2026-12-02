@@ -1,19 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { BackButton, Button, Icon, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
+import { BackButton, Button, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { BookPicker, deadlineFrom, DeadlinePicker } from '@/features/club/BookPicker';
-import { clubColors, createClub } from '@/features/club/clubStore';
-import { successFeedback, tapFeedback } from '@/lib/haptics';
+import { createClub } from '@/features/club/clubStore';
+import { successFeedback } from '@/lib/haptics';
 import { useConfirmLeave } from '@/lib/navigation';
-import { radii, spacing, themed } from '@/theme';
+import { spacing, themed } from '@/theme';
 
 export default function NewClubScreen() {
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
-  const [color, setColor] = useState(clubColors[0]);
   const [book, setBook] = useState<Book | null>(null);
   const [days, setDays] = useState<number | null>(30);
   const [saving, setSaving] = useState(false);
@@ -29,7 +28,7 @@ export default function NewClubScreen() {
     if (!book || !ready) return;
     setSaving(true);
     try {
-      const id = await createClub({ name, about, color, book, endsOn: deadlineFrom(days) });
+      const id = await createClub({ name, about, book, endsOn: deadlineFrom(days) });
       successFeedback();
       allowLeave();
       router.replace({ pathname: '/club/[id]', params: { id } });
@@ -54,29 +53,6 @@ export default function NewClubScreen() {
         maxLength={200}
         multiline
       />
-
-      <View style={styles.section}>
-        <Text variant="label" color="textSecondary">
-          Renk
-        </Text>
-        <View style={styles.swatches}>
-          {clubColors.map((option) => (
-            <Pressable
-              key={option}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: option === color }}
-              accessibilityLabel={`Renk ${option}`}
-              onPress={() => {
-                tapFeedback();
-                setColor(option);
-              }}
-              style={[styles.swatch, { backgroundColor: option }]}
-            >
-              {option === color ? <Icon name="check" size={18} color="textOnAccent" strokeWidth={2.25} /> : null}
-            </Pressable>
-          ))}
-        </View>
-      </View>
 
       <View style={styles.section}>
         <Text variant="label" color="textSecondary">
@@ -109,16 +85,5 @@ const styles = themed(() => ({
   },
   section: {
     gap: spacing.sm,
-  },
-  swatches: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  swatch: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 }));

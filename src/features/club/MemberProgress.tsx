@@ -57,7 +57,7 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
                 </Text>
               </View>
               <View style={styles.track}>
-                <View style={[styles.fill, { width: `${share * 100}%`, backgroundColor: club.color }]} />
+                <View style={[styles.fill, { width: `${share * 100}%` }]} />
                 {due !== null && book.pages ? (
                   <View style={[styles.due, { left: `${Math.min(1, due / book.pages) * 100}%` }]} />
                 ) : null}
@@ -70,9 +70,12 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
         );
       })}
       {due ? (
-        <Text variant="caption" color="textMuted">
-          Çizgi: bitiş tarihine yetişmek için bugün olunması gereken sayfa (s. {due})
-        </Text>
+        <View style={styles.legend}>
+          <View style={styles.legendMark} />
+          <Text variant="caption" color="textMuted">
+            Bitişe yetişmek için bugün s. {due}
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -80,7 +83,18 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
 
 const styles = themed(() => ({
   root: {
-    gap: spacing.md,
+    gap: spacing.lg,
+  },
+  legend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  legendMark: {
+    width: 2,
+    height: 12,
+    borderRadius: 1,
+    backgroundColor: colors.borderStrong,
   },
   row: {
     flexDirection: 'row',
@@ -108,6 +122,7 @@ const styles = themed(() => ({
   fill: {
     height: 6,
     borderRadius: radii.pill,
+    backgroundColor: colors.accent,
   },
   due: {
     position: 'absolute',

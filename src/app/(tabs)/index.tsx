@@ -15,6 +15,7 @@ import { useDustyCount } from '@/features/shelf/dustStore';
 import { useFinishedPaintings } from '@/features/year/finishedPaintings';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { PaintingNudge } from '@/features/year/PaintingNudge';
+import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
 
 const filters: (BookStatus | null)[] = [null, 'reading', 'tbr', 'read', 'dnf'];
@@ -39,6 +40,8 @@ const decorKinds: DecorKind[] = [
 ];
 
 export default function ShelfScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   const [filter, setFilter] = useState<BookStatus | null>(null);
   const [lit, setLit] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -96,7 +99,7 @@ export default function ShelfScreen() {
         <EmptyState
           title="Rafın seni bekliyor"
           body="İlk kitabını ekle; sırtı kapağından, kalınlığı sayfa sayısından gelsin."
-          action={{ label: 'Kitap ekle', onPress: () => router.push('/add') }}
+          action={{ label: 'Kitap ekle', onPress: () => router.navigate('/add') }}
         />
       ) : null}
 

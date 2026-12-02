@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon, type IconName, Sheet, Text } from '@/components/ui';
@@ -5,6 +6,7 @@ import { type Book, statusLabel } from '@/data/books';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
+import { FinishDateChoice } from './DayPicker';
 import { type Entry, setStatus } from './libraryStore';
 
 const options: { status: Entry['status']; icon: IconName; detail: string }[] = [
@@ -22,46 +24,66 @@ type StatusSheetProps = {
 };
 
 // Where a book goes on the shelf: reading, to read, read or set aside.
+// Moving a book to read asks next when it was finished.
 export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
   const current = book && book.status !== 'none' ? book.status : null;
+  const [askingDate, setAskingDate] = useState(false);
+  const open = !!book;
+  // Each time it opens it starts at the statuses.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setAskingDate(false);
+  }
+
+  const pick = (status: Entry['status'], finishedAt?: string | null) => {
+    if (!book) return;
+    setStatus(book.id, status, finishedAt === undefined ? {} : { finishedAt });
+    onPicked?.(status);
+    onClose();
+  };
+
   return (
     <Sheet
-      visible={!!book}
+      visible={open}
       onClose={onClose}
-      title={current ? 'Durumu değiştir' : 'Rafına nasıl eklensin?'}
+      title={askingDate ? 'Ne zaman bitirdin?' : current ? 'Durumu değiştir' : 'Rafına nasıl eklensin?'}
       subtitle={book?.title}
     >
-      <View style={styles.list}>
-        {options.map((option) => {
-          const selected = current === option.status;
-          return (
-            <Pressable
-              key={option.status}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              onPress={() => {
-                if (!book) return;
-                tapFeedback();
-                setStatus(book.id, option.status);
-                onPicked?.(option.status);
-                onClose();
-              }}
-              style={({ pressed }) => [styles.row, selected && styles.selected, pressed && styles.pressed]}
-            >
-              <View style={styles.icon}>
-                <Icon name={option.icon} size={20} color={selected ? 'accent' : 'text'} />
-              </View>
-              <View style={styles.text}>
-                <Text variant="bodyStrong">{statusLabel[option.status]}</Text>
-                <Text variant="small" color="textSecondary">
-                  {option.detail}
-                </Text>
-              </View>
-              {selected ? <Icon name="check" size={18} color="accent" strokeWidth={2} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
+      {askingDate ? (
+        <FinishDateChoice onPick={(date) => pick('read', date)} />
+      ) : (
+        <View style={styles.list}>
+          {options.map((option) => {
+            const selected = current === option.status;
+            return (
+              <Pressable
+                key={option.status}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (!book) return;
+                  tapFeedback();
+                  if (option.status === 'read' && !selected) setAskingDate(true);
+                  else pick(option.status);
+                }}
+                style={({ pressed }) => [styles.row, selected && styles.selected, pressed && styles.pressed]}
+              >
+                <View style={styles.icon}>
+                  <Icon name={option.icon} size={20} color={selected ? 'accent' : 'text'} />
+                </View>
+                <View style={styles.text}>
+                  <Text variant="bodyStrong">{statusLabel[option.status]}</Text>
+                  <Text variant="small" color="textSecondary">
+                    {option.detail}
+                  </Text>
+                </View>
+                {selected ? <Icon name="check" size={18} color="accent" strokeWidth={2} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </Sheet>
   );
 }

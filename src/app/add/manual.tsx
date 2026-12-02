@@ -3,12 +3,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { BackButton, Button, Chip, Icon, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
+import { BackButton, Button, Chip, Icon, ListGroup, ListRow, PageHeader, Screen, Sheet, showToast, Text, TextField } from '@/components/ui';
 import { type Book, type BookFormat, catalogue, statusLabel } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { cropCoverPhoto } from '@/features/book/coverCrop';
+import { dayLabel, FinishDateChoice } from '@/features/library/DayPicker';
 import { addCustomBook, type Entry, newId, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { BookSpine } from '@/features/shelf/BookSpine';
+import { todayIso } from '@/lib/dates';
 import { successFeedback } from '@/lib/haptics';
 import { finishFlow, useConfirmLeave } from '@/lib/navigation';
 import { colors, isDarkColor, radii, spacing, themed } from '@/theme';
@@ -34,6 +36,10 @@ export default function ManualAddScreen() {
   const [photoSpine, setPhotoSpine] = useState<string | undefined>(params.spine);
   const [spine, setSpine] = useState(params.spine ?? spines[0]);
   const [status, setStatusValue] = useState<Entry['status']>('tbr');
+  // For a book added as read: the day it was finished, or null if forgotten.
+  const [finishedAt, setFinishedAt] = useState<string | null>(todayIso());
+  const [askingDate, setAskingDate] = useState(false);
+  const finish = status === 'read' ? { finishedAt } : {};
   const [cover, setCover] = useState<string | undefined>(params.coverUri);
   const [tried, setTried] = useState(false);
 
@@ -43,7 +49,8 @@ export default function ManualAddScreen() {
     title: !title.trim() ? 'Kitabın adını yaz' : null,
     author: !author.trim() ? 'Yazarı yaz' : null,
     pages: !pages ? 'Sayfa sayısı rafta kitabın kalınlığını belirler' : pageCount < 1 || pageCount > 5000 ? '1 ile 5000 arası' : null,
-    year: year && (yearNumber < 1000 || yearNumber > 2026) ? 'Geçerli bir yıl yaz' : null,
+    // Next year's books are often printed this year.
+    year: year && (yearNumber < 1000 || yearNumber > new Date().getFullYear() + 1) ? 'Geçerli bir yıl yaz' : null,
   };
   const valid = !Object.values(problems).some(Boolean);
 
@@ -93,7 +100,7 @@ export default function ManualAddScreen() {
     setTried(true);
     if (!valid) return;
     const id = newId('custom');
-    addCustomBook({ ...draft, id }, status);
+    addCustomBook({ ...draft, id }, status, finish);
     successFeedback();
     showToast('Rafına eklendi');
     allowLeave();
@@ -131,7 +138,7 @@ export default function ManualAddScreen() {
             label={library.entries[twin.id] ? 'Rafında · Kitabı aç' : 'Katalogdakini ekle'}
             onPress={() => {
               if (!library.entries[twin.id]) {
-                setStatus(twin.id, status);
+                setStatus(twin.id, status, finish);
                 showToast('Rafına eklendi');
               }
               allowLeave();
@@ -233,7 +240,26 @@ export default function ManualAddScreen() {
         </View>
       </View>
 
+      {status === 'read' ? (
+        <ListGroup>
+          <ListRow
+            leading="calendar"
+            title="Bitirdiğin gün"
+            subtitle={finishedAt ? (finishedAt === todayIso() ? 'Bugün' : dayLabel(finishedAt)) : 'Hatırlamıyorum · yıllık sayılara girmez'}
+            onPress={() => setAskingDate(true)}
+          />
+        </ListGroup>
+      ) : null}
+
       <Button label="Rafıma ekle" onPress={save} />
+      <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title="Ne zaman bitirdin?">
+        <FinishDateChoice
+          onPick={(date) => {
+            setFinishedAt(date);
+            setAskingDate(false);
+          }}
+        />
+      </Sheet>
       {tried && !valid ? (
         <Text variant="caption" color="danger" align="center">
           Eksik bilgileri tamamla

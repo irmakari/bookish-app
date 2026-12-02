@@ -1,6 +1,4 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { router } from 'expo-router';
-import { Fragment } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,9 +13,9 @@ const tabs: Record<string, { icon: IconName; label: string }> = {
   profile: { icon: 'profile', label: 'Profil' },
 };
 
-// Adding a book is the one thing the app is for, so it sits in the middle of
-// the bar as a round button that opens the ways to add one.
-const ADD_AFTER = 'feed';
+// Adding a book is the one thing the app is for, so its tab sits in the
+// middle of the bar as a round button instead of an icon and a label.
+const ADD = 'add';
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -26,46 +24,48 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
       <View style={[contentColumn, styles.items]}>
         {state.routes.map((route, index) => {
-          const tab = tabs[route.name];
-          if (!tab) return null;
           const focused = state.index === index;
-          const tint = focused ? 'text' : 'textMuted';
-
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
           };
 
+          if (route.name === ADD) {
+            return (
+              <View key={route.key} style={styles.item}>
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: focused }}
+                  accessibilityLabel="Kitap ekle"
+                  onPress={() => {
+                    tapFeedback();
+                    onPress();
+                  }}
+                  style={({ pressed }) => [styles.add, (pressed || focused) && styles.addPressed]}
+                >
+                  <Icon name="plus" size={24} color="textOnAccent" strokeWidth={2} />
+                </Pressable>
+              </View>
+            );
+          }
+
+          const tab = tabs[route.name];
+          if (!tab) return null;
+          const tint = focused ? 'text' : 'textMuted';
           return (
-            <Fragment key={route.key}>
-              <Pressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel={tab.label}
-                onPress={onPress}
-                style={styles.item}
-              >
-                <Icon name={tab.icon} size={22} color={tint} strokeWidth={focused ? 1.75 : 1.5} />
-                <Text variant="caption" color={tint} maxFontSizeMultiplier={1.1}>
-                  {tab.label}
-                </Text>
-              </Pressable>
-              {route.name === ADD_AFTER ? (
-                <View style={styles.item}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Kitap ekle"
-                    onPress={() => {
-                      tapFeedback();
-                      router.push('/add');
-                    }}
-                    style={({ pressed }) => [styles.add, pressed && styles.addPressed]}
-                  >
-                    <Icon name="plus" size={24} color="textOnAccent" strokeWidth={2} />
-                  </Pressable>
-                </View>
-              ) : null}
-            </Fragment>
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={tab.label}
+              onPress={onPress}
+              style={styles.item}
+            >
+              <Icon name={tab.icon} size={22} color={tint} strokeWidth={focused ? 1.75 : 1.5} />
+              <Text variant="caption" color={tint} maxFontSizeMultiplier={1.1}>
+                {tab.label}
+              </Text>
+            </Pressable>
           );
         })}
       </View>

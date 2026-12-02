@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { upperTr } from '@/lib/turkish';
 import { type Book, progress } from '@/data/books';
 import { openBook, useOpening } from '@/features/book/openBook';
 import { tapFeedback } from '@/lib/haptics';
@@ -119,7 +120,7 @@ export function BookSpine({
           </Text>
           {author ? (
             <Text numberOfLines={1} style={[styles.author, { color: book.ink }]}>
-              {author}
+              {upperTr(author)}
             </Text>
           ) : null}
         </View>
@@ -260,7 +261,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansStrong,
     fontSize: 7,
     letterSpacing: 0.6,
-    textTransform: 'uppercase',
     opacity: 0.85,
   },
   // A small yellow square stuck across the spine near the top.
