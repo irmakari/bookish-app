@@ -30,20 +30,17 @@ import { closeBook } from '@/features/book/openBook';
 import {
   friendNotesFor,
   isMe,
-  leavePostIt,
   person,
   postitsLeftFor,
   postitsOnBook,
   useFeedState,
 } from '@/features/feed/feedStore';
-import { PostItComposer } from '@/features/feed/PostItComposer';
 import { OpenBookSpread, spreadGeometry } from '@/features/book/OpenBookSpread';
 import { DateSheet, dayLabel } from '@/features/library/DayPicker';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
 import { type Entry, removeFromLibrary, setDates, setRating, touch, useEntry } from '@/features/library/libraryStore';
 import { StatusSheet } from '@/features/library/StatusSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
-import { successFeedback } from '@/lib/haptics';
 import { genitive } from '@/lib/turkish';
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 
@@ -78,7 +75,6 @@ export default function BookScreen() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [editingDate, setEditingDate] = useState<'start' | 'finish' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [writing, setWriting] = useState(false);
   // The open copy being shut where it lies to show its cover ('shut'), or
   // opened again ('open'); null while it simply lies open.
   const [flip, setFlip] = useState<'shut' | 'open' | null>(closed === '1' ? 'shut' : null);
@@ -150,6 +146,8 @@ export default function BookScreen() {
       if (event.translationX > 60 || event.velocityX > 600) scheduleOnRN(goBack);
     });
   const openJournal = () => router.push({ pathname: '/journal/[id]', params: { id: book.id } });
+  // A note for a friend's copy is written on a page of its own.
+  const writePostIt = () => owner && router.push({ pathname: '/postit', params: { to: owner.id, bookId: book.id } });
   const startSession = () => router.push({ pathname: '/session/[id]', params: { id: book.id } });
 
   return (
@@ -212,7 +210,7 @@ export default function BookScreen() {
                   <RNText style={styles.postitText}>{myNote.text}</RNText>
                   <RNText style={styles.postitSign}>— sen, {genitive(owner.name)} rafına</RNText>
                 </View>
-                <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={() => setWriting(true)} style={styles.center} />
+                <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={writePostIt} style={styles.center} />
               </View>
             ) : (
               <ListGroup>
@@ -220,7 +218,7 @@ export default function BookScreen() {
                   leading={<View style={styles.postitMark} />}
                   title="Post-it bırak"
                   subtitle={`${genitive(owner.name)} rafındaki bu kitaba bir not yapıştır`}
-                  onPress={() => setWriting(true)}
+                  onPress={writePostIt}
                 />
               </ListGroup>
             )
@@ -350,21 +348,6 @@ export default function BookScreen() {
             </Section>
           ) : null}
         </Screen>
-
-        {owner && writing ? (
-          <PostItComposer
-            book={book}
-            friendName={owner.name}
-            initial={myNote}
-            onCancel={() => setWriting(false)}
-            onLeave={(text, color) => {
-              leavePostIt({ to: owner.id, bookId: book.id, text, color });
-              successFeedback();
-              setWriting(false);
-              showToast(`Notun ${genitive(owner.name)} rafına yapıştı`);
-            }}
-          />
-        ) : null}
 
         <StatusSheet
           book={statusOpen ? book : null}
