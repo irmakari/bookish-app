@@ -6,6 +6,7 @@ import { BackButton, EmptyState, IconButton, ListRow, PageHeader, Screen, Sectio
 import { currentPeriod, everyRating, inPeriod, type Period, periodLabel, stepPeriod } from '@/data/stats';
 import { BookCover } from '@/features/book/BookCover';
 import { useLibrary } from '@/features/library/libraryStore';
+import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
 
 const kinds: { value: Period['kind']; label: string }[] = [
@@ -17,6 +18,8 @@ const kinds: { value: Period['kind']; label: string }[] = [
 // Every book the reader gave stars to, for a month, a year or all time,
 // gathered under how many stars it got.
 export default function RatingsScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   useLibrary();
   const [period, setPeriod] = useState<Period>(currentPeriod('month'));
   const rated = everyRating().filter((item) => inPeriod(item.date, period));

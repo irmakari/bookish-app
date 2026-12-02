@@ -1,11 +1,17 @@
 import { libraryState, myBooks } from '@/features/library/libraryStore';
-import { todayIso } from '@/lib/dates';
+import { currentDay, onDayChange } from '@/lib/today';
 
 import { type Book, bookById } from './books';
 
-// Today, in the phone's time zone. Read once when the app starts.
-export const TODAY = todayIso();
-export const YEAR = Number(TODAY.slice(0, 4));
+// Today and this year, in the phone's time zone. Kept current when the day
+// turns over (see lib/today); screens that show them call useToday() so
+// they draw again then.
+export let TODAY = currentDay();
+export let YEAR = Number(TODAY.slice(0, 4));
+onDayChange(() => {
+  TODAY = currentDay();
+  YEAR = Number(TODAY.slice(0, 4));
+});
 
 export type Session = { date: string; book: Book; pages: number; minutes: number };
 export type Finish = { date: string; book: Book };
@@ -27,13 +33,14 @@ export function allSessions(): Session[] {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// Books finished this year, from the dates on the reader's shelf.
+// Every dated finish on the reader's shelf, any year. A book marked read
+// without a date is on the shelf but in no year.
 export function allFinishes(): Finish[] {
   const { entries } = libraryState();
   return Object.entries(entries)
     .filter(([, entry]) => entry.status === 'read' && entry.finishedAt)
     .map(([id, entry]) => ({ date: entry.finishedAt as string, book: bookById(id) as Book }))
-    .filter((finish) => !!finish.book && finish.date.startsWith(String(YEAR)))
+    .filter((finish) => !!finish.book)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -69,6 +76,8 @@ export function weekday(date: string): number {
 export type Day = {
   date: string;
   sessions: Session[];
+  // Every book finished that day; `finished` is the first, shown as the stamp.
+  finishes: Book[];
   finished: Book | null;
   pages: number;
 };
@@ -80,10 +89,12 @@ export function daysOfMonth(year: number, month: number): Day[] {
   return Array.from({ length: count }, (_, index) => {
     const date = iso(new Date(Date.UTC(year, month, index + 1)));
     const own = sessions.filter((session) => session.date === date);
+    const done = finishes.filter((finish) => finish.date === date).map((finish) => finish.book);
     return {
       date,
       sessions: own,
-      finished: finishes.find((finish) => finish.date === date)?.book ?? null,
+      finishes: done,
+      finished: done[0] ?? null,
       pages: own.reduce((sum, session) => sum + session.pages, 0),
     };
   });
@@ -108,7 +119,7 @@ export function progressOn(book: Book, date: string): number {
 // The different books touched on a day.
 export function booksOn(day: Day): number {
   const ids = new Set(day.sessions.map((session) => session.book.id));
-  if (day.finished) ids.add(day.finished.id);
+  day.finishes.forEach((book) => ids.add(book.id));
   return ids.size;
 }
 
@@ -129,7 +140,7 @@ export function monthStats(year: number, month: number) {
     longest = Math.max(longest, run);
   }
   return {
-    finished: days.filter((day) => day.finished).map((day) => ({ date: day.date, book: day.finished as Book })),
+    finished: days.flatMap((day) => day.finishes.map((book) => ({ date: day.date, book }))),
     pages: days.reduce((sum, day) => sum + day.pages, 0),
     readingDays: reading.length,
     longestRun: longest,
@@ -149,11 +160,17 @@ export function currentStreak(): number {
   return streak;
 }
 
+// The year Wrapped tells by default: this one, except in January, when last
+// year's story is the one people look back on and share.
+export function wrappedYear(): number {
+  return TODAY.slice(5, 7) === '01' ? YEAR - 1 : YEAR;
+}
+
 // Everything the year-end story is told from. Plain numbers only: every
 // sentence in Wrapped is a fixed template filled with these.
-export function yearInBooks() {
-  const year = allSessions().filter((session) => session.date.startsWith(String(YEAR)));
-  const finished = allFinishes().filter((finish) => finish.date.startsWith(String(YEAR)));
+export function yearInBooks(target: number = YEAR) {
+  const year = allSessions().filter((session) => session.date.startsWith(String(target)));
+  const finished = allFinishes().filter((finish) => finish.date.startsWith(String(target)));
   const pages = year.reduce((sum, session) => sum + session.pages, 0);
   const minutes = year.reduce((sum, session) => sum + session.minutes, 0);
 
@@ -162,12 +179,13 @@ export function yearInBooks() {
       .filter((session) => Number(session.date.slice(5, 7)) === month + 1)
       .reduce((sum, session) => sum + session.pages, 0),
   );
-  const topMonth = byMonth.indexOf(Math.max(...byMonth));
+  // None when nothing was logged, rather than January by default.
+  const topMonth = Math.max(...byMonth) > 0 ? byMonth.indexOf(Math.max(...byMonth)) : null;
 
   const byWeekday = weekdayNames.map((_, index) =>
     year.filter((session) => weekday(session.date) === index).reduce((sum, session) => sum + session.pages, 0),
   );
-  const topWeekday = byWeekday.indexOf(Math.max(...byWeekday));
+  const topWeekday = Math.max(...byWeekday) > 0 ? byWeekday.indexOf(Math.max(...byWeekday)) : null;
 
   const authors = new Map<string, number>();
   finished.forEach((finish) => authors.set(finish.book.author, (authors.get(finish.book.author) ?? 0) + 1));

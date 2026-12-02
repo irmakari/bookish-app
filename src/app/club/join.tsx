@@ -88,7 +88,7 @@ export default function JoinClubScreen() {
 
       {club ? (
         <Card style={styles.card}>
-          <View style={[styles.band, { backgroundColor: club.color }]} />
+          <View style={styles.band} />
           <View style={styles.cardBody}>
             <Text variant="heading">{club.name}</Text>
             {club.about ? <Text color="textSecondary">{club.about}</Text> : null}
@@ -142,6 +142,7 @@ const styles = themed(() => ({
     left: 0,
     right: 0,
     height: 8,
+    backgroundColor: colors.accent,
   },
   cardBody: {
     gap: spacing.sm,

@@ -7,6 +7,7 @@ import {
   Avatar,
   BackButton,
   Button,
+  Card,
   confirm,
   EmptyState,
   Icon,
@@ -167,26 +168,38 @@ export default function ClubScreen() {
         <Button label="Davet linkini paylaş" onPress={() => invite(club)} />
       </Sheet>
 
+      <View style={styles.rule} />
+
       {clubBook && book ? (
         <Section title="Şu an okuyoruz" note={left || undefined}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Kitabın sayfasını açar"
-            onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
-            style={({ pressed }) => [styles.book, pressed && styles.pressed]}
-          >
-            <BookCover book={book} width={84} />
-            <View style={styles.bookText}>
-              <Text variant="bookTitle" numberOfLines={2}>
-                {book.title}
-              </Text>
-              <Text color="textSecondary">{book.author}</Text>
-              <Text variant="small" color="textMuted">
-                {book.pages} sayfa
-              </Text>
+          <Card outline padded={false} style={styles.bookCard}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Kitabın sayfasını açar"
+              onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
+              style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+            >
+              <BookCover book={book} width={64} />
+              <View style={styles.bookText}>
+                <Text variant="bookTitleSmall" numberOfLines={2} style={styles.bookTitle}>
+                  {book.title}
+                </Text>
+                <Text variant="small" color="textSecondary" numberOfLines={1}>
+                  {book.author}
+                </Text>
+                <Text variant="caption" color="textMuted">
+                  {book.pages} sayfa
+                </Text>
+              </View>
+              <Icon name="chevronRight" size={18} color="textMuted" />
+            </Pressable>
+
+            <View style={styles.cardRule} />
+
+            <View style={styles.members}>
+              <MemberProgress club={club} clubBook={clubBook} book={book} />
             </View>
-            <Icon name="chevronRight" size={18} color="textMuted" />
-          </Pressable>
+          </Card>
 
           {needsShelving ? (
             <View style={styles.shelve}>
@@ -203,10 +216,6 @@ export default function ClubScreen() {
               />
             </View>
           ) : null}
-
-          <View style={styles.members}>
-            <MemberProgress club={club} clubBook={clubBook} book={book} />
-          </View>
         </Section>
       ) : (
         <Section title="Şu an okuyoruz">
@@ -391,20 +400,36 @@ const styles = themed(() => ({
   code: {
     letterSpacing: 6,
   },
+  // The book and everyone's place in it, one block on the page.
+  bookCard: {
+    overflow: 'hidden',
+  },
   book: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
+    padding: spacing.lg,
   },
   bookText: {
     flex: 1,
-    gap: spacing.xs,
+    gap: 2,
+  },
+  bookTitle: {
+    fontSize: 19,
+    lineHeight: 24,
+  },
+  cardRule: {
+    height: 1,
+    marginHorizontal: spacing.lg,
+    backgroundColor: colors.border,
   },
   pressed: {
     opacity: 0.7,
   },
   members: {
-    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
   },
   shelve: {
     gap: spacing.md,

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { UpperText } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { buildJournal, PAGE_RATIO } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
@@ -41,7 +42,7 @@ export function TitlePage({ book, width, ownerName }: { book: Book; width: numbe
   return (
     <View style={[styles.title, { width, height: width * PAGE_RATIO, borderLeftColor: book.spine, padding: 14 * u }]}>
       <View style={styles.titleTop}>
-        <Text style={[styles.eyebrow, { fontSize: 7.5 * u }]}>Bu kitap</Text>
+        <UpperText style={[styles.eyebrow, { fontSize: 7.5 * u }]}>Bu kitap</UpperText>
         <Text style={[styles.bookTitle, { fontSize: titleSize, lineHeight: titleSize * 1.24 }]} numberOfLines={4}>
           {book.title}
         </Text>
@@ -52,7 +53,7 @@ export function TitlePage({ book, width, ownerName }: { book: Book; width: numbe
       <View style={[styles.rule, { marginVertical: 10 * u }]} />
       {/* A bookplate: whose book this is, written by hand. */}
       <View style={{ gap: 2 * u }}>
-        <Text style={[styles.eyebrow, { fontSize: 7 * u }]}>Ex libris</Text>
+        <Text style={[styles.eyebrow, { fontSize: 7 * u }]}>EX LIBRIS</Text>
         <Text style={[styles.hand, { fontSize: 19 * u }]}>{ownerName ?? profile.name}</Text>
       </View>
       <Text style={[styles.brand, { fontSize: 14 * u }]}>bookish</Text>
@@ -144,7 +145,6 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: fonts.sansStrong,
     letterSpacing: 1.2,
-    textTransform: 'uppercase',
     color: '#8A908B',
   },
   bookTitle: {

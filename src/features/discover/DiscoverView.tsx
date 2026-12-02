@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { ListRow, SearchField, Section, SectionHeader, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
-import { cityThisWeek, classics, forYou, search } from '@/data/discover';
+import { classics, forYou, search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
 import { readingWithFriends, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
@@ -106,36 +106,6 @@ export function DiscoverView() {
 
           <View style={styles.section}>
             <View>
-              <SectionHeader title="İstanbul’da bu hafta" subtitle="Şehrindeki okurların en çok okuduğu kitaplar" />
-            </View>
-            <View style={styles.ranked}>
-              {cityThisWeek.map((entry, index) => (
-                <ListRow
-                  key={entry.book.id}
-                  bare
-                  onPress={() => open(entry.book)}
-                  leading={
-                    <View style={styles.rankLead}>
-                      <Text variant="bookTitleSmall" color="textSecondary" align="center" style={styles.rank}>
-                        {index + 1}
-                      </Text>
-                      <BookCover book={entry.book} width={40} />
-                    </View>
-                  }
-                  title={entry.book.title}
-                  subtitle={`${entry.book.author} · ${entry.readers.toLocaleString('tr-TR')} okur`}
-                  trailing={
-                    <Text variant="label" color={entry.change > 0 ? 'accent' : 'textMuted'}>
-                      {entry.change > 0 ? `↑${entry.change}` : entry.change < 0 ? `↓${-entry.change}` : '–'}
-                    </Text>
-                  }
-                />
-              ))}
-            </View>
-          </View>
-
-          <View style={styles.section}>
-            <View>
               <SectionHeader title="Türk edebiyatının klasikleri" subtitle="Editörün rafından" />
             </View>
             <View style={styles.editorShelf}>
@@ -217,18 +187,6 @@ const styles = themed(() => ({
   },
   faceOverlap: {
     marginLeft: -8,
-  },
-  ranked: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  rankLead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  rank: {
-    width: 22,
   },
   editorShelf: {
     paddingHorizontal: spacing.lg,

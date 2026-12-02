@@ -1,7 +1,13 @@
-import { type ReactNode, useEffect } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -23,18 +29,37 @@ type SheetProps = {
 const DISMISS_DISTANCE = 110;
 const DISMISS_VELOCITY = 900;
 
+const OPEN = { duration: 320, easing: Easing.out(Easing.cubic) };
+const CLOSE = { duration: 220, easing: Easing.in(Easing.cubic) };
+
 // A page that rises from the bottom over the current screen, for short
 // tasks: picking a status, writing a note. Tapping above it, or pulling it
-// down by its top, closes it.
+// down by its top, closes it. The dimming behind it fades in where it is,
+// while only the sheet itself rises.
 export function Sheet({ visible, onClose, title, subtitle, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
+  const screen = useWindowDimensions();
   const drag = useSharedValue(0);
+  // 0 out of sight, 1 fully up.
+  const shown = useSharedValue(0);
+  // Kept on screen after `visible` turns off, until it has slid away.
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
 
-  // Each time it opens it starts in place, wherever the last pull left it.
   useEffect(() => {
-    if (visible) drag.set(0);
-  }, [visible, drag]);
+    if (visible) {
+      // Each time it opens it starts in place, wherever the last pull left it.
+      drag.set(0);
+      shown.set(withTiming(1, OPEN));
+    } else {
+      shown.set(
+        withTiming(0, CLOSE, (finished) => {
+          if (finished) scheduleOnRN(setMounted, false);
+        }),
+      );
+    }
+  }, [visible, drag, shown]);
 
   const pull = Gesture.Pan()
     .activeOffsetY(8)
@@ -49,16 +74,20 @@ export function Sheet({ visible, onClose, title, subtitle, children }: SheetProp
       }
     });
 
-  const follow = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
+  const follow = useAnimatedStyle(() => ({
+    transform: [{ translateY: drag.value + (1 - shown.value) * screen.height }],
+  }));
+  const dim = useAnimatedStyle(() => ({ opacity: shown.value }));
 
   // Above the keyboard the home indicator's room is not needed.
   const bottom = keyboard ? spacing.lg : Math.max(insets.bottom, spacing.lg) + spacing.sm;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <GestureHandlerRootView style={styles.fill}>
+        <Animated.View pointerEvents="none" style={[styles.scrim, dim]} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-          <Pressable accessibilityLabel="Kapat" style={styles.scrim} onPress={onClose} />
+          <Pressable accessibilityLabel="Kapat" style={styles.tapOut} onPress={onClose} />
           <Animated.View style={[styles.sheet, { paddingBottom: bottom }, follow]}>
             <GestureDetector gesture={pull}>
               <View style={styles.handle}>
@@ -106,6 +135,14 @@ const styles = themed(() => ({
     right: 0,
     bottom: 0,
     backgroundColor: 'rgba(20,14,10,0.45)',
+  },
+  // Above the sheet: a tap here closes it.
+  tapOut: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   sheet: {
     maxHeight: '90%',

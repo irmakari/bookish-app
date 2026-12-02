@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Button, Card, CardHeader, Icon, IconButton, Screen, StarRating, StatTile, Text } from '@/components/ui';
-import { daysOfMonth, mainBook, monthNames, monthStats, TODAY, weekday, YEAR, yearInBooks } from '@/data/readingLog';
+import { daysOfMonth, mainBook, monthNames, monthStats, TODAY, weekday, wrappedYear, YEAR, yearInBooks } from '@/data/readingLog';
 import { everyRating } from '@/data/stats';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
@@ -15,13 +15,20 @@ import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { usePaintings } from '@/features/year/paintingChoice';
 import { StampShelf } from '@/features/stats/StampShelf';
 import { WeekCandles } from '@/features/year/WeekCandles';
+import { inYear } from '@/lib/turkish';
+import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
 export default function ProfileScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   const profile = useProfile();
   const social = useFeedState();
   const library = useLibrary();
   const year = yearInBooks();
+  // In January the card offers last year's story.
+  const storyYear = wrappedYear();
+  const story = storyYear === YEAR ? year : yearInBooks(storyYear);
   const GOAL = profile.goal;
   const done = Math.min(1, year.finished.length / GOAL);
   const quotes = Object.entries(library.entries)
@@ -66,7 +73,7 @@ export default function ProfileScreen() {
         style={({ pressed }) => [styles.statsLink, pressed && styles.pressed]}
       >
         <View style={styles.stats}>
-          <StatTile value={String(year.finished.length)} label={`${YEAR}'da bitirdiğin`} />
+          <StatTile value={String(year.finished.length)} label={`${inYear(YEAR)} bitirdiğin`} />
           <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa" />
         </View>
         <View style={styles.statsMore}>
@@ -98,7 +105,7 @@ export default function ProfileScreen() {
         style={({ pressed }) => [styles.wrapped, pressed && styles.pressed]}
       >
         <View style={styles.wrappedSpines}>
-          {year.palette.map((book, index) => (
+          {story.palette.map((book, index) => (
             <View
               key={book.id}
               style={{
@@ -112,14 +119,16 @@ export default function ProfileScreen() {
           ))}
         </View>
         <Text variant="eyebrow" color="heroActionText" style={styles.dim}>
-          Yılın özeti hazır
+          {story.finished.length ? 'Yılın özeti hazır' : 'Yılın özeti'}
         </Text>
         <Text variant="bookTitle" color="heroActionText">
-          {YEAR} Wrapped
+          {storyYear} Wrapped
         </Text>
         <View style={styles.wrappedRow}>
           <Text variant="small" color="heroActionText" style={styles.dim}>
-            {year.finished.length ? `${year.finished.length} kitap, ${year.hours} saat, bir yıl` : 'İlk kitabını bitirince dolmaya başlar'}
+            {story.finished.length
+              ? `${story.finished.length} kitap${story.hours ? `, ${story.hours} saat` : ''}, bir yıl`
+              : 'İlk kitabını bitirince dolmaya başlar'}
           </Text>
           <View style={styles.wrappedGo}>
             <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
@@ -160,7 +169,9 @@ export default function ProfileScreen() {
           <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
         </View>
         <Text variant="small" color="textSecondary">
-          Yıl bitmeden {Math.max(0, GOAL - year.finished.length)} kitap daha. Acele yok.
+          {year.finished.length >= GOAL
+            ? 'Hedefini tamamladın. Bundan sonrası armağan.'
+            : `Yıl bitmeden ${GOAL - year.finished.length} kitap daha. Acele yok.`}
         </Text>
       </Card>
 
@@ -200,8 +211,9 @@ export default function ProfileScreen() {
   );
 }
 
-const THIS_YEAR = Number(TODAY.slice(0, 4));
-const THIS_MONTH = Number(TODAY.slice(5, 7)) - 1;
+// This month, read when drawn so it follows the day.
+const thisYear = () => Number(TODAY.slice(0, 4));
+const thisMonth = () => Number(TODAY.slice(5, 7)) - 1;
 
 // The books the reader gave stars to, best first, as a row of covers.
 function RatingsCard() {
@@ -236,8 +248,8 @@ function RatingsCard() {
 // This month's painting, as far as it has got.
 function PaintingCard() {
   const [width, setWidth] = useState(0);
-  const painting = usePaintings()(THIS_YEAR, THIS_MONTH);
-  const days = daysOfMonth(THIS_YEAR, THIS_MONTH);
+  const painting = usePaintings()(thisYear(), thisMonth());
+  const days = daysOfMonth(thisYear(), thisMonth());
   const painted = days.filter((day) => day.sessions.length > 0).length;
   return (
     <Card onPress={() => router.push('/painting')} style={styles.half}>
@@ -253,7 +265,7 @@ function PaintingCard() {
 
 // The books finished this month, fanned like pinned photos.
 function BoardCard() {
-  const { finished } = monthStats(THIS_YEAR, THIS_MONTH);
+  const { finished } = monthStats(thisYear(), thisMonth());
   return (
     <Card onPress={() => router.push('/board')} style={styles.half}>
       <CardHeader kicker="Okuma panosu" title={`${finished.length} kitap`} />

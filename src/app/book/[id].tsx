@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text as RNText, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -23,7 +24,6 @@ import {
   Text,
 } from '@/components/ui';
 import { bookById, progress, statusLabel } from '@/data/books';
-import { shortDate } from '@/data/readingLog';
 import { BookFlip } from '@/features/book/BookFlip';
 import { BookAbout, BookPreview } from '@/features/book/BookPreview';
 import { closeBook } from '@/features/book/openBook';
@@ -38,13 +38,24 @@ import {
 } from '@/features/feed/feedStore';
 import { PostItComposer } from '@/features/feed/PostItComposer';
 import { OpenBookSpread, spreadGeometry } from '@/features/book/OpenBookSpread';
+import { DateSheet, dayLabel } from '@/features/library/DayPicker';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
-import { type Entry, removeFromLibrary, setRating, touch, useEntry } from '@/features/library/libraryStore';
+import { type Entry, removeFromLibrary, setDates, setRating, touch, useEntry } from '@/features/library/libraryStore';
 import { StatusSheet } from '@/features/library/StatusSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
 import { successFeedback } from '@/lib/haptics';
 import { genitive } from '@/lib/turkish';
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
+
+// A book just put on the shelf from its preview: the shut copy rises into
+// place, waits a moment, then its cover swings open on the reader's pages.
+// (Not a layout animation: on the web those leave the view positioned
+// absolutely once done, out of the page's flow.)
+const ARRIVE = { duration: 420, easing: Easing.out(Easing.cubic) };
+// How long the shut book is shown before it opens.
+const OPEN_AFTER = 700;
+// What follows the open book comes in once it has.
+const SETTLE = FadeInDown.delay(OPEN_AFTER + 450).duration(380);
 
 export default function BookScreen() {
   // `closed`: show the book shut, cover up, until the reader opens it (as
@@ -65,6 +76,7 @@ export default function BookScreen() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [pageOpen, setPageOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [editingDate, setEditingDate] = useState<'start' | 'finish' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   // The open copy being shut where it lies to show its cover ('shut'), or
@@ -72,10 +84,23 @@ export default function BookScreen() {
   const [flip, setFlip] = useState<'shut' | 'open' | null>(closed === '1' ? 'shut' : null);
   // Only the first shut is already in place; any later one is animated.
   const [startShut, setStartShut] = useState(closed === '1');
+  // Put on the shelf from the preview just now; see ARRIVE.
+  const [arriving, setArriving] = useState(false);
+  // 0 just appeared, 1 in place.
+  const arrival = useSharedValue(1);
+  const arrive = useAnimatedStyle(() => ({
+    opacity: arrival.value,
+    transform: [{ translateY: (1 - arrival.value) * 24 }, { scale: 0.92 + 0.08 * arrival.value }],
+  }));
   const flipDone = useCallback(() => {
     setFlip(null);
     setStartShut(false);
   }, []);
+  useEffect(() => {
+    if (!arriving) return;
+    const timer = setTimeout(() => setFlip('open'), OPEN_AFTER);
+    return () => clearTimeout(timer);
+  }, [arriving]);
   // Opened from someone else's shelf: the reader can stick a note on it.
   const owner = friendId && !isMe(friendId) ? person(friendId) : undefined;
 
@@ -138,7 +163,7 @@ export default function BookScreen() {
               {owned ? <IconButton plain icon="more" label="Diğer" onPress={() => setMenuOpen(true)} /> : null}
             </View>
             {preview ? null : (
-              <View style={styles.spreadWrap}>
+              <Animated.View style={[styles.spreadWrap, arrive]}>
                 {flip ? (
                   <BookFlip
                     book={book}
@@ -160,16 +185,22 @@ export default function BookScreen() {
                     ownerName={owner?.name}
                   />
                 )}
-              </View>
+              </Animated.View>
             )}
           </View>
 
           {preview ? (
             <BookPreview
               book={book}
-              onAdded={(status) =>
-                showToast(status === 'read' ? 'Okudum rafına geçti. Puan vermeyi unutma' : 'Rafına eklendi')
-              }
+              onAdded={(status) => {
+                showToast(status === 'read' ? 'Okudum rafına geçti. Puan vermeyi unutma' : 'Rafına eklendi');
+                // The copy arrives shut and opens itself.
+                setStartShut(true);
+                setFlip('shut');
+                setArriving(true);
+                arrival.set(0);
+                arrival.set(withTiming(1, ARRIVE));
+              }}
             />
           ) : null}
 
@@ -196,7 +227,7 @@ export default function BookScreen() {
           ) : null}
 
           {owned ? (
-            <View style={styles.statusBlock}>
+            <Animated.View entering={arriving ? SETTLE : undefined} style={styles.statusBlock}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityHint="Durumu değiştir"
@@ -216,40 +247,44 @@ export default function BookScreen() {
                   </Text>
                 </View>
               ) : null}
-            </View>
+            </Animated.View>
           ) : preview ? null : (
             <Button variant="secondary" label="Rafıma ekle" onPress={() => setStatusOpen(true)} />
           )}
 
           {owned && (book.status === 'reading' || book.status === 'dnf') ? (
-            <Card style={styles.progressCard}>
-              <View style={styles.progressHead}>
-                <Text variant="eyebrow" color="textSecondary">
-                  {book.status === 'dnf' ? 'Bıraktığın yer' : 'İlerleme'}
+            <Animated.View entering={arriving ? SETTLE : undefined}>
+              <Card style={styles.progressCard}>
+                <View style={styles.progressHead}>
+                  <Text variant="eyebrow" color="textSecondary">
+                    {book.status === 'dnf' ? 'Bıraktığın yer' : 'İlerleme'}
+                  </Text>
+                  <Text variant="label" color="textSecondary">
+                    %{Math.round(read * 100)}
+                  </Text>
+                </View>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${Math.round(read * 100)}%` }]} />
+                </View>
+                <Text variant="small" color="textSecondary">
+                  Sayfa {currentPage} / {book.pages} · {book.pages - currentPage} sayfa kaldı
                 </Text>
-                <Text variant="label" color="textSecondary">
-                  %{Math.round(read * 100)}
-                </Text>
-              </View>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${Math.round(read * 100)}%` }]} />
-              </View>
-              <Text variant="small" color="textSecondary">
-                Sayfa {currentPage} / {book.pages} · {book.pages - currentPage} sayfa kaldı
-              </Text>
-              <View style={styles.progressActions}>
-                <Button
-                  label={book.status === 'dnf' ? 'Devam et' : 'Okumaya başla'}
-                  onPress={startSession}
-                  style={styles.flex}
-                />
-                <Button variant="secondary" label="Sayfa gir" onPress={() => setPageOpen(true)} style={styles.pageButton} />
-              </View>
-            </Card>
+                <View style={styles.progressActions}>
+                  <Button
+                    label={book.status === 'dnf' || currentPage > 0 ? 'Okumaya devam et' : 'Okumaya başla'}
+                    onPress={startSession}
+                    style={styles.flex}
+                  />
+                  <Button variant="secondary" label="Sayfa gir" onPress={() => setPageOpen(true)} style={styles.pageButton} />
+                </View>
+              </Card>
+            </Animated.View>
           ) : null}
 
           {owned && book.status === 'tbr' ? (
-            <Button variant="secondary" label="Okumaya başla" onPress={startSession} />
+            <Animated.View entering={arriving ? SETTLE : undefined}>
+              <Button variant="secondary" label="Okumaya başla" onPress={startSession} />
+            </Animated.View>
           ) : null}
 
           {/* The preview already says these under the title. */}
@@ -266,17 +301,13 @@ export default function BookScreen() {
           {entry ? (
             <View style={styles.dates}>
               <Text variant="small" color="textSecondary">
-                Rafına eklendi: {shortDate(entry.addedAt)}
+                Rafına eklendi: {dayLabel(entry.addedAt)}
               </Text>
-              {entry.startedAt ? (
-                <Text variant="small" color="textSecondary">
-                  Başladın: {shortDate(entry.startedAt)}
-                </Text>
+              {entry.status !== 'tbr' ? (
+                <DateLine label="Başladın" value={entry.startedAt} empty="Başladığın günü ekle" onPress={() => setEditingDate('start')} />
               ) : null}
-              {entry.finishedAt ? (
-                <Text variant="small" color="textSecondary">
-                  Bitirdin: {shortDate(entry.finishedAt)}
-                </Text>
+              {entry.status === 'read' ? (
+                <DateLine label="Bitirdin" value={entry.finishedAt} empty="Bitirdiğin günü ekle" onPress={() => setEditingDate('finish')} />
               ) : null}
             </View>
           ) : null}
@@ -346,6 +377,37 @@ export default function BookScreen() {
         />
         <PageSheet book={book} visible={pageOpen} onClose={() => setPageOpen(false)} onFinished={() => setFinishOpen(true)} />
         <FinishSheet book={book} visible={finishOpen} onClose={() => setFinishOpen(false)} />
+        <DateSheet
+          visible={editingDate === 'start'}
+          onClose={() => setEditingDate(null)}
+          title="Ne zaman başladın?"
+          value={entry?.startedAt ?? null}
+          max={entry?.finishedAt}
+          onSave={(date) => {
+            setDates(book.id, { startedAt: date });
+            setEditingDate(null);
+          }}
+          onClear={() => {
+            setDates(book.id, { startedAt: null });
+            setEditingDate(null);
+          }}
+        />
+        <DateSheet
+          visible={editingDate === 'finish'}
+          onClose={() => setEditingDate(null)}
+          title="Ne zaman bitirdin?"
+          value={entry?.finishedAt ?? null}
+          min={entry?.startedAt}
+          onSave={(date) => {
+            setDates(book.id, { finishedAt: date });
+            setEditingDate(null);
+          }}
+          clearLabel="Hatırlamıyorum, tarihi kaldır"
+          onClear={() => {
+            setDates(book.id, { finishedAt: null });
+            setEditingDate(null);
+          }}
+        />
         <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={book.title}>
           <ListGroup>
             <ListRow
@@ -401,6 +463,31 @@ function journalSummary(entry: Entry | undefined): string {
     entry.stickers?.length ? `${entry.stickers.length} çıkartma` : '',
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'Henüz boş. Not, alıntı ve fotoğraflarını buraya yapıştır';
+}
+
+// One of the book's dates, which can be corrected, or a prompt to add it.
+function DateLine({ label, value, empty, onPress }: { label: string; value?: string; empty: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}: ${dayLabel(value)}` : empty}
+      accessibilityHint="Tarihi değiştir"
+      onPress={onPress}
+      hitSlop={spacing.xs}
+      style={({ pressed }) => [styles.dateLine, pressed && styles.pressed]}
+    >
+      {value ? (
+        <Text variant="small" color="textSecondary">
+          {label}: {dayLabel(value)}
+        </Text>
+      ) : (
+        <Text variant="small" color="accent">
+          {empty}
+        </Text>
+      )}
+      <Icon name="edit" size={12} color={value ? 'textMuted' : 'accent'} />
+    </Pressable>
+  );
 }
 
 function Fact({ label, value, divided = false }: { label: string; value: string; divided?: boolean }) {
@@ -519,6 +606,12 @@ const styles = themed(() => ({
     gap: 2,
     marginTop: -spacing.md,
     alignItems: 'center',
+  },
+  dateLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: 2,
   },
   postit: {
     alignSelf: 'center',

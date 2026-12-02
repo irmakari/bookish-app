@@ -6,11 +6,15 @@ import { BackButton, IconButton, PageHeader, Screen, StatTile, Text } from '@/co
 import { type Day, monthNames, monthStats, shortDate } from '@/data/readingLog';
 import { MonthCalendar } from '@/features/year/MonthCalendar';
 import { useMonthStepper } from '@/features/year/useMonthStepper';
+import { todayIso } from '@/lib/dates';
+import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
 
 // The month day by day: what was read on each, and the month's numbers.
 // Its painting and its board have pages of their own.
 export default function CalendarScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   const { year, month, atToday, step } = useMonthStepper();
   const [day, setDay] = useState<Day | null>(null);
   // Older links asked for the painting here; it lives on its own page now.
@@ -55,29 +59,46 @@ export default function CalendarScreen() {
   );
 }
 
-// What was read on the tapped day.
+// What was read and finished on the tapped day.
 function DayNote({ day }: { day: Day }) {
+  const read = new Set(day.sessions.map((session) => session.book.id));
+  // Books finished that day without a session logged for them.
+  const finishedOnly = day.finishes.filter((book) => !read.has(book.id));
+  const done = new Set(day.finishes.map((book) => book.id));
+  const isToday = day.date === todayIso();
   return (
     <View style={styles.note}>
       <Text variant="hand" color="textSecondary">
         {shortDate(day.date)}
       </Text>
-      {day.sessions.length === 0 ? (
-        <Text color="textSecondary">Bu gün okuma yok. Mum söndü ama ceza yok.</Text>
-      ) : (
-        day.sessions.map((session) => (
-          <View key={session.book.id} style={styles.noteRow}>
-            <View style={[styles.swatch, { backgroundColor: session.book.spine }]} />
-            <View style={styles.noteText}>
-              <Text variant="bookTitleSmall">{session.book.title}</Text>
-              <Text variant="small" color="textSecondary">
-                {session.pages} sayfa · {session.minutes} dk
-                {day.finished?.id === session.book.id ? ' · bitirdin 🎉' : ''}
-              </Text>
-            </View>
+      {day.sessions.length === 0 && finishedOnly.length === 0 ? (
+        <Text color="textSecondary">
+          {isToday ? 'Bugün henüz okuma yok. Gün bitmedi.' : 'Bu tarihte okuma yok. Mum söndü ama ceza yok.'}
+        </Text>
+      ) : null}
+      {day.sessions.map((session, index) => (
+        <View key={`${session.book.id}-${index}`} style={styles.noteRow}>
+          <View style={[styles.swatch, { backgroundColor: session.book.spine }]} />
+          <View style={styles.noteText}>
+            <Text variant="bookTitleSmall">{session.book.title}</Text>
+            <Text variant="small" color="textSecondary">
+              {session.pages} sayfa · {session.minutes} dk
+              {done.has(session.book.id) ? ' · bitirdin 🎉' : ''}
+            </Text>
           </View>
-        ))
-      )}
+        </View>
+      ))}
+      {finishedOnly.map((book) => (
+        <View key={`finished-${book.id}`} style={styles.noteRow}>
+          <View style={[styles.swatch, { backgroundColor: book.spine }]} />
+          <View style={styles.noteText}>
+            <Text variant="bookTitleSmall">{book.title}</Text>
+            <Text variant="small" color="textSecondary">
+              bitirdin 🎉
+            </Text>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

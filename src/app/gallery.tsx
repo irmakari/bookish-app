@@ -4,15 +4,17 @@ import { allSessions, daysOfMonth, monthNames, TODAY, YEAR } from '@/data/readin
 import { useLibrary } from '@/features/library/libraryStore';
 import { MonthPainting } from '@/features/year/MonthPainting';
 import { PaintingWall, type WallMonth } from '@/features/year/PaintingWall';
+import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
-
-const THIS_MONTH = Number(TODAY.slice(5, 7)) - 1;
 
 // Every month's painting for a year on one wall, as far as each was painted.
 export default function GalleryScreen() {
+  // Drawn again when the day turns over.
+  useToday();
+  const thisMonth = Number(TODAY.slice(5, 7)) - 1;
   useLibrary();
   const [year, setYear] = useState(YEAR);
-  const [month, setMonth] = useState(THIS_MONTH);
+  const [month, setMonth] = useState(thisMonth);
   const [open, setOpen] = useState(false);
   // The wall goes back as far as the reading does.
   const firstYear = Number(allSessions()[0]?.date.slice(0, 4) ?? YEAR);
@@ -23,8 +25,8 @@ export default function GalleryScreen() {
       month: index,
       days: days.length,
       painted: days.filter((day) => day.sessions.length > 0).length,
-      future: year === YEAR && index > THIS_MONTH,
-      current: year === YEAR && index === THIS_MONTH,
+      future: year === YEAR && index > thisMonth,
+      current: year === YEAR && index === thisMonth,
     };
   });
   const finished = months.filter((entry) => entry.painted === entry.days).length;

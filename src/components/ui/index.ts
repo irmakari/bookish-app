@@ -16,7 +16,7 @@ export { Sheet } from './Sheet';
 export { StarRating } from './StarRating';
 export { StatTile } from './StatTile';
 export { type TabOption, Tabs } from './Tabs';
-export { Text, type TextProps } from './Text';
+export { Text, type TextProps, UpperText } from './Text';
 export { TextField } from './TextField';
 export { showToast, ToastHost } from './Toast';
 export { TopBar } from './TopBar';

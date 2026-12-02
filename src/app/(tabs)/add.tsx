@@ -2,9 +2,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { BackButton, type IconName, ListRow, PageHeader, Screen, SectionHeader, showToast } from '@/components/ui';
+import { type IconName, ListRow, PageHeader, Screen, SectionHeader, showToast } from '@/components/ui';
 import { cropCoverPhoto } from '@/features/book/coverCrop';
-import { goBack } from '@/lib/navigation';
 import { colors, spacing, themed } from '@/theme';
 
 type Way = { icon: IconName; title: string; detail: string; onPress: () => void };
@@ -35,10 +34,9 @@ async function coverPhoto(camera: boolean) {
   router.push({ pathname: '/add/manual', params: { coverUri: cover.uri, spine: cover.spine } });
 }
 
+// A tab like the shelf and the feed: each way opens on top of this list, so
+// going back from it returns here.
 export default function AddScreen() {
-  // Each way opens on top of this list, so going back from it returns here.
-  const close = () => goBack();
-
   const books: Way[] = [
     {
       icon: 'search',
@@ -89,8 +87,7 @@ export default function AddScreen() {
 
   return (
     <Screen scroll contentStyle={styles.content}>
-      <BackButton onPress={close} />
-      <PageHeader style={styles.header} eyebrow="Rafına ekle" title="Yeni kitap" />
+      <PageHeader eyebrow="Rafına ekle" title="Yeni kitap" />
       <List ways={books} />
       <SectionHeader title="Ya da" />
       <List ways={more} />
@@ -111,10 +108,6 @@ function List({ ways }: { ways: Way[] }) {
 const styles = themed(() => ({
   content: {
     gap: spacing.lg,
-  },
-  header: {
-    marginTop: -spacing.md,
-    marginBottom: spacing.sm,
   },
   // Plain rows on the page, parted by hairlines.
   list: {

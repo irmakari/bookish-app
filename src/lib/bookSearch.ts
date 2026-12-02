@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 // (Google Books, then Open Library). Found books are remembered so the rest
 // of the app can open them by id like any other.
 
-type Found = {
+export type Found = {
   id: string;
   title: string;
   author: string;
@@ -40,7 +40,9 @@ function hash(text: string): number {
   return h;
 }
 
-function toBook(found: Found): Book {
+// A book from what is known about it, with a spine picked for it; also for
+// books read from an import rather than found online.
+export function toBook(found: Found): Book {
   const h = hash(found.id);
   const [spine, ink] = spines[h % spines.length];
   const pages = found.pages ?? 240;

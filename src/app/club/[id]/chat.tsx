@@ -39,6 +39,12 @@ import { colors, radii, spacing, themed, typography } from '@/theme';
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
+// A member's shelf and profile, from their face in the chat.
+function openProfile(userId: string) {
+  tapFeedback();
+  router.push({ pathname: '/friend/[id]', params: { id: userId } });
+}
+
 function dayLabel(iso: string): string {
   const day = new Date(iso);
   const today = new Date();
@@ -237,7 +243,14 @@ export default function ClubChatScreen() {
                   {!mine ? (
                     <View style={styles.avatarSlot}>
                       {firstOfRun ? (
-                        <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={30} />
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${message.friend.name} profilini aç`}
+                          hitSlop={6}
+                          onPress={() => openProfile(message.userId)}
+                        >
+                          <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={30} />
+                        </Pressable>
                       ) : null}
                     </View>
                   ) : null}

@@ -28,22 +28,12 @@ export function forYou(): Suggestion[] {
   const fiveStars = books.filter((own) => own.rating === 5);
   for (const candidate of discoverBooks) {
     if (owned[candidate.id] || out.some((pick) => pick.book.id === candidate.id)) continue;
-    if (candidate.id === 'yabanci') {
-      const basis = fiveStars.find((own) => own.id === 'donusum') ?? book('donusum');
-      out.push({ book: candidate, reason: `${basis.title} kitabını sevenler bunu da çok sevdi` });
-    }
+    // Only said when the reader really gave Dönüşüm five stars.
+    const basis = candidate.id === 'yabanci' ? fiveStars.find((own) => own.id === 'donusum') : undefined;
+    if (basis) out.push({ book: candidate, reason: `${basis.title} kitabını sevdiysen bunu da sevebilirsin` });
   }
   return out;
 }
-
-// What readers in the city are on this week, with how many.
-export const cityThisWeek: { book: Book; readers: number; change: number }[] = [
-  { book: book('kurk-mantolu-madonna'), readers: 1284, change: 0 },
-  { book: book('kuyucakli-yusuf'), readers: 912, change: 3 },
-  { book: book('yabanci'), readers: 770, change: 1 },
-  { book: book('tutunamayanlar'), readers: 655, change: -2 },
-  { book: book('kafamda-bir-tuhaflik'), readers: 498, change: 4 },
-];
 
 // A shelf put together by the editors.
 export const classics: Book[] = [

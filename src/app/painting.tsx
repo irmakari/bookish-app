@@ -4,10 +4,13 @@ import { BackButton, Button, IconButton, PageHeader, Screen } from '@/components
 import { monthNames } from '@/data/readingLog';
 import { MonthPainting } from '@/features/year/MonthPainting';
 import { useMonthStepper } from '@/features/year/useMonthStepper';
+import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
 
 // The month's painting: a piece is set for every day read.
 export default function PaintingScreen() {
+  // Drawn again when the day turns over.
+  useToday();
   const { year, month, atToday, step } = useMonthStepper();
 
   return (
