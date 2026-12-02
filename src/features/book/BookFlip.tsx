@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
-import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Book } from '@/data/books';
 
 import { BigCover } from './BigCover';
-import { FirstJournalPage, TitlePage } from './OpenBookSpread';
+import { type Note, PostItNote } from '@/features/feed/PostItNote';
+
+import { FirstJournalPage, moreCorner, PEEK_LIFTS, PEEK_TILTS, peekingSize, peekOf, peekSlots, shutSlot, TitlePage } from './OpenBookSpread';
 
 type BookFlipProps = {
   book: Book;
@@ -21,13 +23,17 @@ type BookFlipProps = {
   onOpen: () => void;
   // The book has finished opening and lies flat again.
   onOpened: () => void;
+  // How wide the shut cover is drawn, once known.
+  onCoverWidth?: (width: number) => void;
+  // Post-its peeking out over the top of the pages, and of the cover once shut.
+  notes?: Note[];
 };
 
 // The open book being shut where it lies, and opened again. The left leaf
 // lifts on the spine and comes down over the right page, front cover up;
 // the shut book then sits in the middle of the page. Starts open, so it
 // can take over from the open spread without anything jumping.
-export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false, ownerName, onOpen, onOpened }: BookFlipProps) {
+export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false, ownerName, onOpen, onOpened, onCoverWidth, notes = [] }: BookFlipProps) {
   // 0 lies open, 1 is shut.
   const progress = useSharedValue(startShut ? 1 : 0);
   const coverWidth = useSharedValue(Math.round(pageHeight / 1.5));
@@ -72,6 +78,21 @@ export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false,
   return (
     <Animated.View style={[styles.scene, !web && styles.shadow, { width: pageWidth * 2, height: pageHeight }, scene]}>
       {web ? <Animated.View style={[StyleSheet.absoluteFill, styles.shadow, spreadShadow]} pointerEvents="none" /> : null}
+      {/* Behind everything, so only the part over the top edge shows. */}
+      {peekSlots(notes.length, pageWidth)
+        .map((open, index) => (
+          <PeekingNote
+            key={notes[index].id}
+            note={notes[index]}
+            index={index}
+            count={notes.length}
+            open={open}
+            pageWidth={pageWidth}
+            progress={progress}
+            coverWidth={coverWidth}
+          />
+        ))
+        .reverse()}
       <Animated.View style={[styles.page, { left: pageWidth }, page]} pointerEvents="none">
         <FirstJournalPage book={book} width={pageWidth} />
       </Animated.View>
@@ -83,13 +104,43 @@ export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false,
         style={[styles.cover, web && styles.shadow, web && coverShadow, { left: pageWidth }, cover]}
         pointerEvents={shut ? 'auto' : 'none'}
         onLayout={(event) => {
-          coverWidth.value = event.nativeEvent.layout.width;
+          coverWidth.set(event.nativeEvent.layout.width);
+          onCoverWidth?.(event.nativeEvent.layout.width);
         }}
       >
         <Pressable accessibilityRole="button" accessibilityLabel="Kitabı aç" onPress={onOpen}>
-          <BigCover key={book.id} book={book} height={pageHeight} />
+          <BigCover key={`${book.id}-${book.coverUri}`} book={book} height={pageHeight} />
         </Pressable>
       </Animated.View>
+    </Animated.View>
+  );
+}
+
+// A post-it peeking over the top: it stays where it is on the page as the
+// cover comes down over it, then moves along to its place on the cover's top.
+function PeekingNote({
+  note,
+  index,
+  count,
+  open,
+  pageWidth,
+  progress,
+  coverWidth,
+}: {
+  note: Note;
+  index: number;
+  count: number;
+  open: number;
+  pageWidth: number;
+  progress: SharedValue<number>;
+  coverWidth: SharedValue<number>;
+}) {
+  const place = useAnimatedStyle(() => ({
+    left: interpolate(progress.value, [0.5, 1], [open, shutSlot(index, count, pageWidth, coverWidth.value)], 'clamp'),
+  }));
+  return (
+    <Animated.View style={[styles.sticker, { top: -peekOf(pageWidth) + PEEK_LIFTS[index] }, place]} pointerEvents="none">
+      <PostItNote note={note} size={peekingSize(pageWidth)} tilt={PEEK_TILTS[index]} corner={moreCorner(count, index)} />
     </Animated.View>
   );
 }
@@ -97,6 +148,9 @@ export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false,
 const web = Platform.OS === 'web';
 
 const styles = StyleSheet.create({
+  sticker: {
+    position: 'absolute',
+  },
   scene: {
     alignSelf: 'center',
   },

@@ -1,35 +1,15 @@
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { type IconName, ListRow, PageHeader, Screen, SectionHeader, showToast } from '@/components/ui';
-import { cropCoverPhoto } from '@/features/book/coverCrop';
+import { type IconName, ListRow, PageHeader, Screen, SectionHeader } from '@/components/ui';
+import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { colors, spacing, themed } from '@/theme';
 
 type Way = { icon: IconName; title: string; detail: string; onPress: () => void };
 
 // Opens the photo picker (or camera) for a cover, then the form to fill.
 async function coverPhoto(camera: boolean) {
-  // The system photo picker needs no permission; only the camera does.
-  if (camera) {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      showToast('Kamera izni verilmedi. Ayarlar’dan açabilirsin');
-      return;
-    }
-  }
-  // No system crop: on iOS it is always square. Our own crop page follows,
-  // with its frame shaped to the book.
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9 };
-  const result = camera
-    ? await ImagePicker.launchCameraAsync(options).catch(() => null)
-    : await ImagePicker.launchImageLibraryAsync(options);
-  if (!result) {
-    showToast('Bu cihazda kamera yok. Galeriden seçebilirsin');
-    return;
-  }
-  if (result.canceled || !result.assets[0]) return;
-  const cover = await cropCoverPhoto(result.assets[0].uri);
+  const cover = await pickCoverPhoto(camera);
   if (!cover) return;
   router.push({ pathname: '/add/manual', params: { coverUri: cover.uri, spine: cover.spine } });
 }

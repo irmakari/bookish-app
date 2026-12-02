@@ -8,7 +8,9 @@ export type SpineRect = { x: number; y: number; width: number; height: number };
 
 // Opening takes a book off the shelf; closing puts it back in the same slot.
 // `owner` is whose shelf it came off, when not the reader's own.
-export type Opening = { book: Book; from: SpineRect; mode: 'open' | 'close'; owner?: string };
+// `shutWidth` is set when the book is put back already shut: how wide its
+// cover lies in the middle of the page, so it goes from there without opening.
+export type Opening = { book: Book; from: SpineRect; mode: 'open' | 'close'; owner?: string; shutWidth?: number };
 
 let opening: Opening | null = null;
 // Where each book last left the shelf from, to return it there.
@@ -35,11 +37,12 @@ export function openBook(book: Book, from: SpineRect, owner?: string) {
 }
 
 // Starts the book going back onto the shelf. False when it did not come
-// from there, so the caller goes back the ordinary way.
-export function closeBook(book: Book): boolean {
+// from there, so the caller goes back the ordinary way. `shutWidth` when
+// the book lies shut on its page (see Opening).
+export function closeBook(book: Book, shutWidth?: number): boolean {
   const from = lastFrom.get(book.id);
   if (opening || !from) return false;
-  opening = { book, from, mode: 'close' };
+  opening = { book, from, mode: 'close', shutWidth };
   emit();
   return true;
 }

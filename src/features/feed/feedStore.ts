@@ -351,6 +351,17 @@ export function postitsLeftFor(friendId: string, current: State = state): PostIt
   return current.postits.filter((p) => p.from === current.userId && p.to === friendId);
 }
 
+// The colours of the post-its friends left on each of the reader's books,
+// oldest first, for the tabs on their spines.
+export function postitColoursByBook(current: State = state): Record<string, string[]> {
+  const byBook: Record<string, string[]> = {};
+  for (const p of current.postits) {
+    if (p.to !== current.userId) continue;
+    (byBook[p.bookId] ??= []).push(p.color);
+  }
+  return byBook;
+}
+
 // Post-its friends left on one of the reader's books.
 export function postitsOnBook(bookId: string, current: State = state): (PostIt & { friend: Friend })[] {
   return current.postits

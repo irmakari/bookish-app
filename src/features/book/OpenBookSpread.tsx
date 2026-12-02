@@ -4,6 +4,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { UpperText } from '@/components/ui';
 import type { Book } from '@/data/books';
+import { type Note, PostItNote } from '@/features/feed/PostItNote';
 import { buildJournal, PAGE_RATIO } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
 import { useLibrary } from '@/features/library/libraryStore';
@@ -61,6 +62,45 @@ export function TitlePage({ book, width, ownerName }: { book: Book; width: numbe
   );
 }
 
+// Post-its stuck on pages further in, peeking out over the top of the
+// book: up to three side by side, each at its own slant. One sits a little
+// right of the middle of the right page; more spread left from there, over
+// both pages, staying clear of the buttons in the corners above.
+export const PEEK_MAX = 3;
+export const PEEK_TILTS = [-5, 4, -2];
+// How much higher or lower each one sits, so they are not in a line.
+export const PEEK_LIFTS = [0, -3, 2];
+const SIZE = 0.42;
+const STEP = 0.38;
+const SINGLE = 1.3;
+const RIGHTMOST = 1.72;
+
+export const peekingSize = (pageWidth: number) => Math.round(pageWidth * SIZE);
+// How much of each shows above the pages.
+export const peekOf = (pageWidth: number) => Math.round(peekingSize(pageWidth) * 0.36);
+
+// Where each of `count` post-its stands, from the left edge of the open book.
+export function peekSlots(count: number, pageWidth: number): number[] {
+  const shown = Math.min(count, PEEK_MAX);
+  const span = SIZE + STEP * (shown - 1);
+  const start = Math.min(SINGLE, RIGHTMOST - span);
+  return Array.from({ length: shown }, (_, index) => Math.round(pageWidth * (start + STEP * index)));
+}
+
+// The same post-its over the top of the shut cover, which starts at the
+// right page's left edge and is `coverWidth` wide: closer together, to fit.
+// On the last one shown, how many more there are.
+export const moreCorner = (count: number, index: number) => (index === PEEK_MAX - 1 && count > PEEK_MAX ? `+${count - PEEK_MAX}` : undefined);
+
+export function shutSlot(index: number, count: number, pageWidth: number, coverWidth: number): number {
+  'worklet';
+  const shown = Math.min(count, PEEK_MAX);
+  const size = pageWidth * SIZE;
+  if (shown < 2) return pageWidth + coverWidth * (SINGLE - 1);
+  const step = Math.min(pageWidth * STEP, (coverWidth * 0.9 - size) / (shown - 1));
+  return pageWidth + coverWidth * 0.05 + step * index;
+}
+
 // The right page: the first page of the book's journal.
 export function FirstJournalPage({ book, width }: { book: Book; width: number }) {
   const library = useLibrary();
@@ -87,19 +127,44 @@ type OpenBookSpreadProps = {
   // Shutting the book where it lies, to look at its cover.
   onShut?: () => void;
   ownerName?: string;
+  // Post-its peeking out over the top of the pages, newest first, and what
+  // a tap on one does.
+  notes?: Note[];
+  onNotePress?: (index: number) => void;
 };
 
 // Both pages side by side, as the book lies open.
-export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut, ownerName }: OpenBookSpreadProps) {
+export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut, ownerName, notes = [], onNotePress }: OpenBookSpreadProps) {
   const swipe = Gesture.Pan()
     .activeOffsetX(24)
     .failOffsetY([-16, 16])
     .onEnd((event) => {
       if (onClose && event.translationX > 60) scheduleOnRN(onClose);
     });
+  // The spread reaches up over the peeking post-its, so a tap on one lands,
+  // without moving the pages from where the opening animation puts them.
+  const reach = notes.length ? peekOf(pageWidth) + 4 : 0;
+  const slots = peekSlots(notes.length, pageWidth);
+  const size = peekingSize(pageWidth);
   return (
     <GestureDetector gesture={swipe}>
-    <View style={styles.spread}>
+    <View style={[styles.spread, { marginTop: -reach, paddingTop: reach }]}>
+      {/* Behind the pages: only what sticks out over them shows. The newest
+          is on the left and on top. */}
+      {slots
+        .map((left, index) => (
+          <Pressable
+            key={notes[index].id}
+            accessibilityRole="button"
+            accessibilityLabel={`${notes[index].text} ${notes[index].sign}`}
+            disabled={!onNotePress}
+            onPress={() => onNotePress?.(index)}
+            style={[styles.sticker, { left, top: reach - peekOf(pageWidth) + PEEK_LIFTS[index] }]}
+          >
+            <PostItNote note={notes[index]} size={size} tilt={PEEK_TILTS[index]} corner={moreCorner(notes.length, index)} />
+          </Pressable>
+        ))
+        .reverse()}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={onShut ? 'Kitabı kapat, kapağını gör' : 'Kitabı kapat'}
@@ -117,7 +182,7 @@ export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut
         <FirstJournalPage book={book} width={pageWidth} />
       </Pressable>
       {/* The fold down the middle. */}
-      <View style={[styles.fold, { left: pageWidth - 6 }]} pointerEvents="none" />
+      <View style={[styles.fold, { top: reach, left: pageWidth - 6 }]} pointerEvents="none" />
     </View>
     </GestureDetector>
   );
@@ -169,9 +234,11 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     paddingTop: 8,
   },
+  sticker: {
+    position: 'absolute',
+  },
   fold: {
     position: 'absolute',
-    top: 0,
     bottom: 0,
     width: 12,
     backgroundColor: 'rgba(0,0,0,0.07)',

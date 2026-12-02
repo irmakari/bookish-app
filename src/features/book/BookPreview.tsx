@@ -57,7 +57,7 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
   return (
     <View style={styles.root}>
       <View style={styles.cover}>
-        <BigCover key={book.id} book={book} height={coverHeight} />
+        <BigCover key={`${book.id}-${book.coverUri}`} book={book} height={coverHeight} />
       </View>
 
       <View style={styles.heading}>

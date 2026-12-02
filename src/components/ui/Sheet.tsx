@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -22,6 +22,9 @@ type SheetProps = {
   title?: string;
   // A short line under the title.
   subtitle?: string;
+  // Once it has fully gone. Open the next sheet from here, not alongside
+  // closing this one: iOS shows one at a time and drops the other.
+  onHidden?: () => void;
   children: ReactNode;
 };
 
@@ -36,7 +39,7 @@ const CLOSE = { duration: 220, easing: Easing.in(Easing.cubic) };
 // tasks: picking a status, writing a note. Tapping above it, or pulling it
 // down by its top, closes it. The dimming behind it fades in where it is,
 // while only the sheet itself rises.
-export function Sheet({ visible, onClose, title, subtitle, children }: SheetProps) {
+export function Sheet({ visible, onClose, title, subtitle, onHidden, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
   const screen = useWindowDimensions();
@@ -46,6 +49,18 @@ export function Sheet({ visible, onClose, title, subtitle, children }: SheetProp
   // Kept on screen after `visible` turns off, until it has slid away.
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
+  // Elsewhere than iOS (where the modal says when it has gone) it has gone
+  // once it is taken off the screen; counted, to tell `onHidden` after.
+  const [wasMounted, setWasMounted] = useState(mounted);
+  const [hidings, setHidings] = useState(0);
+  if (mounted !== wasMounted) {
+    setWasMounted(mounted);
+    if (!mounted) setHidings(hidings + 1);
+  }
+  const hidden = useEffectEvent(() => onHidden?.());
+  useEffect(() => {
+    if (hidings > 0 && Platform.OS !== 'ios') hidden();
+  }, [hidings]);
 
   useEffect(() => {
     if (visible) {
@@ -83,7 +98,14 @@ export function Sheet({ visible, onClose, title, subtitle, children }: SheetProp
   const bottom = keyboard ? spacing.lg : Math.max(insets.bottom, spacing.lg) + spacing.sm;
 
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal
+      visible={mounted}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      onDismiss={Platform.OS === 'ios' ? onHidden : undefined}
+      statusBarTranslucent
+    >
       <GestureHandlerRootView style={styles.fill}>
         <Animated.View pointerEvents="none" style={[styles.scrim, dim]} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>

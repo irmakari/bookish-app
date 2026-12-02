@@ -6,10 +6,11 @@ import { Button, EmptyState, Screen, showToast, Text, TopBar } from '@/component
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { leavePostIt, person, postitColors, postitsLeftFor, useFeedState } from '@/features/feed/feedStore';
+import { PostItPaper } from '@/features/feed/PostItNote';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { genitive } from '@/lib/turkish';
-import { colors, fonts, radii, spacing, themed, withAlpha } from '@/theme';
+import { colors, fonts, spacing, themed, withAlpha } from '@/theme';
 
 const MAX = 120;
 
@@ -76,8 +77,7 @@ export default function PostItScreen() {
         </View>
       </View>
 
-      <View style={[styles.note, { backgroundColor: color }]}>
-        <View style={styles.tape} />
+      <PostItPaper colour={color} size={280} style={styles.note}>
         <TextInput
           ref={input}
           value={text}
@@ -92,7 +92,7 @@ export default function PostItScreen() {
         <Text variant="caption" style={styles.count}>
           {text.length} / {MAX}
         </Text>
-      </View>
+      </PostItPaper>
 
       <View style={styles.swatches}>
         {postitColors.map((option, index) => (
@@ -102,7 +102,7 @@ export default function PostItScreen() {
             accessibilityLabel={`Not rengi ${index + 1}`}
             accessibilityState={{ selected: color === option }}
             onPress={() => setColor(option)}
-            style={[styles.swatch, { backgroundColor: option }, color === option && styles.swatchOn]}
+            style={[styles.swatch, { backgroundColor: option, transform: [{ rotate: `${index % 2 ? 4 : -4}deg` }] }, color === option && styles.swatchOn]}
           />
         ))}
       </View>
@@ -130,26 +130,7 @@ const styles = themed(() => ({
     gap: 2,
   },
   note: {
-    alignSelf: 'center',
-    width: 280,
-    height: 260,
-    padding: spacing.lg,
-    paddingTop: spacing.xl,
     marginTop: spacing.sm,
-    transform: [{ rotate: '-2deg' }],
-    shadowColor: '#2A1F1A',
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    shadowOffset: { width: 2, height: 8 },
-  },
-  tape: {
-    position: 'absolute',
-    top: -9,
-    left: 110,
-    width: 60,
-    height: 18,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    transform: [{ rotate: '3deg' }],
   },
   noteInput: {
     flex: 1,
@@ -162,6 +143,7 @@ const styles = themed(() => ({
   },
   count: {
     alignSelf: 'flex-end',
+    marginRight: 18,
     color: withAlpha('#3B2A20', 0.5),
   },
   swatches: {
@@ -169,13 +151,18 @@ const styles = themed(() => ({
     justifyContent: 'center',
     gap: spacing.md,
   },
+  // Each colour a little pad of post-its.
   swatch: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.pill,
+    width: 34,
+    height: 34,
+    borderRadius: 2,
+    shadowColor: '#2A1F1A',
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+    shadowOffset: { width: 1, height: 2 },
   },
   swatchOn: {
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: colors.text,
   },
 }));

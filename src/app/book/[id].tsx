@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text as RNText, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -26,6 +26,7 @@ import {
 import { bookById, progress, statusLabel } from '@/data/books';
 import { BookFlip } from '@/features/book/BookFlip';
 import { BookAbout, BookPreview } from '@/features/book/BookPreview';
+import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { closeBook } from '@/features/book/openBook';
 import {
   friendNotesFor,
@@ -38,11 +39,13 @@ import {
 import { OpenBookSpread, spreadGeometry } from '@/features/book/OpenBookSpread';
 import { DateSheet, dayLabel } from '@/features/library/DayPicker';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
-import { type Entry, removeFromLibrary, setDates, setRating, touch, useEntry } from '@/features/library/libraryStore';
+import { PostItDeck } from '@/features/feed/PostItNote';
+import { type Entry, removeFromLibrary, setDates, setOwnCover, setRating, setRibbon, touch, useEntry } from '@/features/library/libraryStore';
+import { Ribbon, ribbonColour, ribbonColours } from '@/features/shelf/Ribbon';
 import { StatusSheet } from '@/features/library/StatusSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
 import { genitive } from '@/lib/turkish';
-import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
+import { colors, radii, sizes, spacing, themed } from '@/theme';
 
 // A book just put on the shelf from its preview: the shut copy rises into
 // place, waits a moment, then its cover swings open on the reader's pages.
@@ -51,6 +54,9 @@ import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 const ARRIVE = { duration: 420, easing: Easing.out(Easing.cubic) };
 // How long the shut book is shown before it opens.
 const OPEN_AFTER = 700;
+// The screen behind post-its lifted off the page: dimmed, but solid, so the
+// corner of a note that curls up shows the same colour under it.
+const DIMMED = '#3B3530';
 // What follows the open book comes in once it has.
 const SETTLE = FadeInDown.delay(OPEN_AFTER + 450).duration(380);
 
@@ -75,11 +81,23 @@ export default function BookScreen() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [editingDate, setEditingDate] = useState<'start' | 'finish' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The post-its inside the cover, lifted off the page to be read in full.
+  // Which of them to show first; null while they stay on the page.
+  const [readingNotes, setReadingNotes] = useState<number | null>(null);
+  // What was picked in the menu, done once it has gone: iOS shows one sheet
+  // (or picker, or page) at a time, and one opened over a closing sheet is lost.
+  const [afterMenu, setAfterMenu] = useState<(() => void) | null>(null);
+  const fromMenu = (action: () => void) => {
+    setAfterMenu(() => action);
+    setMenuOpen(false);
+  };
   // The open copy being shut where it lies to show its cover ('shut'), or
   // opened again ('open'); null while it simply lies open.
   const [flip, setFlip] = useState<'shut' | 'open' | null>(closed === '1' ? 'shut' : null);
   // Only the first shut is already in place; any later one is animated.
   const [startShut, setStartShut] = useState(closed === '1');
+  // How wide the shut cover lies, so a shut book goes back to the shelf from there.
+  const [shutWidth, setShutWidth] = useState(geometry.pageWidth);
   // Put on the shelf from the preview just now; see ARRIVE.
   const [arriving, setArriving] = useState(false);
   // 0 just appeared, 1 in place.
@@ -131,7 +149,8 @@ export default function BookScreen() {
   const currentPage = book.page ?? 0;
   // Back to the shelf the book came from: it closes and slides into its slot.
   const goBack = () => {
-    if (from === 'shelf' && closeBook(book)) return;
+    // A shut book goes straight back, without opening first.
+    if (from === 'shelf' && closeBook(book, flip === 'shut' ? shutWidth : undefined)) return;
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
@@ -149,6 +168,27 @@ export default function BookScreen() {
   // A note for a friend's copy is written on a page of its own.
   const writePostIt = () => owner && router.push({ pathname: '/postit', params: { to: owner.id, bookId: book.id } });
   const startSession = () => router.push({ pathname: '/session/[id]', params: { id: book.id } });
+  // Post-its peeking out of the pages: the one the reader left on a
+  // friend's copy, or those friends left on the reader's, newest on top.
+  const stuck = owner
+    ? myNote
+      ? [{ ...myNote, sign: '— sen' }]
+      : []
+    : postits
+        .slice()
+        .reverse()
+        .map((item) => ({ ...item, sign: `— ${item.friend.name}` }));
+  // A tap on one: on a friend's copy, change the note; on the reader's,
+  // lift them off the page, starting with the one tapped.
+  const tapNote = (index: number) => (owner ? writePostIt() : setReadingNotes(index));
+  // The reader's own photo of their copy's cover; the book shuts to show it.
+  const changeCover = async (camera: boolean) => {
+    const photo = await pickCoverPhoto(camera);
+    if (!photo) return;
+    setOwnCover(book.id, photo);
+    if (!preview) setFlip('shut');
+    showToast('Kapak senin fotoğrafın oldu');
+  };
 
   return (
     <GestureDetector gesture={edgeSwipe}>
@@ -172,6 +212,8 @@ export default function BookScreen() {
                     ownerName={owner?.name}
                     onOpen={() => setFlip('open')}
                     onOpened={flipDone}
+                    onCoverWidth={setShutWidth}
+                    notes={stuck}
                   />
                 ) : (
                   <OpenBookSpread
@@ -180,6 +222,8 @@ export default function BookScreen() {
                     onOpenJournal={owned ? openJournal : undefined}
                     onClose={goBack}
                     onShut={() => setFlip('shut')}
+                    notes={stuck}
+                    onNotePress={tapNote}
                     ownerName={owner?.name}
                   />
                 )}
@@ -204,14 +248,7 @@ export default function BookScreen() {
 
           {owner ? (
             myNote ? (
-              <View style={styles.leftBlock}>
-                <View style={[styles.postit, { backgroundColor: myNote.color }]}>
-                  <View style={styles.tape} />
-                  <RNText style={styles.postitText}>{myNote.text}</RNText>
-                  <RNText style={styles.postitSign}>— sen, {genitive(owner.name)} rafına</RNText>
-                </View>
-                <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={writePostIt} style={styles.center} />
-              </View>
+              <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={writePostIt} style={styles.center} />
             ) : (
               <ListGroup>
                 <ListRow
@@ -267,6 +304,31 @@ export default function BookScreen() {
                 <Text variant="small" color="textSecondary">
                   Sayfa {currentPage} / {book.pages} · {book.pages - currentPage} sayfa kaldı
                 </Text>
+                {book.status === 'reading' ? (
+                  <View style={styles.ribbonRow}>
+                    <Text variant="small" color="textSecondary">
+                      Ayraç
+                    </Text>
+                    <View style={styles.ribbons}>
+                      {ribbonColours.map((colour) => {
+                        const on = ribbonColour(book) === colour;
+                        return (
+                          <Pressable
+                            key={colour}
+                            accessibilityRole="button"
+                            accessibilityLabel="Ayraç rengi"
+                            accessibilityState={{ selected: on }}
+                            hitSlop={4}
+                            onPress={() => setRibbon(book.id, colour)}
+                            style={[styles.ribbonSwatch, on && styles.ribbonOn]}
+                          >
+                            <Ribbon colour={colour} width={10} hang={18} />
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null}
                 <View style={styles.progressActions}>
                   <Button
                     label={book.status === 'dnf' || currentPage > 0 ? 'Okumaya devam et' : 'Okumaya başla'}
@@ -309,14 +371,6 @@ export default function BookScreen() {
               ) : null}
             </View>
           ) : null}
-
-          {postits.map((item) => (
-            <View key={item.id} style={[styles.postit, { backgroundColor: item.color }]}>
-              <View style={styles.tape} />
-              <RNText style={styles.postitText}>{item.text}</RNText>
-              <RNText style={styles.postitSign}>— {item.friend.name}, rafına bıraktı</RNText>
-            </View>
-          ))}
 
           {owned ? (
             <ListRow bare leading="book" title="Defterim" subtitle={journalSummary(entry)} onPress={openJournal} />
@@ -391,47 +445,57 @@ export default function BookScreen() {
             setEditingDate(null);
           }}
         />
-        <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={book.title}>
+        <Sheet
+          visible={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onHidden={() => {
+            const action = afterMenu;
+            setAfterMenu(null);
+            action?.();
+          }}
+          title={book.title}
+        >
           <ListGroup>
             <ListRow
               leading="feed"
               title="İnceleme paylaş"
               chevron={false}
-              onPress={() => {
-                setMenuOpen(false);
-                router.push({ pathname: '/compose', params: { kind: 'review', bookId: book.id } });
-              }}
+              onPress={() => fromMenu(() => router.push({ pathname: '/compose', params: { kind: 'review', bookId: book.id } }))}
             />
-            <ListRow
-              leading="edit"
-              title="Durumu değiştir"
-              chevron={false}
-              onPress={() => {
-                setMenuOpen(false);
-                setStatusOpen(true);
-              }}
-            />
+            <ListRow leading="edit" title="Durumu değiştir" chevron={false} onPress={() => fromMenu(() => setStatusOpen(true))} />
+            <ListRow leading="camera" title="Kapağın fotoğrafını çek" chevron={false} onPress={() => fromMenu(() => changeCover(true))} />
+            <ListRow leading="photo" title="Kapağı galeriden seç" chevron={false} onPress={() => fromMenu(() => changeCover(false))} />
             <ListRow
               leading="close"
               title="Raftan kaldır"
               danger
-              onPress={async () => {
-                setMenuOpen(false);
-                const sure = await confirm(
-                  'Raftan kaldırılsın mı?',
-                  `${book.title} rafından çıkar. Notların ve alıntıların da silinir.`,
-                  'Kaldır',
-                );
-                if (!sure) return;
-                removeFromLibrary(book.id);
-                showToast('Raftan kaldırıldı');
-                // Not put back on the shelf: it is no longer there.
-                if (router.canGoBack()) router.back();
-                else router.replace('/');
-              }}
+              onPress={() =>
+                fromMenu(async () => {
+                  const sure = await confirm(
+                    'Raftan kaldırılsın mı?',
+                    `${book.title} rafından çıkar. Notların ve alıntıların da silinir.`,
+                    'Kaldır',
+                  );
+                  if (!sure) return;
+                  removeFromLibrary(book.id);
+                  showToast('Raftan kaldırıldı');
+                  // Not put back on the shelf: it is no longer there.
+                  if (router.canGoBack()) router.back();
+                  else router.replace('/');
+                })
+              }
             />
           </ListGroup>
         </Sheet>
+        {readingNotes !== null && stuck.length ? (
+          <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={styles.notesOverlay}>
+            <Pressable accessibilityLabel="Kapat" style={StyleSheet.absoluteFill} onPress={() => setReadingNotes(null)} />
+            <PostItDeck notes={stuck} start={readingNotes} size={Math.min(280, screen.width - 96)} ground={DIMMED} onDark />
+            <Text variant="caption" align="center" style={styles.notesHint}>
+              Kapatmak için boşluğa dokun
+            </Text>
+          </Animated.View>
+        ) : null}
       </View>
     </GestureDetector>
   );
@@ -487,9 +551,6 @@ function Fact({ label, value, divided = false }: { label: string; value: string;
 }
 
 const styles = themed(() => ({
-  leftBlock: {
-    gap: spacing.md,
-  },
   center: {
     alignSelf: 'center',
   },
@@ -596,38 +657,40 @@ const styles = themed(() => ({
     gap: spacing.xs,
     paddingVertical: 2,
   },
-  postit: {
-    alignSelf: 'center',
-    width: 240,
-    padding: spacing.lg,
-    paddingTop: spacing.xl,
-    backgroundColor: '#F7DC7C',
-    transform: [{ rotate: '-2deg' }],
-    shadowColor: '#2A1F1A',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 2, height: 6 },
-  },
-  tape: {
+  // The post-its, lifted off the page over a dimmed screen.
+  notesOverlay: {
     position: 'absolute',
-    top: -8,
-    left: 90,
-    width: 60,
-    height: 18,
-    backgroundColor: 'rgba(255,255,255,0.55)',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: DIMMED,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.lg,
   },
-  postitText: {
-    fontFamily: fonts.hand,
-    fontSize: 22,
-    lineHeight: 26,
-    color: '#3B2A20',
+  notesHint: {
+    color: '#F1E7DA',
   },
-  postitSign: {
-    fontFamily: fonts.handStrong,
-    fontSize: 17,
-    color: '#5B3A29',
-    textAlign: 'right',
-    marginTop: spacing.sm,
+  ribbonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  ribbons: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  // A ribbon to pick, standing in a little slot.
+  ribbonSwatch: {
+    width: 26,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.control,
+  },
+  ribbonOn: {
+    backgroundColor: colors.surfacePressed,
   },
   note: {
     gap: spacing.xs,

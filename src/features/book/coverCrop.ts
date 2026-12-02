@@ -1,5 +1,7 @@
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 
+import { showToast } from '@/components/ui';
 import type { CoverPhoto } from '@/lib/bookPhoto';
 
 // The crop page is a route, but the forms that open it want an answer back,
@@ -21,4 +23,29 @@ export function finishCoverCrop(cover: CoverPhoto | null) {
   const resolve = waiting;
   waiting = null;
   resolve?.(cover);
+}
+
+// A photo of a cover, taken with the camera or picked from the library, then
+// framed on the crop page. Null when the reader backs out at any step.
+export async function pickCoverPhoto(camera: boolean): Promise<CoverPhoto | null> {
+  // The system photo picker needs no permission; only the camera does.
+  if (camera) {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      showToast('Kamera izni verilmedi. Ayarlar’dan açabilirsin');
+      return null;
+    }
+  }
+  // No system crop: on iOS it is always square. Our own crop page follows,
+  // with its frame shaped to the book.
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9 };
+  const result = camera
+    ? await ImagePicker.launchCameraAsync(options).catch(() => null)
+    : await ImagePicker.launchImageLibraryAsync(options);
+  if (!result) {
+    showToast('Bu cihazda kamera yok. Galeriden seçebilirsin');
+    return null;
+  }
+  if (result.canceled || !result.assets[0]) return null;
+  return cropCoverPhoto(result.assets[0].uri);
 }

@@ -6,6 +6,7 @@ import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/bo
 import { addBooksToShelf, loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
+import { isDarkColor } from '@/theme';
 
 // Everything the reader has done with their books. Changes show at once
 // and are written to the reader's account in the background, in order; on
@@ -41,6 +42,14 @@ export type Entry = {
   stickers?: Sticker[];
   photos?: Photo[];
   placements?: Record<string, Placement>;
+  // The reader's own photo of their copy's cover, shown instead of the
+  // book's for them alone: a file on the phone until it is uploaded, then
+  // its address (`coverPath` is where it is kept). `spine` is its colour.
+  cover?: string;
+  coverPath?: string;
+  spine?: string;
+  // The ribbon's colour, when the reader picked one.
+  ribbon?: string;
 };
 
 type State = {
@@ -135,7 +144,10 @@ function view(id: string, base: Book | undefined): Book | undefined {
   if (!book) return undefined;
   const entry = state.entries[id];
   if (!entry) return { ...book, status: 'none', page: undefined, rating: undefined, idleDays: 0 };
-  return { ...book, status: entry.status, page: entry.page, rating: entry.rating, idleDays: idleDays(entry) };
+  const own = entry.cover
+    ? { coverUri: entry.cover, ...(entry.spine ? { spine: entry.spine, ink: isDarkColor(entry.spine) ? '#F4EDE2' : '#2A1F1A' } : {}) }
+    : {};
+  return { ...book, ...own, ...(entry.ribbon ? { ribbon: entry.ribbon } : {}), status: entry.status, page: entry.page, rating: entry.rating, idleDays: idleDays(entry) };
 }
 
 setBookResolver(view);
@@ -167,6 +179,9 @@ function entryRow(userId: string, bookId: string, entry: Entry) {
     started_at: entry.startedAt ?? null,
     finished_at: entry.finishedAt ?? null,
     touched_at: entry.touchedAt ?? null,
+    // Only sent when there is one, so saving never depends on these columns.
+    ...(entry.coverPath ? { cover_path: entry.coverPath, cover_spine: entry.spine ?? null } : {}),
+    ...(entry.ribbon ? { ribbon: entry.ribbon } : {}),
   };
 }
 
@@ -469,6 +484,34 @@ export function removeJournalItem(id: string, itemId: string) {
   });
 }
 
+// The colour of the ribbon in a book being read.
+export function setRibbon(id: string, colour: string) {
+  update(id, (entry) => ({ ...entry, ribbon: colour }));
+}
+
+// The reader's own photo of their copy's cover, for them alone. Shown at
+// once; uploaded in the background and kept with their shelf entry.
+export function setOwnCover(id: string, photo: { uri: string; spine: string }) {
+  update(id, (entry) => ({ ...entry, cover: photo.uri, spine: photo.spine }), false);
+  if (!isLocal(photo.uri)) return;
+  write('own cover', async (userId) => {
+    // A fresh name each time, so no cached copy of the last one is shown.
+    const path = await uploadPicture('covers', userId, `own-${id.replace(/[^\w-]/g, '_')}-${Date.now()}`, photo.uri);
+    const saved = await supabase
+      .from('user_books')
+      .update({ cover_path: path, cover_spine: photo.spine })
+      .eq('user_id', userId)
+      .eq('book_id', id);
+    if (saved.error) return saved;
+    const cover = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
+    // Unless another photo was picked meanwhile.
+    if (state.userId === userId && state.entries[id]?.cover === photo.uri) {
+      update(id, (entry) => ({ ...entry, cover, coverPath: path }), false);
+    }
+    return saved;
+  });
+}
+
 // A book the catalogue does not have, added by hand.
 export function addCustomBook(book: Book, status: Entry['status'], options: { finishedAt?: string | null } = {}) {
   commit({ ...state, custom: { ...state.custom, [book.id]: book } });
@@ -633,6 +676,14 @@ async function fetchLibrary(userId: string): Promise<State> {
       startedAt: row.started_at ?? undefined,
       finishedAt: row.finished_at ?? undefined,
       touchedAt: row.touched_at ?? undefined,
+      ribbon: row.ribbon ?? undefined,
+      ...(row.cover_path
+        ? {
+            cover: supabase.storage.from('covers').getPublicUrl(row.cover_path).data.publicUrl,
+            coverPath: row.cover_path,
+            spine: row.cover_spine ?? undefined,
+          }
+        : {}),
       notes: [],
       quotes: [],
       stickers: [],
