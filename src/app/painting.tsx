@@ -25,6 +25,12 @@ export default function PaintingScreen() {
           <>
             <IconButton plain icon="chevronLeft" label="Önceki ay" onPress={() => step(-1)} />
             {atToday ? null : <IconButton plain icon="chevronRight" label="Sonraki ay" onPress={() => step(1)} />}
+            <IconButton
+              plain
+              icon="share"
+              label="Tabloyu paylaş"
+              onPress={() => router.push({ pathname: '/share/painting', params: { year: String(year), month: String(month) } })}
+            />
           </>
         }
       />

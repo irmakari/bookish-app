@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
@@ -691,9 +692,36 @@ async function fetchLibrary(userId: string): Promise<State> {
   return { userId, loaded: true, entries, custom, sessions };
 }
 
+// Read the account again when the app comes back to the front, so reading
+// logged on another device (or the web) shows here and on the widgets. Not
+// more than once a minute, and only after this device's own writes have
+// gone, so they are not overwritten by the older copy.
+const REFRESH_AFTER_MS = 60_000;
+let lastFetch = 0;
+
+async function refreshLibrary(userId: string) {
+  if (Date.now() - lastFetch < REFRESH_AFTER_MS) return;
+  lastFetch = Date.now();
+  await queue;
+  try {
+    const fresh = await fetchLibrary(userId);
+    if (state.userId === userId) commit(fresh);
+  } catch (error) {
+    console.warn('Library not refreshed', (error as Error).message);
+  }
+}
+
 // Swaps the library for the signed-in reader's: the phone's copy first,
 // then the account's. Signed out, the library is empty.
 export function useLibrarySync(userId: string | null) {
+  useEffect(() => {
+    if (!userId) return;
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') refreshLibrary(userId);
+    });
+    return () => subscription.remove();
+  }, [userId]);
+
   useEffect(() => {
     if (!userId) {
       commit(empty);
@@ -707,6 +735,7 @@ export function useLibrarySync(userId: string | null) {
       commit({ ...empty, userId });
     }
     loadShelf(userId);
+    lastFetch = Date.now();
     fetchLibrary(userId)
       .then((fresh) => {
         if (current) commit(fresh);

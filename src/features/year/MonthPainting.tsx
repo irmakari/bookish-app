@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -103,6 +104,15 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
           </View>
         ))}
       </View>
+
+      {/* A finished painting is the moment worth showing. */}
+      {complete ? (
+        <Button
+          icon="share"
+          label="Tabloyu paylaş"
+          onPress={() => router.push({ pathname: '/share/painting', params: { year: String(year), month: String(month) } })}
+        />
+      ) : null}
 
       {/* This month's canvas can be swapped for a special one; what is
           already painted carries over. */}
