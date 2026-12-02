@@ -106,6 +106,7 @@ function RootNavigator() {
           <Stack.Screen name="session/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="quote-card" options={{ presentation: 'modal' }} />
           <Stack.Screen name="share/painting" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="postit" />
           <Stack.Screen name="add/search" />
           <Stack.Screen name="add/scan" />
           <Stack.Screen name="add/manual" />
