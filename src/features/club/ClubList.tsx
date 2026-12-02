@@ -77,7 +77,9 @@ function ClubCard({ club }: { club: Club }) {
           <Text variant="eyebrow" color="textSecondary" numberOfLines={1}>
             {club.name}
           </Text>
-          <Text variant="bookTitleSmall" numberOfLines={2}>
+          {/* The interface's own sans here, not the book serif: the card is
+              about the club reading together, not the book alone. */}
+          <Text variant="subheading" numberOfLines={2}>
             {book?.title ?? 'Sıradaki kitap seçilmedi'}
           </Text>
           {book ? (
