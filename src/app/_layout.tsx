@@ -45,7 +45,8 @@ function RootNavigator() {
   // The splash stays until we know which side of sign-in to show.
   const ready = (fontsLoaded || !!fontError) && !loading;
   const signedIn = session !== null;
-  useWidgetSync(signedIn && !loading);
+  // Not known while sign-in is still loading: the widget keeps what it has.
+  useWidgetSync(loading ? null : signedIn);
   useReminderSync(signedIn && !loading);
 
   useEffect(() => {

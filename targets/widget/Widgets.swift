@@ -11,7 +11,7 @@ struct BookishWidgets: WidgetBundle {
   }
 }
 
-private func link(_ path: String) -> URL? { URL(string: "bookish://\(path)") }
+private func link(_ path: String) -> URL? { URL(string: "\(appScheme)://\(path)") }
 
 private func bookLink(_ book: Snapshot.Book?) -> URL? {
   guard let book, !book.id.isEmpty,
