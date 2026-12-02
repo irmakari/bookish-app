@@ -9,7 +9,10 @@
     "android": "expo run:android",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:ios": "LC_ALL=en_US.UTF-8 npx eas-cli build --platform ios --profile production --auto-submit",
+    "build:dev": "LC_ALL=en_US.UTF-8 npx eas-cli build --platform ios --profile development",
+    "update": "LC_ALL=en_US.UTF-8 npx eas-cli update --channel production --environment production --message"
   },
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",
