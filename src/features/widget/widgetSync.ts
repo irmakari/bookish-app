@@ -1,4 +1,5 @@
 import { ExtensionStorage } from '@bacons/apple-targets';
+import * as Application from 'expo-application';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -13,8 +14,11 @@ import { localIso } from '@/lib/dates';
 // widgets work out the day themselves (the streak, this week, which month
 // it is), so the snapshot only changes when the reader does something.
 
-// Same group as in app.json and targets/widget/expo-target.config.js.
-const APP_GROUP = 'group.com.irmakari.bookish';
+// The App Group is "group." and the app's own bundle id (app.config.js):
+// Bookish and Bookish Dev each have their own, and the widget follows the
+// app's. Read from the installed app itself, not from the dev server's
+// config, which may have been started for the other variant.
+const APP_GROUP = `group.${Application.applicationId ?? 'com.irmakari.bookish'}`;
 const KEY = 'snapshot';
 // Days of reading sent along: two years, so even a long streak is counted
 // whole on the widget, as in the app.
@@ -115,13 +119,14 @@ function write(value: string | null) {
 }
 
 // Keeps the widgets in step with the reader's library while signed in, and
-// empties them on sign-out.
-export function useWidgetSync(signedIn: boolean) {
+// empties them on sign-out. Null while sign-in is still being read at
+// launch: the widget keeps its snapshot rather than flashing signed out.
+export function useWidgetSync(signedIn: boolean | null) {
   const library = useLibrary();
   const paintingFor = usePaintings();
 
   useEffect(() => {
-    if (!storage) return;
+    if (!storage || signedIn === null) return;
     if (!signedIn) {
       write(null);
       return;

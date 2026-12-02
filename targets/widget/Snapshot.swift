@@ -7,7 +7,16 @@ import WidgetKit
 // themselves, so the streak, this week and the month stay right even when
 // the app has not been opened for a while.
 
-let appGroup = "group.com.irmakari.bookish"
+// The widget is "<app id>.widget", so the app it belongs to, and with it
+// the App Group, follow from its own id: Bookish and Bookish Dev each read
+// their own snapshot.
+let appBundleId: String = {
+  let own = Bundle.main.bundleIdentifier ?? "com.irmakari.bookish.widget"
+  return own.components(separatedBy: ".").dropLast().joined(separator: ".")
+}()
+let appGroup = "group.\(appBundleId)"
+// The link scheme of the app it belongs to (app.config.js).
+let appScheme = appBundleId.hasSuffix(".dev") ? "bookish-dev" : "bookish"
 
 struct Snapshot: Codable {
   struct Book: Codable {
