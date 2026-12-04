@@ -2,7 +2,7 @@ import { libraryState } from '@/features/library/libraryStore';
 import { daysBetween } from '@/lib/dates';
 
 import { type Book, bookById } from './books';
-import { allSessions, iso, monthNames, type Session, TODAY, weekday, weekdayInitials } from './readingLog';
+import { allFinishes, allSessions, iso, longestRun, monthNames, type Session, TODAY, weekday, weekdayInitials } from './readingLog';
 
 // The reader's reading in numbers, for a month, a year or all of it. Every
 // figure comes from two things they already keep: the reading sessions they
@@ -84,18 +84,15 @@ export function everyRating(): Rated[] {
     .sort((a, b) => b.rating - a.rating || b.date.localeCompare(a.date));
 }
 
-// Every book marked as read, by the day it was finished.
+// Every book marked as read, by the day it was finished, with what the
+// reader gave it and when they began. The finishes are the reading log's.
 export function everyFinish(): Finished[] {
-  return Object.entries(libraryState().entries)
-    .filter(([, entry]) => entry.status === 'read' && entry.finishedAt)
-    .map(([id, entry]) => ({
-      date: (entry.finishedAt as string).slice(0, 10),
-      book: bookById(id) as Book,
-      rating: entry.rating,
-      startedAt: entry.startedAt?.slice(0, 10),
-    }))
-    .filter((finish) => !!finish.book)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const { entries } = libraryState();
+  return allFinishes().map((finish) => ({
+    ...finish,
+    rating: entries[finish.book.id]?.rating,
+    startedAt: entries[finish.book.id]?.startedAt?.slice(0, 10),
+  }));
 }
 
 function tally(values: string[], limit: number): Count[] {
@@ -105,19 +102,6 @@ function tally(values: string[], limit: number): Count[] {
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'tr'))
     .slice(0, limit);
-}
-
-// The longest run of days in a row among these dates.
-function longestRun(dates: string[]): number {
-  let best = 0;
-  let run = 0;
-  let previous = '';
-  for (const date of [...new Set(dates)].sort()) {
-    run = previous && daysBetween(previous, date) === 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-    previous = date;
-  }
-  return best;
 }
 
 function totals(sessions: Session[], finished: Finished[]) {

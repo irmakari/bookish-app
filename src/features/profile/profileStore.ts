@@ -5,6 +5,10 @@ import { showToast } from '@/components/ui';
 import { isLocal, uploadPicture } from '@/features/library/libraryStore';
 import { supabase } from '@/lib/supabase';
 
+// Who can see the reader's shelf: everyone signed in, friends (people who
+// follow each other) or only the reader.
+export type LibraryVisibility = 'public' | 'friends' | 'private';
+
 export type Profile = {
   // The account this profile belongs to, once signed in.
   id?: string;
@@ -15,6 +19,7 @@ export type Profile = {
   goal: number;
   avatarUri?: string;
   notifications: { notes: boolean; friends: boolean; reminders: boolean };
+  libraryVisibility: LibraryVisibility;
 };
 
 // Each account keeps its own copy on the device, so the next person to sign
@@ -30,6 +35,8 @@ const initial: Profile = {
   city: '',
   goal: 24,
   notifications: { notes: true, friends: true, reminders: false },
+  // Until the account says otherwise, the closed choice.
+  libraryVisibility: 'private',
 };
 
 function read(key: string): Partial<Profile> | null {
@@ -76,6 +83,7 @@ function toRow(change: Partial<Profile>) {
   if (change.bio !== undefined) row.bio = change.bio;
   if (change.city !== undefined) row.city = change.city;
   if (change.goal !== undefined) row.goal = change.goal;
+  if (change.libraryVisibility !== undefined) row.library_visibility = change.libraryVisibility;
   if (change.notifications !== undefined) {
     row.notify_notes = change.notifications.notes;
     row.notify_friends = change.notifications.friends;
@@ -207,6 +215,7 @@ export function useServerProfile(userId: string | null) {
             friends: data.notify_friends,
             reminders: data.notify_reminders,
           },
+          libraryVisibility: (data.library_visibility as LibraryVisibility | undefined) ?? 'private',
         };
         save();
         if (waiting) uploadAvatar(userId, waiting);

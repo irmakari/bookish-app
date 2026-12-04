@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, ListRow, Sheet } from '@/components/ui';
-import { daysOfMonth, monthNames, TODAY } from '@/data/readingLog';
+import { daysOfMonth, monthNames, paintedDays, readOn, TODAY } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { spacing, themed } from '@/theme';
 
@@ -25,9 +25,9 @@ export function PaintingNudge() {
   const chosen = useHasChosen(year, month);
 
   const days = daysOfMonth(year, month);
-  const painted = days.filter((day) => day.sessions.length > 0).length;
+  const painted = paintedDays(year, month);
   const complete = painted === days.length;
-  const readToday = days.some((day) => day.date === TODAY && day.sessions.length > 0);
+  const readToday = readOn(TODAY);
   // Held while the sheet is open, so picking does not turn the row back
   // under it.
   const asking = picking || (!chosen && painted === 0);

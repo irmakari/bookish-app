@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BackButton, IconButton, PageHeader, Screen, Sheet } from '@/components/ui';
-import { allSessions, daysOfMonth, monthNames, TODAY, YEAR } from '@/data/readingLog';
+import { daysOfMonth, monthNames, paintedDays, readingDates, TODAY, YEAR } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { MonthPainting } from '@/features/year/MonthPainting';
 import { PaintingWall, type WallMonth } from '@/features/year/PaintingWall';
@@ -17,14 +17,14 @@ export default function GalleryScreen() {
   const [month, setMonth] = useState(thisMonth);
   const [open, setOpen] = useState(false);
   // The wall goes back as far as the reading does.
-  const firstYear = Number(allSessions()[0]?.date.slice(0, 4) ?? YEAR);
+  const firstYear = Number(readingDates()[0]?.slice(0, 4) ?? YEAR);
 
   const months: WallMonth[] = monthNames.map((_, index) => {
     const days = daysOfMonth(year, index);
     return {
       month: index,
       days: days.length,
-      painted: days.filter((day) => day.sessions.length > 0).length,
+      painted: paintedDays(year, index),
       future: year === YEAR && index > thisMonth,
       current: year === YEAR && index === thisMonth,
     };

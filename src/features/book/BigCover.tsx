@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Book } from '@/data/books';
+import { fillFoundCover } from '@/features/library/libraryStore';
 
 import { BookCover } from './BookCover';
 
@@ -51,6 +52,8 @@ export function BigCover({ book, height }: { book: Book; height: number }) {
           if (event.source.width <= ownWidth) return;
           measure(event.source.width, event.source.height);
           setBetter(other);
+          // The book had no cover at all: keep this one for everyone.
+          if (!own) fillFoundCover(book.id);
         }}
         onError={() => setProbing(false)}
       />

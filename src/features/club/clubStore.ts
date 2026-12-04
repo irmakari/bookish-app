@@ -213,24 +213,30 @@ async function fetchClubs(userId: string) {
 
   const others = [...new Set(clubs.flatMap((c) => c.members.map((m) => m.userId)))].filter((id) => id !== userId);
   const bookIds = [...new Set(clubs.flatMap((c) => [c.current, ...c.past].filter(Boolean).map((b) => b!.bookId)))];
-  const currentIds = [...new Set(clubs.flatMap((c) => (c.current ? [c.current.bookId] : [])))];
 
+  // Members' progress comes from the server's club_progress: the page and
+  // status on the club's current book only, whoever can see their shelves.
+  const running = clubs.filter((c) => c.current);
   const [peopleRes, progressRes] = await Promise.all([
     others.length
       ? supabase.from('profiles').select('id, name, handle, avatar_path').in('id', others)
       : Promise.resolve({ data: [], error: null }),
-    others.length && currentIds.length
-      ? supabase.from('user_books').select('user_id, book_id, page, status').in('user_id', others).in('book_id', currentIds)
-      : Promise.resolve({ data: [], error: null }),
+    Promise.all(others.length ? running.map((c) => supabase.rpc('club_progress', { club: c.id })) : []),
     fetchUnknownBooks(bookIds),
   ]);
   if (peopleRes.error) throw peopleRes.error;
-  if (progressRes.error) throw progressRes.error;
+  const progressRows = progressRes.flatMap((res) => {
+    if (res.error) throw res.error;
+    return (res.data ?? []) as { user_id: string; book_id: string; page: number; status: string }[];
+  });
 
   const people: Record<string, Friend> = {};
   for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
   const progress: Record<string, Progress> = {};
-  for (const row of progressRes.data ?? []) progress[`${row.user_id}:${row.book_id}`] = { page: row.page, status: row.status };
+  for (const row of progressRows) {
+    if (row.user_id === userId) continue;
+    progress[`${row.user_id}:${row.book_id}`] = { page: row.page, status: row.status };
+  }
   return { userId, loaded: true, clubs, people, progress, latest };
 }
 

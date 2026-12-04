@@ -5,7 +5,7 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import { Button, EmptyState, Screen, showToast, Text, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
-import { leavePostIt, person, postitColors, postitsLeftFor, useFeedState } from '@/features/feed/feedStore';
+import { isFriend, leavePostIt, person, postitColors, postitsLeftFor, useFeedState } from '@/features/feed/feedStore';
 import { PostItPaper } from '@/features/feed/PostItNote';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
@@ -47,6 +47,21 @@ export default function PostItScreen() {
       <Screen>
         <TopBar />
         <EmptyState title="Bu raf bulunamadı" action={{ label: 'Geri dön', onPress: () => goBack() }} />
+      </Screen>
+    );
+  }
+
+  // Changing a post-it takes the old one off first; to someone who is no
+  // longer a friend the new one would be refused and both lost.
+  if (!isFriend(friend.id, social)) {
+    return (
+      <Screen>
+        <TopBar />
+        <EmptyState
+          title="Post-it yalnızca arkadaşlara"
+          body={`${friend.name} ile birbirinizi takip ettiğinizde rafına post-it bırakabilirsin.`}
+          action={{ label: 'Geri dön', onPress: () => goBack() }}
+        />
       </Screen>
     );
   }

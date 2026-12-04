@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Icon, Text } from '@/components/ui';
-import { friendNotesFor, useFeedState } from '@/features/feed/feedStore';
+import { friendNotesFor, lockedNotesFor, useFeedState, useLockedNotes } from '@/features/feed/feedStore';
 import { bookViewById, useLibrary } from '@/features/library/libraryStore';
 import { BookCover } from '@/features/book/BookCover';
 import { tapFeedback } from '@/lib/haptics';
@@ -14,14 +14,17 @@ import { colors, radii, spacing, themed } from '@/theme';
 // written at. The ones further on than you stay sealed until you get there.
 export function PageNotes({ bookId }: { bookId: string }) {
   useLibrary();
-  const notes = friendNotesFor(bookId, useFeedState());
+  const social = useFeedState();
   const [expanded, setExpanded] = useState(false);
   // The reader's own bookmark, so notes open as they read.
   const book = bookViewById(bookId);
+  const page = book?.status === 'read' ? Infinity : (book?.page ?? 0);
+  useLockedNotes(bookId, page);
   if (!book) return null;
-  const page = book.status === 'read' ? Infinity : (book.page ?? 0);
-  const open = notes.filter((note) => note.page <= page);
-  const sealed = notes.filter((note) => note.page > page);
+  // Only notes up to the reader's page arrive with their words; the rest
+  // are markers, so nothing ahead can be read early.
+  const open = friendNotesFor(bookId, social);
+  const sealed = lockedNotesFor(bookId, social);
   const next = sealed[0];
   const shown = expanded ? open : open.slice(-2);
 
@@ -76,7 +79,7 @@ export function PageNotes({ bookId }: { bookId: string }) {
         ))}
 
         {sealed.slice(0, 1).map((note) => (
-          <View key={note.id} style={[styles.note, styles.sealed]}>
+          <View key={`${note.userId}-${note.page}`} style={[styles.note, styles.sealed]}>
             <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
             <View style={styles.noteBody}>
               <View style={styles.noteMeta}>
@@ -93,7 +96,7 @@ export function PageNotes({ bookId }: { bookId: string }) {
               {/* The words are not shown, only their shape. */}
               <View style={styles.redacted}>
                 <View style={[styles.line, { width: '92%' }]} />
-                <View style={[styles.line, { width: `${40 + (note.text.length % 40)}%` }]} />
+                <View style={[styles.line, { width: `${40 + ((note.page * 7) % 40)}%` }]} />
               </View>
             </View>
           </View>
@@ -104,7 +107,7 @@ export function PageNotes({ bookId }: { bookId: string }) {
         <View style={styles.more}>
           <View style={styles.faces}>
             {sealed.slice(1).map((note, index) => (
-              <View key={note.id} style={[styles.face, index > 0 && styles.faceOverlap]}>
+              <View key={`${note.userId}-${note.page}-${index}`} style={[styles.face, index > 0 && styles.faceOverlap]}>
                 <Text variant="caption" color="textSecondary">
                   {note.friend.name.charAt(0)}
                 </Text>

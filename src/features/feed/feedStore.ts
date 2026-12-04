@@ -3,8 +3,9 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { showToast } from '@/components/ui';
 import { type Book, bookById } from '@/data/books';
 import type { Comment, FeedItem, Friend, PageNote } from '@/data/feed';
-import { fetchUnknownBooks, newId } from '@/features/library/libraryStore';
-import { currentProfile } from '@/features/profile/profileStore';
+import { entryOf, fetchUnknownBooks, newId } from '@/features/library/libraryStore';
+import { everyRow } from '@/lib/everyRow';
+import { currentProfile, type LibraryVisibility } from '@/features/profile/profileStore';
 import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
@@ -17,7 +18,10 @@ import { supabase } from '@/lib/supabase';
 
 export type PostIt = { id: string; from: string; to: string; bookId: string; text: string; color: string; createdAt: string };
 type Reading = { userId: string; bookId: string; status: string };
-type NoteRow = { id: string; userId: string; bookId: string; page: number; text: string; createdAt: string };
+type NoteRow = { id: string; userId: string; bookId: string; page: number; text: string; createdAt: string; shared?: boolean };
+// A friend's shared note further on than the reader: who wrote it and on
+// which page, never its words.
+type Locked = { userId: string; page: number };
 
 type State = {
   userId: string | null;
@@ -31,6 +35,8 @@ type State = {
   hidden: string[];
   postits: PostIt[];
   notes: NoteRow[];
+  // Locked notes by book, asked for when a book's notes are shown.
+  locked: Record<string, Locked[]>;
   reading: Reading[];
 };
 
@@ -46,6 +52,7 @@ const empty: State = {
   hidden: [],
   postits: [],
   notes: [],
+  locked: {},
   reading: [],
 };
 
@@ -83,13 +90,20 @@ let edits = 0;
 
 // A write to the account; on failure the reader is told and the feed is
 // read back so the screen matches what was really saved.
-function write(label: string, run: PromiseLike<{ error: { message: string } | null }>) {
+// `explain` may say why in the reader's words, for refusals that are not
+// the network's fault.
+type WriteError = { message: string; code?: string };
+function write(
+  label: string,
+  run: PromiseLike<{ error: WriteError | null }>,
+  explain?: (error: WriteError) => string | undefined,
+) {
   edits += 1;
   const done = Promise.resolve(run).then(
     ({ error }) => {
       if (!error) return;
       console.warn(`Not saved: ${label}`, error.message);
-      showToast('Kaydedilemedi. İnternetini kontrol et.');
+      showToast(explain?.(error) ?? 'Kaydedilemedi. İnternetini kontrol et.');
       setTimeout(refreshSocial);
     },
     () => {},
@@ -131,6 +145,12 @@ export function isFollowing(id: string): boolean {
 
 export function followsMe(id: string): boolean {
   return state.followers.includes(id);
+}
+
+// Friends follow each other. Only they read each other's shared notes,
+// leave each other post-its and, by default, see each other's shelves.
+export function isFriend(id: string, current: State = state): boolean {
+  return current.following.includes(id) && current.followers.includes(id);
 }
 
 export function toggleFollow(friend: Friend) {
@@ -343,6 +363,12 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
           color: note.color,
         }),
       ),
+    (error) =>
+      error.code === '42501'
+        ? 'Post-it yalnızca karşılıklı takipleştiğin arkadaşlarının rafındaki kitaplara bırakılabilir.'
+        : error.message.includes('Too many post-its')
+          ? 'Bugün yeterince post-it bıraktın. Yarın yine bırakabilirsin.'
+          : undefined,
   );
 }
 
@@ -371,10 +397,20 @@ export function postitsOnBook(bookId: string, current: State = state): (PostIt &
 
 // --- Friends' notes and reading ---------------------------------------------
 
-// Notes the people the reader follows wrote in this book, by page.
+// Whether the reader has reached this page of the book, or finished it.
+function reached(bookId: string, page: number): boolean {
+  const entry = entryOf(bookId);
+  return !!entry && (entry.status === 'read' || entry.page >= page);
+}
+
+// Notes friends shared in this book, up to the page the reader has reached,
+// by page. Notes further on are only markers (lockedNotesFor).
 export function friendNotesFor(bookId: string, current: State = state): PageNote[] {
   return current.notes
-    .filter((note) => note.bookId === bookId && current.following.includes(note.userId))
+    .filter(
+      (note) =>
+        note.bookId === bookId && note.shared === true && isFriend(note.userId, current) && reached(bookId, note.page),
+    )
     .map((note) => ({
       id: note.id,
       friend: current.people[note.userId] ?? { id: note.userId, name: 'Bir okur', handle: '' },
@@ -384,6 +420,35 @@ export function friendNotesFor(bookId: string, current: State = state): PageNote
       when: timeAgo(note.createdAt),
     }))
     .sort((a, b) => a.page - b.page);
+}
+
+// Friends' shared notes further on in this book than the reader: who and
+// which page only. The server decides which, so the words never reach the
+// phone before the reader does.
+export function lockedNotesFor(bookId: string, current: State = state): (Locked & { friend: Friend })[] {
+  return (current.locked?.[bookId] ?? [])
+    .filter((note) => isFriend(note.userId, current))
+    .map((note) => ({ ...note, friend: current.people[note.userId] ?? { id: note.userId, name: 'Bir arkadaşın', handle: '' } }))
+    .sort((a, b) => a.page - b.page);
+}
+
+async function fetchLockedNotes(bookId: string) {
+  const { data, error } = await supabase.rpc('locked_note_markers', { book: bookId });
+  if (error) {
+    console.warn('Locked notes not loaded', error.message);
+    return;
+  }
+  const locked = (data ?? []).map((row: { user_id: string; page: number }) => ({ userId: row.user_id, page: row.page }));
+  commit({ ...state, locked: { ...state.locked, [bookId]: locked } });
+}
+
+// Asks for a book's locked notes while its notes are on screen, and again
+// when the reader's page moves.
+export function useLockedNotes(bookId: string, page: number) {
+  const signedIn = useFeedState().userId;
+  useEffect(() => {
+    if (signedIn && bookId) fetchLockedNotes(bookId);
+  }, [bookId, page, signedIn]);
 }
 
 // The people the reader follows who are reading this book now.
@@ -434,25 +499,54 @@ export type FriendShelf = {
   followed: boolean;
   // The books they are reading now.
   reading: Book[];
+  // Whether the reader may see the shelf, as its owner chose. When not,
+  // entries, books and reading are empty.
+  visibility: LibraryVisibility;
+  visible: boolean;
 };
 
+// Whether the reader may see a shelf with this setting. The server keeps
+// the same rule; this keeps the screen from offering what it would refuse.
+export function canSeeShelf(ownerId: string, visibility: LibraryVisibility, current: State = state): boolean {
+  if (isMe(ownerId)) return true;
+  if (visibility === 'public') return true;
+  return visibility === 'friends' && isFriend(ownerId, current);
+}
+
 export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> {
-  const [profileRes, shelfRes, booksRes, followersRes, readingRes] = await Promise.all([
-    supabase.from('profiles').select('id, name, handle, avatar_path, bio').eq('id', id).maybeSingle(),
-    supabase.from('shelf_layouts').select('entries').eq('user_id', id).maybeSingle(),
-    supabase.from('user_books').select('book_id', { count: 'exact', head: true }).eq('user_id', id),
+  const [profileRes, followersRes] = await Promise.all([
+    supabase.from('profiles').select('id, name, handle, avatar_path, bio, library_visibility').eq('id', id).maybeSingle(),
     supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id),
-    supabase.from('user_books').select('book_id').eq('user_id', id).eq('status', 'reading'),
   ]);
   if (profileRes.error) throw profileRes.error;
   if (!profileRes.data) return null;
+  const visibility = (profileRes.data.library_visibility as LibraryVisibility | undefined) ?? 'private';
+  const friend = personFromRow(profileRes.data);
+  if (!canSeeShelf(id, visibility)) {
+    commit({ ...state, people: { ...state.people, [id]: friend }, reading: state.reading.filter((row) => row.userId !== id) });
+    return {
+      friend,
+      bio: profileRes.data.bio ?? '',
+      entries: [],
+      books: 0,
+      followers: followersRes.count ?? 0,
+      followed: state.following.includes(id),
+      reading: [],
+      visibility,
+      visible: false,
+    };
+  }
+  const [shelfRes, booksRes, readingRes] = await Promise.all([
+    supabase.from('shelf_layouts').select('entries').eq('user_id', id).maybeSingle(),
+    supabase.from('user_books').select('book_id', { count: 'exact', head: true }).eq('user_id', id),
+    supabase.from('user_books').select('book_id').eq('user_id', id).eq('status', 'reading'),
+  ]);
   const entries = (shelfRes.data?.entries ?? []) as ShelfEntry[];
   const readingIds = (readingRes.data ?? []).map((row) => row.book_id as string);
   await fetchUnknownBooks([
     ...entries.flatMap((entry) => (typeof entry === 'string' ? [entry] : 'stack' in entry ? entry.stack : [])),
     ...readingIds,
   ]);
-  const friend = personFromRow(profileRes.data);
   // Kept with the feed's, so the feed and lists agree with this page.
   const reading = [
     ...state.reading.filter((row) => row.userId !== id),
@@ -467,6 +561,8 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
     followers: followersRes.count ?? 0,
     followed: state.following.includes(id),
     reading: readingIds.map((bookId) => bookById(bookId)).filter((book): book is Book => !!book),
+    visibility,
+    visible: true,
   };
 }
 
@@ -484,12 +580,22 @@ async function fetchSocial(userId: string): Promise<State> {
 
   const following = (followingRes.data ?? []).map((r) => r.followee as string);
   const followers = (followersRes.data ?? []).map((r) => r.follower as string);
+  const friends = following.filter((id) => followers.includes(id));
 
   const [postsRes, notesRes] = await Promise.all([
     // Everyone's latest posts; the feed can narrow them to who the reader follows.
     supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(100),
-    following.length
-      ? supabase.from('notes').select('id, user_id, book_id, page, body, created_at').in('user_id', following).limit(1000)
+    // Notes friends chose to share, every one of them, a page at a time.
+    friends.length
+      ? everyRow((from, to, count) =>
+          supabase
+            .from('notes')
+            .select('id, user_id, book_id, page, body, created_at, shared', { count: count ? 'exact' : undefined })
+            .in('user_id', friends)
+            .eq('shared', true)
+            .order('id')
+            .range(from, to),
+        )
       : Promise.resolve({ data: [], error: null }),
   ]);
   const failedToo = [postsRes, notesRes].find((r) => r.error);
@@ -528,8 +634,9 @@ async function fetchSocial(userId: string): Promise<State> {
     page: row.page,
     text: row.body,
     createdAt: row.created_at,
+    shared: row.shared === true,
   }));
-  const reading: Reading[] = (readingRes.data ?? []).map((row) => ({ userId: row.user_id, bookId: row.book_id, status: row.status }));
+  const readingRows: Reading[] = (readingRes.data ?? []).map((row) => ({ userId: row.user_id, bookId: row.book_id, status: row.status }));
 
   // Everyone mentioned, by name, and every book, by title.
   const ids = new Set<string>([
@@ -541,10 +648,17 @@ async function fetchSocial(userId: string): Promise<State> {
   ]);
   ids.delete(userId);
   const peopleRes = ids.size
-    ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', [...ids])
+    ? await supabase.from('profiles').select('id, name, handle, avatar_path, library_visibility').in('id', [...ids])
     : { data: [] };
   const people: Record<string, Friend> = {};
-  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+  const visibility: Record<string, LibraryVisibility> = {};
+  for (const row of peopleRes.data ?? []) {
+    people[row.id] = personFromRow(row);
+    visibility[row.id] = (row.library_visibility as LibraryVisibility | undefined) ?? 'private';
+  }
+  // What someone is reading is part of their shelf, shown only as they allow.
+  const circle = { ...state, userId, following, followers };
+  const reading = readingRows.filter((row) => canSeeShelf(row.userId, visibility[row.userId] ?? 'private', circle));
   await fetchUnknownBooks([
     ...posts.map((p) => p.book_id ?? ''),
     ...postits.map((p) => p.bookId),
@@ -593,6 +707,7 @@ async function fetchSocial(userId: string): Promise<State> {
     hidden: (hiddenRes.data ?? []).map((r) => r.post_id as string),
     postits,
     notes,
+    locked: state.userId === userId ? state.locked : {},
     reading,
   };
 }
@@ -635,7 +750,7 @@ export function useSocialSync(userId: string | null) {
     }
     try {
       const cached = localStorage.getItem(cacheKey(userId));
-      commit(cached ? { ...(JSON.parse(cached) as State), userId, loaded: false } : { ...empty, userId });
+      commit(cached ? { ...empty, ...(JSON.parse(cached) as State), userId, loaded: false } : { ...empty, userId });
     } catch {
       commit({ ...empty, userId });
     }

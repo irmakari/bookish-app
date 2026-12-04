@@ -7,7 +7,7 @@ import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Button, Text } from '@/components/ui';
 import { paintings } from '@/data/paintings';
 import { specialGroups } from '@/data/specialPaintings';
-import { daysOfMonth, monthNames, TODAY } from '@/data/readingLog';
+import { daysOfMonth, monthNames, paintedDays, readOn, TODAY } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, spacing, themed } from '@/theme';
@@ -51,10 +51,10 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
   const days = daysOfMonth(year, month);
   const painting = usePaintings()(year, month);
 
-  const painted = days.filter((day) => day.sessions.length > 0).length;
+  const painted = paintedDays(year, month);
   const complete = painted === days.length;
   const thisMonth = TODAY.slice(0, 7) === days[0].date.slice(0, 7);
-  const readToday = thisMonth && days.some((day) => day.date === TODAY && day.sessions.length > 0);
+  const readToday = thisMonth && readOn(TODAY);
 
   const headline = complete ? painting.title : `${painted} / ${days.length} parça`;
   const line = complete

@@ -3,7 +3,7 @@ import * as Application from 'expo-application';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { allSessions } from '@/data/readingLog';
+import { paintedDays, readingDates } from '@/data/readingLog';
 import { libraryState, myBooks, useLibrary } from '@/features/library/libraryStore';
 import { usePaintings } from '@/features/year/paintingChoice';
 import { type Painting, piecesOf } from '@/features/year/paintings';
@@ -13,6 +13,9 @@ import { localIso } from '@/lib/dates';
 // small snapshot of what they draw in the App Group both can read. The
 // widgets work out the day themselves (the streak, this week, which month
 // it is), so the snapshot only changes when the reader does something.
+// The reading days in it come from the reading log, which decides what a
+// reading day is; Snapshot.swift only counts the run from them, with the
+// same rule as the app's streakEndingOn.
 
 // The App Group is "group." and the app's own bundle id (app.config.js):
 // Bookish and Bookish Dev each have their own, and the widget follows the
@@ -89,12 +92,10 @@ function snapshot(paintingFor: (year: number, month: number) => Painting) {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
-  const monthKey = localIso(now).slice(0, 7);
   const oldest = localIso(new Date(year, month, now.getDate() - DAYS_KEPT));
 
-  const sessions = allSessions();
-  const readDates = [...new Set(sessions.map((session) => session.date))].filter((date) => date >= oldest).sort();
-  const painted = new Set(readDates.filter((date) => date.startsWith(monthKey))).size;
+  const readDates = readingDates().filter((date) => date >= oldest);
+  const painted = paintedDays(year, month);
   const next = new Date(year, month + 1, 1);
 
   return {

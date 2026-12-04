@@ -1,4 +1,4 @@
-import { allSessions, TODAY } from '@/data/readingLog';
+import { paintedDays, readingDates, TODAY } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 
 import { usePaintings } from './paintingChoice';
@@ -12,8 +12,7 @@ export function useFinishedPaintings(): FinishedPainting[] {
   useLibrary();
   const paintingOf = usePaintings();
 
-  const read = new Set(allSessions().map((session) => session.date));
-  const first = [...read].sort()[0];
+  const first = readingDates()[0];
   if (!first) return [];
 
   const finished: FinishedPainting[] = [];
@@ -22,13 +21,8 @@ export function useFinishedPaintings(): FinishedPainting[] {
   let month = Number(first.slice(5, 7)) - 1;
   while (year < last.year || (year === last.year && month <= last.month)) {
     const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
-    let painted = 0;
-    for (let day = 1; day <= days; day += 1) {
-      if (read.has(prefix + String(day).padStart(2, '0'))) painted += 1;
-    }
     const painting = paintingOf(year, month);
-    if (painted === days && !finished.some((entry) => entry.painting.id === painting.id)) {
+    if (paintedDays(year, month) === days && !finished.some((entry) => entry.painting.id === painting.id)) {
       finished.push({ painting, year, month });
     }
     month += 1;

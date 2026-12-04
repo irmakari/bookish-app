@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 
-import { Avatar, BackButton, Button, EmptyState, Screen, Section, showToast as showSimpleToast, Text } from '@/components/ui';
+import { Avatar, BackButton, Button, Card, EmptyState, Icon, Screen, Section, showToast as showSimpleToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
-import { fetchFriendShelf, type FriendShelf, followsMe, postitsLeftFor, toggleFollow, useFeedState } from '@/features/feed/feedStore';
+import { fetchFriendShelf, type FriendShelf, followsMe, isFriend, postitsLeftFor, toggleFollow, useFeedState } from '@/features/feed/feedStore';
 import { BookCover } from '@/features/book/BookCover';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { genitive } from '@/lib/turkish';
@@ -26,7 +26,8 @@ export default function FriendShelfScreen() {
     return () => {
       current = false;
     };
-  }, [id]);
+    // Following or unfollowing can open or close the shelf.
+  }, [id, social.following.length]);
 
   if (!shelf) {
     return (
@@ -61,7 +62,8 @@ export default function FriendShelfScreen() {
             </Text>
             <Text variant="title">{genitive(friend.name)} rafı</Text>
             <Text variant="small" color="textSecondary">
-              @{friend.handle} · {shelf.books} kitap · {followers} takipçi
+              @{friend.handle}
+              {shelf.visible ? ` · ${shelf.books} kitap` : ''} · {followers} takipçi
               {followsMe(friend.id) ? ' · seni takip ediyor' : ''}
             </Text>
           </View>
@@ -99,10 +101,28 @@ export default function FriendShelfScreen() {
           </Section>
         ) : null}
 
-        <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
-        <Text variant="small" color="textSecondary" align="center">
-          Bir kitaba dokun; içine bak, beğendiysen post-it bırak.
-        </Text>
+        {shelf.visible ? (
+          <>
+            <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
+            <Text variant="small" color="textSecondary" align="center">
+              {isFriend(friend.id, social)
+                ? 'Bir kitaba dokun; içine bak, beğendiysen post-it bırak.'
+                : 'Bir kitaba dokun; içine bak. Post-it’i birbirinizi takip edince bırakabilirsin.'}
+            </Text>
+          </>
+        ) : (
+          <Card style={styles.closed}>
+            <Icon name="lock" size={22} color="textSecondary" />
+            <Text variant="subheading" align="center">
+              {shelf.visibility === 'friends' ? 'Bu raf arkadaşlara açık' : 'Bu raf gizli'}
+            </Text>
+            <Text variant="small" color="textSecondary" align="center">
+              {shelf.visibility === 'friends'
+                ? `${friend.name} rafını yalnızca karşılıklı takipleştiği kişilere gösteriyor. Birbirinizi takip ettiğinizde görebilirsin.`
+                : `${friend.name} rafını yalnızca kendisine saklıyor.`}
+            </Text>
+          </Card>
+        )}
 
         {left.length ? (
           <Section title="Bıraktığın notlar">
@@ -126,6 +146,10 @@ const styles = themed(() => ({
   },
   content: {
     gap: spacing.xl,
+  },
+  closed: {
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   header: {
     flexDirection: 'row',

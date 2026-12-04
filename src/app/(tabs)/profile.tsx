@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Button, Card, CardHeader, Icon, IconButton, Screen, StarRating, StatTile, Text } from '@/components/ui';
-import { daysOfMonth, mainBook, monthNames, monthStats, TODAY, weekday, wrappedYear, YEAR, yearInBooks } from '@/data/readingLog';
+import { daysOfMonth, mainBook, monthNames, monthStats, paintedDays, TODAY, weekday, wrappedYear, YEAR, yearInBooks } from '@/data/readingLog';
 import { everyRating } from '@/data/stats';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
@@ -250,7 +250,7 @@ function PaintingCard() {
   const [width, setWidth] = useState(0);
   const painting = usePaintings()(thisYear(), thisMonth());
   const days = daysOfMonth(thisYear(), thisMonth());
-  const painted = days.filter((day) => day.sessions.length > 0).length;
+  const painted = paintedDays(thisYear(), thisMonth());
   return (
     <Card onPress={() => router.push('/painting')} style={styles.half}>
       <CardHeader kicker="Ayın tablosu" title={`${painted} / ${days.length}`} />
