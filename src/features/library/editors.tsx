@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { Button, Chip, confirm, Icon, ListRow, Sheet, showToast, StarRating, Text, TextField } from '@/components/ui';
@@ -37,6 +37,7 @@ export function NoteSheet({
   visible,
   onClose,
   onSaved,
+  footer,
 }: {
   book: Book;
   note: Note | null;
@@ -44,11 +45,14 @@ export function NoteSheet({
   onClose: () => void;
   // Told the id of a note just added, to place it in the journal.
   onSaved?: (id: string) => void;
+  // More for the note where it is, such as moving it to another page.
+  footer?: ReactNode;
 }) {
   return (
     <Sheet visible={visible} onClose={onClose} title={note ? 'Notu düzenle' : 'Not ekle'} subtitle={book.title}>
       {/* Built fresh on each opening, so it starts from the note being edited. */}
       {visible ? <NoteForm key={note?.id ?? 'new'} book={book} item={note} onClose={onClose} onSaved={onSaved} /> : null}
+      {visible ? footer : null}
     </Sheet>
   );
 }
@@ -138,16 +142,19 @@ export function QuoteSheet({
   visible,
   onClose,
   onSaved,
+  footer,
 }: {
   book: Book;
   quote: Quote | null;
   visible: boolean;
   onClose: () => void;
   onSaved?: (id: string) => void;
+  footer?: ReactNode;
 }) {
   return (
     <Sheet visible={visible} onClose={onClose} title={quote ? 'Alıntıyı düzenle' : 'Alıntı ekle'} subtitle={book.title}>
       {visible ? <QuoteForm key={quote?.id ?? 'new'} book={book} item={quote} onClose={onClose} onSaved={onSaved} /> : null}
+      {visible ? footer : null}
     </Sheet>
   );
 }

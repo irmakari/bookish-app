@@ -238,15 +238,57 @@ function EditableItem({
     shadowOpacity: lifted.value ? 0.3 : 0,
   }));
 
+  // Pinching and turning need two fingers; with a screen reader the same
+  // changes are actions on the thing itself.
+  const act = (name: string) => {
+    const change: Record<string, Partial<Placement>> = {
+      increment: { scale: Math.min(2.2, placement.scale + 0.15) },
+      decrement: { scale: Math.max(0.5, placement.scale - 0.15) },
+      turnLeft: { rot: placement.rot - 8 },
+      turnRight: { rot: placement.rot + 8 },
+    };
+    if (name === 'activate') onTap?.(item);
+    else if (change[name]) onMove(item, { ...placement, ...change[name] });
+  };
+
   return (
     <Anchor item={item} width={width} height={height}>
       <GestureDetector gesture={gesture}>
-        <Animated.View style={[styles.lift, style]}>
+        <Animated.View
+          style={[styles.lift, style]}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={itemLabel(item)}
+          accessibilityActions={[
+            { name: 'activate', label: 'Düzenle' },
+            { name: 'increment', label: 'Büyüt' },
+            { name: 'decrement', label: 'Küçült' },
+            { name: 'turnLeft', label: 'Sola döndür' },
+            { name: 'turnRight', label: 'Sağa döndür' },
+          ]}
+          onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+        >
           <ItemView item={item} book={book} u={u} />
         </Animated.View>
       </GestureDetector>
     </Anchor>
   );
+}
+
+// What a screen reader says for a thing on the page.
+function itemLabel(item: JournalItem): string {
+  switch (item.kind) {
+    case 'note':
+      return `Not${item.page ? `, sayfa ${item.page}` : ''}: ${item.text}`;
+    case 'quote':
+      return `Alıntı: ${item.text}`;
+    case 'photo':
+      return item.caption ? `Fotoğraf: ${item.caption}` : 'Fotoğraf';
+    case 'sticker':
+      return 'Çıkartma';
+    case 'postit':
+      return `Post-it: ${item.text}`;
+  }
 }
 
 // What each kind of thing looks like on the page.

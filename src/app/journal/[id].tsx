@@ -81,12 +81,29 @@ export default function JournalScreen() {
     [id, journal, current, goTo],
   );
 
+  // Moves a thing to another page of the journal and follows it there.
+  const moveTo = useCallback(
+    (item: JournalItem, page: number) => {
+      setPlacement(id, item.id, { ...item.placement, page });
+      setSelected(null);
+      setEditNote(null);
+      setEditQuote(null);
+      goTo(page);
+    },
+    [id, goTo],
+  );
+
   // Stable, so the pages' gestures are not rebuilt while one is in use.
   const onMove = useCallback((item: JournalItem, placement: Placement) => setPlacement(id, item.id, placement), [id]);
+  // A tap opens what the thing is for: a note or a quote straight in its
+  // editor. Size, turn and place are the fingers' job on the page itself.
   const onTap = useCallback((item: JournalItem) => {
     tapFeedback();
-    setSelected(item);
-  }, [setSelected]);
+    if (item.kind === 'note') setEditNote(item.id);
+    else if (item.kind === 'quote') setEditQuote(item.id);
+    else if (item.kind === 'postit') showToast(`${item.from} bu notu rafına bıraktı. Taşıyabilirsin ama silinemez.`);
+    else setSelected(item);
+  }, []);
 
   if (!book || !entry) {
     return (
@@ -145,18 +162,11 @@ export default function JournalScreen() {
     }
   };
 
-  // Changes the selected thing a little: bigger, smaller, turned, or moved to another page.
-  const adjust = (change: Partial<Placement>) => {
-    if (!selected) return;
-    const next = { ...selected.placement, ...change };
-    next.scale = Math.min(2.2, Math.max(0.5, next.scale));
-    setPlacement(book.id, selected.id, next);
-    setSelected({ ...selected, placement: next } as JournalItem);
-    if (change.page !== undefined) {
-      setSelected(null);
-      goTo(change.page);
-    }
-  };
+  const itemById = (itemId: string | null) => (itemId ? journal.pages.flat().find((item) => item.id === itemId) : undefined);
+
+  const pageMove = (item: JournalItem | undefined) =>
+    item ? <PageMove page={item.placement.page} onMove={(page) => moveTo(item, page)} /> : null;
+  const editingQuote = itemById(editQuote);
 
   const remove = async () => {
     if (!selected) return;
@@ -272,62 +282,12 @@ export default function JournalScreen() {
         </View>
       </Sheet>
 
+      {/* Photos and stickers have nothing to write in: only where they sit, and taking them out. */}
       <Sheet visible={!!selected} onClose={() => setSelected(null)} title={selected ? itemTitle(selected) : ''}>
         {selected ? (
           <>
-            <View style={styles.chips}>
-              <Chip label="Küçült" selected={false} onPress={() => adjust({ scale: selected.placement.scale - 0.15 })} />
-              <Chip label="Büyüt" selected={false} onPress={() => adjust({ scale: selected.placement.scale + 0.15 })} />
-              <Chip label="↺ Döndür" selected={false} onPress={() => adjust({ rot: selected.placement.rot - 8 })} />
-              <Chip label="↻ Döndür" selected={false} onPress={() => adjust({ rot: selected.placement.rot + 8 })} />
-              {selected.placement.page > 0 ? (
-                <Chip label="← Önceki sayfa" selected={false} onPress={() => adjust({ page: selected.placement.page - 1 })} />
-              ) : null}
-              <Chip label="Sonraki sayfa →" selected={false} onPress={() => adjust({ page: selected.placement.page + 1 })} />
-            </View>
-            {selected.kind === 'note' ? (
-              <Button
-                variant="secondary"
-                label="Notu düzenle"
-                onPress={() => {
-                  setEditNote(selected.id);
-                  setSelected(null);
-                }}
-              />
-            ) : null}
-            {selected.kind === 'quote' ? (
-              <>
-                <Button
-                  variant="secondary"
-                  label="Alıntıyı düzenle"
-                  onPress={() => {
-                    setEditQuote(selected.id);
-                    setSelected(null);
-                  }}
-                />
-                <Button
-                  variant="secondary"
-                  label="Alıntı kartı yap"
-                  onPress={() => {
-                    setSelected(null);
-                    router.push({ pathname: '/quote-card', params: { bookId: book.id, quoteId: selected.id } });
-                  }}
-                />
-                <Button
-                  variant="secondary"
-                  label="Akışta paylaş"
-                  onPress={() => {
-                    setSelected(null);
-                    router.push({ pathname: '/compose', params: { kind: 'quote', bookId: book.id, quoteId: selected.id } });
-                  }}
-                />
-              </>
-            ) : null}
-            {selected.kind === 'postit' ? (
-              <Text color="textSecondary">{selected.from} bu notu rafına bıraktı. Taşıyabilirsin ama silinemez.</Text>
-            ) : (
-              <Button variant="quiet" label="Defterden kaldır" onPress={remove} />
-            )}
+            {pageMove(selected)}
+            <Button variant="quiet" label="Defterden kaldır" onPress={remove} />
           </>
         ) : null}
       </Sheet>
@@ -341,6 +301,7 @@ export default function JournalScreen() {
           setEditNote(null);
         }}
         onSaved={placeNew}
+        footer={pageMove(itemById(editNote))}
       />
       <QuoteSheet
         book={book}
@@ -351,7 +312,45 @@ export default function JournalScreen() {
           setEditQuote(null);
         }}
         onSaved={placeNew}
+        footer={
+          editingQuote ? (
+            <View style={styles.quoteExtras}>
+              {pageMove(editingQuote)}
+              <Button
+                variant="secondary"
+                label="Alıntı kartı yap"
+                onPress={() => {
+                  setEditQuote(null);
+                  router.push({ pathname: '/quote-card', params: { bookId: book.id, quoteId: editingQuote.id } });
+                }}
+              />
+              <Button
+                variant="secondary"
+                label="Akışta paylaş"
+                onPress={() => {
+                  setEditQuote(null);
+                  router.push({ pathname: '/compose', params: { kind: 'quote', bookId: book.id, quoteId: editingQuote.id } });
+                }}
+              />
+            </View>
+          ) : null
+        }
       />
+    </View>
+  );
+}
+
+// Which page of the journal a thing is on, and a step either way.
+function PageMove({ page, onMove }: { page: number; onMove: (page: number) => void }) {
+  return (
+    <View style={styles.pageMove}>
+      <Text variant="label" color="textSecondary">
+        Defterin {page + 1}. sayfasında
+      </Text>
+      <View style={styles.chips}>
+        {page > 0 ? <Chip label="← Önceki sayfaya" selected={false} onPress={() => onMove(page - 1)} /> : null}
+        <Chip label="Sonraki sayfaya →" selected={false} onPress={() => onMove(page + 1)} />
+      </View>
     </View>
   );
 }
@@ -497,6 +496,12 @@ const styles = themed(() => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  pageMove: {
+    gap: spacing.sm,
+  },
+  quoteExtras: {
+    gap: spacing.md,
   },
 }));
 
