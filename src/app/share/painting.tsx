@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Text as RNText, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Button, IconButton, Screen, Text, TopBar } from '@/components/ui';
-import { daysOfMonth, monthNames } from '@/data/readingLog';
+import { daysOfMonth, monthNames, paintedDays } from '@/data/readingLog';
 import { shareCard } from '@/features/share/shareImage';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { usePaintings } from '@/features/year/paintingChoice';
@@ -27,7 +27,7 @@ export default function PaintingCardScreen() {
   const month = params.month !== undefined && params.month !== '' ? Number(params.month) : now.getMonth();
   const painting = usePaintings()(year, month);
   const days = daysOfMonth(year, month);
-  const painted = days.filter((day) => day.sessions.length > 0).length;
+  const painted = paintedDays(year, month);
   const complete = painted === days.length;
   const look = complete ? NIGHT : WALL;
 

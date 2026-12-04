@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button, EmptyState, Icon, IconButton, ListRow, PageHeader, Screen, Section, SectionHeader, Tabs, Text } from '@/components/ui';
 import { type BookStatus, progress, statusLabel } from '@/data/books';
-import { currentStreak, monthNames, readToday } from '@/data/readingLog';
+import { monthNames, readingCandle } from '@/data/readingLog';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { BookCover } from '@/features/book/BookCover';
 import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
@@ -132,7 +132,7 @@ export default function ShelfScreen() {
         onArrange={arrangeShelf}
         onRemove={removeEntry}
         scrollRef={scrollRef}
-        candle={{ streak: currentStreak(), litToday: readToday() }}
+        candle={readingCandle()}
       />
 
       {/* What is being read, under the shelf: slim rows, the ribbon on the

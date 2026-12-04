@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { allSessions, monthNames } from '@/data/readingLog';
+import { monthNames, readOn, streakEndingOn } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { localIso } from '@/lib/dates';
@@ -85,19 +85,8 @@ const quiet = [
   'Bugünün sayfası hâlâ boş.',
 ];
 
-function streakEndingYesterdayOrToday(read: Set<string>, today: Date): number {
-  const day = new Date(today);
-  if (!read.has(localIso(day))) day.setDate(day.getDate() - 1);
-  let streak = 0;
-  while (read.has(localIso(day))) {
-    streak += 1;
-    day.setDate(day.getDate() - 1);
-  }
-  return streak;
-}
-
 function messageFor(day: Date, index: number, streak: number, alive: boolean) {
-  // The first reminder while a run of days is still going.
+  // On the day the run of reading days can still be kept going.
   if (alive && streak > 0) {
     return {
       title: 'Mumun bekliyor',
@@ -123,19 +112,19 @@ async function layOut(enabled: boolean, at: number) {
   if (!(await Notifications.getPermissionsAsync()).granted) return;
 
   const now = new Date();
-  const read = new Set(allSessions().map((session) => session.date));
-  const readToday = read.has(localIso(now));
-  const streak = streakEndingYesterdayOrToday(read, now);
-  let first = true;
+  const today = localIso(now);
+  const readToday = readOn(today);
+  const streak = streakEndingOn(today);
+  // The one day a reminder can speak of the run: today while it is still
+  // unread, or tomorrow once today is read. A reminder on any later day
+  // comes after a day without reading, when the candle is already out.
+  const runDay = readToday ? 1 : 0;
 
   for (let index = 0; index < DAYS_AHEAD; index += 1) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + index, Math.floor(at / 60), at % 60);
     if (day <= now) continue;
     if (index === 0 && readToday) continue;
-    // Only the next reminder can speak of the run: by the one after, a
-    // day without reading would already have put the candle out.
-    const message = messageFor(day, index, streak, first);
-    first = false;
+    const message = messageFor(day, index, streak, index === runDay);
     await Notifications.scheduleNotificationAsync({
       content: { ...message, sound: 'default' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: day },

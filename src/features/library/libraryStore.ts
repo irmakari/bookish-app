@@ -5,6 +5,7 @@ import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { addBooksToShelf, loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
+import { everyRow } from '@/lib/everyRow';
 import { supabase } from '@/lib/supabase';
 import { isDarkColor } from '@/theme';
 
@@ -681,16 +682,28 @@ function bookFromRow(row: Record<string, unknown>): Book {
   };
 }
 
+// Every row of one of the reader's own tables, past the server's page size
+// (see lib/everyRow), ordered by a column unique to their rows.
+function mine(table: string, userId: string, order: string) {
+  return everyRow((from, to, count) =>
+    supabase
+      .from(table)
+      .select('*', { count: count ? 'exact' : undefined })
+      .eq('user_id', userId)
+      .order(order)
+      .range(from, to),
+  );
+}
+
 async function fetchLibrary(userId: string): Promise<State> {
-  const mine = <T extends string>(table: T) => supabase.from(table).select('*').eq('user_id', userId);
   const [entriesRes, notesRes, quotesRes, stickersRes, photosRes, placementsRes, sessionsRes] = await Promise.all([
-    mine('user_books'),
-    mine('notes'),
-    mine('quotes'),
-    mine('journal_stickers'),
-    mine('journal_photos'),
-    mine('journal_placements'),
-    mine('reading_sessions'),
+    mine('user_books', userId, 'book_id'),
+    mine('notes', userId, 'id'),
+    mine('quotes', userId, 'id'),
+    mine('journal_stickers', userId, 'id'),
+    mine('journal_photos', userId, 'id'),
+    mine('journal_placements', userId, 'item_id'),
+    mine('reading_sessions', userId, 'id'),
   ]);
   const failed = [entriesRes, notesRes, quotesRes, stickersRes, photosRes, placementsRes, sessionsRes].find((r) => r.error);
   if (failed?.error) throw failed.error;

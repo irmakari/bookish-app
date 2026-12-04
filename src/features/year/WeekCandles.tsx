@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
-import { currentStreak, longestStreak, readToday, thisWeek, weekdayInitials } from '@/data/readingLog';
+import { readingCandle, thisWeek, weekdayInitials } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { colors, spacing, themed } from '@/theme';
 
@@ -11,9 +11,7 @@ import { colors, spacing, themed } from '@/theme';
 export function WeekCandles() {
   useLibrary();
   const week = thisWeek();
-  const streak = currentStreak();
-  const best = longestStreak();
-  const today = readToday();
+  const { streak, best, litToday: today } = readingCandle();
 
   const headline =
     today && streak > 1

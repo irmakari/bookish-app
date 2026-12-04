@@ -91,7 +91,9 @@ extension Snapshot {
     let today = iso(date, calendar)
 
     // Days in a row with reading, ending today or, before today's reading,
-    // yesterday.
+    // yesterday. The same rule as the app's streakEndingOn
+    // (src/data/readingLog.ts), which also decides what a reading day is:
+    // readDates are exactly the app's reading days. Change one, change both.
     var day = read.contains(today) ? date : calendar.date(byAdding: .day, value: -1, to: date)!
     var streak = 0
     while read.contains(iso(day, calendar)) {
