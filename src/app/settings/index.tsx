@@ -50,6 +50,13 @@ export default function SettingsScreen() {
     updateProfile({ goal: Math.max(1, Math.min(365, profile.goal + by)) });
   };
 
+  // Below one there is no monthly goal at all; from none, one.
+  const monthlyGoal = (by: number) => {
+    tapFeedback();
+    const next = (profile.monthlyGoal ?? 0) + by;
+    updateProfile({ monthlyGoal: next < 1 ? null : Math.min(100, next) });
+  };
+
   const notify = (key: keyof typeof profile.notifications, value: boolean) =>
     updateProfile({ notifications: { ...profile.notifications, [key]: value } });
 
@@ -81,6 +88,27 @@ export default function SettingsScreen() {
                 <Icon name="minus" size={16} />
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Artır" onPress={() => goal(1)} style={styles.step}>
+                <Icon name="plus" size={16} />
+              </Pressable>
+            </View>
+          }
+        />
+        <ListRow
+          leading="calendar"
+          title="Aylık hedef"
+          subtitle={profile.monthlyGoal ? `Ayda ${profile.monthlyGoal} kitap` : 'Yok. İstersen bir sayı koy'}
+          trailing={
+            <View style={styles.stepper}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={profile.monthlyGoal === 1 ? 'Aylık hedefi kaldır' : 'Azalt'}
+                disabled={!profile.monthlyGoal}
+                onPress={() => monthlyGoal(-1)}
+                style={[styles.step, !profile.monthlyGoal && styles.stepOff]}
+              >
+                <Icon name="minus" size={16} color={profile.monthlyGoal ? 'text' : 'placeholder'} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Artır" onPress={() => monthlyGoal(1)} style={styles.step}>
                 <Icon name="plus" size={16} />
               </Pressable>
             </View>
@@ -336,5 +364,8 @@ const styles = themed(() => ({
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stepOff: {
+    opacity: 0.5,
   },
 }));

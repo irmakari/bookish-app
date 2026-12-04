@@ -6,6 +6,7 @@ import { BackButton, Icon, PageHeader, Screen, Section, StatTile, Tabs, Text } f
 import { mainBook } from '@/data/readingLog';
 import { currentPeriod, type Finished, type Period, periodLabel, statsFor, stepPeriod } from '@/data/stats';
 import { useLibrary } from '@/features/library/libraryStore';
+import { EndedChallenges } from '@/features/challenges/EndedChallenges';
 import { Columns, Rows } from '@/features/stats/Bars';
 import { Stamp } from '@/features/stats/Stamp';
 import { MonthCalendar } from '@/features/year/MonthCalendar';
@@ -182,6 +183,8 @@ export default function StatsScreen() {
           <Rows rows={stats.publishers} />
         </Section>
       ) : null}
+
+      <EndedChallenges />
 
       {period.kind === 'year' && stats.books ? (
         <Pressable
