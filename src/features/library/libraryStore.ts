@@ -139,6 +139,36 @@ export async function fetchUnknownBooks(ids: string[]) {
   rememberBooks((data ?? []).map(bookFromRow));
 }
 
+// A book with no cover whose ISBN turned up a cover on Open Library (seen on
+// its page) keeps that cover in the catalogue, so every reader's shelf,
+// club card and list shows it too, not only the book's page. Asked once per
+// book per session; a book that already has a cover is left alone there.
+const filling = new Set<string>();
+export function fillFoundCover(id: string) {
+  const book = state.custom[id] ?? known[id];
+  if (!book || baseBook(id) || book.coverUri || !book.isbn || filling.has(id)) return;
+  filling.add(id);
+  (async () => {
+    const { data, error } = await supabase.rpc('fill_book_cover', { book: id });
+    if (error) throw error;
+    let cover = data as string | null;
+    if (!cover) {
+      // Someone else filled it first, or the book does not qualify.
+      const row = await supabase.from('books').select('cover_url').eq('id', id).maybeSingle();
+      cover = (row.data?.cover_url as string | null) ?? null;
+    }
+    if (!cover) return;
+    if (state.custom[id] && !state.custom[id].coverUri) {
+      commit({ ...state, custom: { ...state.custom, [id]: { ...state.custom[id], coverUri: cover } } });
+    } else if (known[id] && !known[id].coverUri) {
+      known[id] = { ...known[id], coverUri: cover };
+      commit({ ...state });
+    }
+  })().catch((error: Error) => {
+    if (__DEV__) console.warn('Found cover not kept', error.message);
+  });
+}
+
 function view(id: string, base: Book | undefined): Book | undefined {
   const book = base ?? state.custom[id] ?? known[id];
   if (!book) return undefined;
