@@ -10,6 +10,7 @@ import { captureRef } from 'react-native-view-shot';
 
 import { Button, Chip, confirm, EmptyState, Icon, IconButton, type IconName, Sheet, showToast, Text, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
+import { moodsForBook } from '@/data/readingLog';
 import { type JournalItem, buildJournal, PAGE_RATIO, paperLabel, placementFor } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
 import { Sticker, stickerKinds, stickerLabel } from '@/features/journal/Sticker';
@@ -116,6 +117,9 @@ export default function JournalScreen() {
       </View>
     );
   }
+
+  // How the reader's sittings with this book felt, when they said.
+  const moods = moodsForBook(book.id);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/book/[id]', params: { id } }));
 
@@ -230,6 +234,11 @@ export default function JournalScreen() {
         ))}
       </ScrollView>
 
+      {moods.length ? (
+        <Text variant="small" color="textSecondary" align="center" style={styles.hint}>
+          Bu kitabı okurken: {moods.map((each) => `${each.label} ×${each.count}`).join(' · ')}
+        </Text>
+      ) : null}
       <Text variant="caption" color="textMuted" align="center" style={styles.hint}>
         Dokun: düzenle · Basılı tut: taşı · İki parmak: büyüt ve döndür
       </Text>

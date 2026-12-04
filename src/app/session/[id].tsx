@@ -15,7 +15,9 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TextField, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
+import type { ReadingMood } from '@/data/readingMoods';
 import { FinishSheet } from '@/features/library/editors';
+import { MoodPicker } from '@/features/library/MoodPicker';
 import { logSession, setPage, setStatus, today, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed, typography } from '@/theme';
@@ -43,6 +45,7 @@ export default function SessionScreen() {
   const [ending, setEnding] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [page, setPageText] = useState('');
+  const [mood, setMood] = useState<ReadingMood | null>(null);
   const startedAt = useRef<number | null>(null);
   const banked = useRef(0);
 
@@ -103,7 +106,7 @@ export default function SessionScreen() {
     allowLeave();
     const pages = Math.max(0, pageValue - startPage);
     const minutes = Math.max(1, Math.round(elapsed / 60));
-    logSession({ date: today(), bookId: book.id, pages, minutes });
+    logSession({ date: today(), bookId: book.id, pages, minutes, mood: mood ?? undefined });
     setPage(book.id, pageValue, { log: false });
     successFeedback();
     setEnding(false);
@@ -162,6 +165,7 @@ export default function SessionScreen() {
           error={!!pageProblem}
           maxLength={5}
         />
+        <MoodPicker value={mood} onChange={setMood} />
         <Button label="Kaydet" disabled={!!pageProblem} onPress={save} />
       </Sheet>
 
