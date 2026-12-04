@@ -17,6 +17,8 @@ export type Profile = {
   bio: string;
   city: string;
   goal: number;
+  // Books a month, or null when the reader keeps no monthly goal.
+  monthlyGoal: number | null;
   avatarUri?: string;
   notifications: { notes: boolean; friends: boolean; reminders: boolean };
   libraryVisibility: LibraryVisibility;
@@ -34,6 +36,7 @@ const initial: Profile = {
   bio: '',
   city: '',
   goal: 24,
+  monthlyGoal: null,
   notifications: { notes: true, friends: true, reminders: false },
   // Until the account says otherwise, the closed choice.
   libraryVisibility: 'private',
@@ -83,6 +86,7 @@ function toRow(change: Partial<Profile>) {
   if (change.bio !== undefined) row.bio = change.bio;
   if (change.city !== undefined) row.city = change.city;
   if (change.goal !== undefined) row.goal = change.goal;
+  if (change.monthlyGoal !== undefined) row.monthly_goal = change.monthlyGoal;
   if (change.libraryVisibility !== undefined) row.library_visibility = change.libraryVisibility;
   if (change.notifications !== undefined) {
     row.notify_notes = change.notifications.notes;
@@ -209,6 +213,7 @@ export function useServerProfile(userId: string | null) {
           bio: data.bio ?? '',
           city: data.city ?? '',
           goal: data.goal ?? 24,
+          monthlyGoal: (data.monthly_goal as number | null | undefined) ?? null,
           avatarUri: waiting ?? (data.avatar_path ? avatarUrl(data.avatar_path) : undefined),
           notifications: {
             notes: data.notify_notes,

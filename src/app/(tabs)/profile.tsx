@@ -7,6 +7,7 @@ import { daysOfMonth, mainBook, monthNames, monthStats, paintedDays, TODAY, week
 import { everyRating } from '@/data/stats';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
+import { ChallengesCard } from '@/features/challenges/ChallengesCard';
 import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
@@ -173,7 +174,10 @@ export default function ProfileScreen() {
             ? 'Hedefini tamamladın. Bundan sonrası armağan.'
             : `Yıl bitmeden ${GOAL - year.finished.length} kitap daha. Acele yok.`}
         </Text>
+        {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
       </Card>
+
+      <ChallengesCard />
 
       <Card>
         <CardHeader kicker="Son alıntıların" title="Altını çizdiklerin" />
@@ -216,6 +220,28 @@ const thisYear = () => Number(TODAY.slice(0, 4));
 const thisMonth = () => Number(TODAY.slice(5, 7)) - 1;
 
 // The books the reader gave stars to, best first, as a row of covers.
+// The month's goal under the year's: books finished this month against it.
+function MonthlyGoal({ goal }: { goal: number }) {
+  const month = Number(TODAY.slice(5, 7)) - 1;
+  const finished = monthStats(YEAR, month).finished.length;
+  const share = Math.min(1, finished / goal);
+  return (
+    <View style={styles.monthly}>
+      <View style={styles.monthlyHead}>
+        <Text variant="label">
+          {monthNames[month]}: {finished} / {goal} kitap
+        </Text>
+        <Text variant="caption" color="textSecondary">
+          {finished >= goal ? 'Bu ayın hedefi tamam' : `${goal - finished} kitap daha`}
+        </Text>
+      </View>
+      <View style={styles.goalTrack}>
+        <View style={[styles.goalFill, { width: `${share * 100}%` }]} />
+      </View>
+    </View>
+  );
+}
+
 function RatingsCard() {
   const rated = everyRating();
   const average = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : 0;
@@ -461,6 +487,17 @@ const styles = themed(() => ({
   miniFinished: {
     borderWidth: 2,
     borderColor: colors.text,
+  },
+  monthly: {
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  monthlyHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
   },
   goalTrack: {
     height: 10,
