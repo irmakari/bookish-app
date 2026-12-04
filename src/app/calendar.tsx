@@ -2,9 +2,12 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { BackButton, IconButton, PageHeader, Screen, StatTile, Text } from '@/components/ui';
-import { type Day, monthNames, monthStats, shortDate } from '@/data/readingLog';
-import { MonthCalendar } from '@/features/year/MonthCalendar';
+import { BackButton, Button, IconButton, PageHeader, Screen, StatTile, Text } from '@/components/ui';
+import type { Book } from '@/data/books';
+import { type Day, daysOfMonth, monthNames, monthStats, shortDate } from '@/data/readingLog';
+import { useLibrary } from '@/features/library/libraryStore';
+import { PagesThatDaySheet } from '@/features/library/PagesThatDay';
+import { FLAME, MonthCalendar } from '@/features/year/MonthCalendar';
 import { useMonthStepper } from '@/features/year/useMonthStepper';
 import { todayIso } from '@/lib/dates';
 import { useToday } from '@/lib/today';
@@ -15,15 +18,18 @@ import { colors, radii, spacing, themed } from '@/theme';
 export default function CalendarScreen() {
   // Drawn again when the day turns over.
   useToday();
+  // Drawn again when reading is added, so the open day shows it.
+  useLibrary();
   const { year, month, atToday, step } = useMonthStepper();
-  const [day, setDay] = useState<Day | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const day = selected ? (daysOfMonth(year, month).find((each) => each.date === selected) ?? null) : null;
   // Older links asked for the painting here; it lives on its own page now.
   const { view } = useLocalSearchParams<{ view?: string }>();
   const stats = monthStats(year, month);
 
   const move = (by: number) => {
     step(by);
-    setDay(null);
+    setSelected(null);
   };
 
   if (view === 'painting') return <Redirect href="/painting" />;
@@ -44,7 +50,13 @@ export default function CalendarScreen() {
         }
       />
 
-      <MonthCalendar year={year} month={month} selected={day?.date ?? null} onSelect={setDay} />
+      <MonthCalendar year={year} month={month} selected={selected} onSelect={(picked) => setSelected(picked.date)} />
+      <View style={styles.legend}>
+        <View style={styles.flame} />
+        <Text variant="caption" color="textSecondary">
+          okuduğun gün · pul: bitirdiğin kitap
+        </Text>
+      </View>
       {day ? <DayNote day={day} /> : null}
 
       <View style={styles.stats}>
@@ -59,8 +71,10 @@ export default function CalendarScreen() {
   );
 }
 
-// What was read and finished on the tapped day.
+// What was read and finished on the tapped day. A book finished with no
+// pages logged that day can have them added, if the reader wants to.
 function DayNote({ day }: { day: Day }) {
+  const [adding, setAdding] = useState<Book | null>(null);
   const read = new Set(day.sessions.map((session) => session.book.id));
   // Books finished that day without a session logged for them.
   const finishedOnly = day.finishes.filter((book) => !read.has(book.id));
@@ -94,11 +108,13 @@ function DayNote({ day }: { day: Day }) {
           <View style={styles.noteText}>
             <Text variant="bookTitleSmall">{book.title}</Text>
             <Text variant="small" color="textSecondary">
-              bitirdin 🎉
+              bitirdin 🎉 · o gün için sayfa kaydı yok
             </Text>
           </View>
+          <Button variant="quiet" size="sm" label="Sayfa ekle" onPress={() => setAdding(book)} />
         </View>
       ))}
+      <PagesThatDaySheet book={adding} date={day.date} onClose={() => setAdding(null)} />
     </View>
   );
 }
@@ -133,5 +149,17 @@ const styles = themed(() => ({
   },
   noteText: {
     flex: 1,
+  },
+  legend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: -spacing.md,
+  },
+  flame: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: FLAME,
   },
 }));

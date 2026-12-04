@@ -74,7 +74,7 @@ export default function ProfileScreen() {
       >
         <View style={styles.stats}>
           <StatTile value={String(year.finished.length)} label={`${inYear(YEAR)} bitirdiğin`} />
-          <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa" />
+          <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa okudun" />
         </View>
         <View style={styles.statsMore}>
           <Text variant="label" color="accent">
