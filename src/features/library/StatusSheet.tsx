@@ -8,6 +8,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 
 import { FinishDateChoice } from './DayPicker';
 import { type Entry, setStatus } from './libraryStore';
+import { PagesThatDayForm } from './PagesThatDay';
 
 const options: { status: Entry['status']; icon: IconName; detail: string }[] = [
   { status: 'reading', icon: 'book', detail: 'Ayraç rafta sırtından görünür' },
@@ -24,17 +25,39 @@ type StatusSheetProps = {
 };
 
 // Where a book goes on the shelf: reading, to read, read or set aside.
-// Moving a book to read asks next when it was finished.
+// Moving a book to read asks next when it was finished, and then, if the
+// reader wants to say, how many pages they read that day. The book is
+// already marked read by then, so skipping or closing loses nothing.
 export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
   const current = book && book.status !== 'none' ? book.status : null;
   const [askingDate, setAskingDate] = useState(false);
+  // The finish day and the pages that were left, while asking for that day's pages.
+  const [askingPages, setAskingPages] = useState<{ date: string; remaining: number } | null>(null);
   const open = !!book;
   // Each time it opens it starts at the statuses.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setAskingDate(false);
+    if (open) {
+      setAskingDate(false);
+      setAskingPages(null);
+    }
   }
+
+  // A book on the shelf, finished on a day the reader remembers, may have
+  // been read that day too.
+  const finish = (date: string | null) => {
+    if (!book) return;
+    const remaining = Math.max(0, book.pages - (book.page ?? 0));
+    setStatus(book.id, 'read', { finishedAt: date });
+    onPicked?.('read');
+    if (date && current) {
+      setAskingDate(false);
+      setAskingPages({ date, remaining });
+    } else {
+      onClose();
+    }
+  };
 
   const pick = (status: Entry['status'], finishedAt?: string | null) => {
     if (!book) return;
@@ -47,11 +70,15 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
     <Sheet
       visible={open}
       onClose={onClose}
-      title={askingDate ? 'Ne zaman bitirdin?' : current ? 'Durumu değiştir' : 'Rafına nasıl eklensin?'}
+      title={
+        askingPages ? 'O gün kaç sayfa okudun?' : askingDate ? 'Ne zaman bitirdin?' : current ? 'Durumu değiştir' : 'Rafına nasıl eklensin?'
+      }
       subtitle={book?.title}
     >
-      {askingDate ? (
-        <FinishDateChoice onPick={(date) => pick('read', date)} />
+      {askingPages && book ? (
+        <PagesThatDayForm book={book} date={askingPages.date} remaining={askingPages.remaining || undefined} onDone={onClose} />
+      ) : askingDate ? (
+        <FinishDateChoice onPick={finish} />
       ) : (
         <View style={styles.list}>
           {options.map((option) => {

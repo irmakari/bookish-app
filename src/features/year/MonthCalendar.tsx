@@ -10,6 +10,7 @@ import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
 const GAP = 6;
+export const FLAME = '#E09B2D';
 
 type MonthCalendarProps = {
   year: number;
@@ -21,7 +22,9 @@ type MonthCalendarProps = {
 // A month of reading. Each day shows the cover of the book read most that
 // day, uncovered as far as the reader had got into it by that evening; the
 // rest lies in shadow. The day a book was finished, its cover is whole and
-// stuck on as a stamp.
+// stuck on as a stamp. A brass dot marks a reading day: one with reading
+// logged, the same day that lights the candle and paints the painting. A
+// stamp without the dot is a finish with no pages logged that day.
 export function MonthCalendar({ year, month, selected, onSelect }: MonthCalendarProps) {
   const [width, setWidth] = useState(0);
   const days = daysOfMonth(year, month);
@@ -77,6 +80,7 @@ function DayCell({
   const number = Number(day.date.slice(8));
   const progress = book ? progressOn(book, day.date) : 0;
   const others = booksOn(day) - 1;
+  const read = day.sessions.length > 0;
   const coverWidth = Math.round(size * 0.6);
   const coverHeight = Math.round(coverWidth * 1.5);
 
@@ -85,7 +89,7 @@ function DayCell({
       accessibilityRole="button"
       accessibilityLabel={`${number}. gün${
         book ? `, ${book.title}, ${day.finished ? 'bitirdin' : `yüzde ${Math.round(progress * 100)}`}` : ''
-      }${others > 0 ? `, ${others} kitap daha` : ''}`}
+      }${others > 0 ? `, ${others} kitap daha` : ''}${read ? ', okudun' : day.finished ? ', okuma kaydı yok' : ''}`}
       disabled={future}
       onPress={onPress}
       style={[
@@ -98,6 +102,7 @@ function DayCell({
       <Text variant="caption" color={future ? 'placeholder' : 'textSecondary'} style={styles.number}>
         {number}
       </Text>
+      {read ? <View style={styles.lit} /> : null}
       {book && day.finished ? (
         <View style={[styles.stamp, { transform: [{ rotate: number % 2 ? '-5deg' : '4deg' }] }]}>
           <Svg width={coverWidth + 6} height={coverHeight + 6} style={StyleSheet.absoluteFill}>
@@ -184,6 +189,17 @@ const styles = themed(() => ({
   stampInner: {
     borderRadius: 1,
     overflow: 'hidden',
+  },
+  lit: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    // The candle's flame, a little deeper so it shows on light paper too.
+    backgroundColor: FLAME,
+    zIndex: 2,
   },
   more: {
     position: 'absolute',

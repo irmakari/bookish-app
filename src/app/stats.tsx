@@ -117,7 +117,7 @@ export default function StatsScreen() {
                 Bookish · {periodLabel(period)}
               </Text>
               <Text variant="caption" color="textSecondary">
-                {number(stats.finished.reduce((sum, finish) => sum + finish.book.pages, 0))} sayfa
+                kitaplar toplam {number(stats.finished.reduce((sum, finish) => sum + finish.book.pages, 0))} sayfa
               </Text>
             </View>
             <Stamps finished={stats.finished} width={stampWidth} />

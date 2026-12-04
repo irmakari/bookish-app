@@ -34,7 +34,7 @@ export default function StampsScreen() {
         style={styles.header}
         eyebrow="Pul koleksiyonun"
         title={`${finished.length} pul`}
-        subtitle={finished.length ? `${pages.toLocaleString('tr-TR')} sayfa` : undefined}
+        subtitle={finished.length ? `Kitaplar toplam ${pages.toLocaleString('tr-TR')} sayfa` : undefined}
       />
 
       {finished.length === 0 ? (

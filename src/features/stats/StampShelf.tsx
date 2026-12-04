@@ -49,7 +49,7 @@ export function StampShelf() {
         title="Pul koleksiyonun"
         subtitle={
           finished.length
-            ? `${finished.length} kitap · ${pages.toLocaleString('tr-TR')} sayfa`
+            ? `${finished.length} kitap, toplam ${pages.toLocaleString('tr-TR')} sayfa`
             : 'Bitirdiğin her kitap bir pul olur'
         }
         action={finished.length ? { label: 'Tümü', onPress: () => router.push('/stamps') } : undefined}
