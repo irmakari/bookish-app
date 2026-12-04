@@ -138,6 +138,12 @@ export default function StatsScreen() {
         </Section>
       ) : null}
 
+      {stats.moods.length ? (
+        <Section title="Nasıl okudun" note="seçtiğin ruh halleri">
+          <Rows rows={stats.moods} unit="kez" />
+        </Section>
+      ) : null}
+
       {stats.pages || stats.pace.daysPerBook ? (
         <Section title="Okuma hızın">
           <View style={styles.facts}>

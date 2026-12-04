@@ -1,3 +1,4 @@
+import { countMoods, type ReadingMood } from '@/data/readingMoods';
 import { libraryState, myBooks } from '@/features/library/libraryStore';
 import { currentDay, onDayChange } from '@/lib/today';
 
@@ -29,7 +30,7 @@ onDayChange(() => {
   YEAR = Number(TODAY.slice(0, 4));
 });
 
-export type Session = { date: string; book: Book; pages: number; minutes: number };
+export type Session = { date: string; book: Book; pages: number; minutes: number; mood?: ReadingMood };
 export type Finish = { date: string; book: Book };
 
 function parse(date: string): Date {
@@ -110,6 +111,11 @@ function activity(): Activity {
 // Every reading session the reader has logged, oldest first.
 export function allSessions(): Session[] {
   return activity().sessions.slice();
+}
+
+// How readings of one book felt, most often first, when the reader said.
+export function moodsForBook(bookId: string) {
+  return countMoods(activity().sessions.filter((session) => session.book.id === bookId).map((session) => session.mood));
 }
 
 // Every dated finish on the reader's shelf, oldest first.

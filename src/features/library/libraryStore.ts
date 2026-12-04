@@ -5,6 +5,7 @@ import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { addBooksToShelf, loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
+import { isReadingMood, type ReadingMood } from '@/data/readingMoods';
 import { everyRow } from '@/lib/everyRow';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import { supabase } from '@/lib/supabase';
@@ -28,7 +29,8 @@ export type StickerKind = 'star' | 'heart' | 'cried' | 'coffee' | 'tape' | 'favo
 export type Sticker = { id: string; kind: StickerKind; createdAt: string };
 export type Photo = { id: string; uri: string; caption?: string; createdAt: string };
 
-export type LoggedSession = { id?: string; date: string; bookId: string; pages: number; minutes: number };
+// `mood`: how the reading felt, when the reader said (data/readingMoods).
+export type LoggedSession = { id?: string; date: string; bookId: string; pages: number; minutes: number; mood?: ReadingMood };
 
 export type Entry = {
   status: Exclude<BookStatus, 'none'>;
@@ -368,14 +370,14 @@ export function setRating(id: string, rating: number | undefined) {
 // its own; the reader is asked, so a slip of the finger does not.
 // Moving the bookmark on counts as reading done today, so the calendar and
 // the stats see it. A reading session logs its own pages and says `log: false`.
-export function setPage(id: string, page: number, options: { log?: boolean } = {}) {
+export function setPage(id: string, page: number, options: { log?: boolean; mood?: ReadingMood } = {}) {
   const book = bookViewById(id);
   if (!book) return;
   const now = todayIso();
   const clamped = Math.max(0, Math.min(book.pages, Math.round(page)));
   const before = state.entries[id]?.page ?? 0;
   if (options.log !== false && state.entries[id] && clamped > before) {
-    logSession({ date: now, bookId: id, pages: clamped - before, minutes: 0 });
+    logSession({ date: now, bookId: id, pages: clamped - before, minutes: 0, mood: options.mood });
   }
   update(id, (entry) => ({
     ...entry,
@@ -676,6 +678,8 @@ export function logSession(session: LoggedSession) {
       day: withId.date,
       pages: withId.pages,
       minutes: withId.minutes,
+      // Only sent when picked, so a reading without one never depends on the column.
+      ...(withId.mood ? { mood: withId.mood } : {}),
     }),
   );
 }
@@ -839,6 +843,7 @@ async function fetchLibrary(userId: string): Promise<State> {
     bookId: row.book_id,
     pages: row.pages,
     minutes: row.minutes,
+    mood: isReadingMood(row.mood) ? row.mood : undefined,
   }));
 
   return { userId, loaded: true, entries, custom, sessions };

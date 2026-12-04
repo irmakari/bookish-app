@@ -24,6 +24,7 @@ import {
   Text,
 } from '@/components/ui';
 import { bookById, progress, statusLabel } from '@/data/books';
+import { moodsForBook } from '@/data/readingLog';
 import { BookFlip } from '@/features/book/BookFlip';
 import { BookAbout, BookPreview } from '@/features/book/BookPreview';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
@@ -151,6 +152,8 @@ export default function BookScreen() {
   const read = progress(book);
   // Notes up to the reader's page come with their words; later ones only
   // say who and where.
+  // How the reader's sittings with this book felt, when they said.
+  const moods = moodsForBook(book.id);
   const friendNotes = [
     ...friendNotesFor(book.id, social).map((note) => ({ ...note, key: note.id, open: true })),
     ...lockedNotesFor(book.id, social).map((note, index) => ({
@@ -391,6 +394,12 @@ export default function BookScreen() {
 
           {owned ? (
             <ListRow bare leading="book" title="Defterim" subtitle={journalSummary(entry)} onPress={openJournal} />
+          ) : null}
+
+          {moods.length ? (
+            <Text variant="small" color="textSecondary">
+              Bu kitabı okurken: {moods.map((each) => `${each.label} ×${each.count}`).join(' · ')}
+            </Text>
           ) : null}
 
           {friendNotes.length ? (

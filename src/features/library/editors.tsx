@@ -19,6 +19,8 @@ import {
   setRating,
   setStatus,
 } from './libraryStore';
+import { MoodPicker } from './MoodPicker';
+import type { ReadingMood } from '@/data/readingMoods';
 
 // A page number typed by the reader: digits only, within the book.
 function parsePage(text: string, max: number): { page: number | null; problem: string | null } {
@@ -280,6 +282,7 @@ export function PageSheet({
 
 function PageForm({ book, onClose, onFinished }: { book: Book; onClose: () => void; onFinished: () => void }) {
   const [page, setPageText] = useState(String(book.page ?? 0));
+  const [mood, setMood] = useState<ReadingMood | null>(null);
 
   const parsed = parsePage(page, book.pages);
   const value = parsed.page ?? 0;
@@ -303,11 +306,13 @@ function PageForm({ book, onClose, onFinished }: { book: Book; onClose: () => vo
         ))}
         <Chip label="Son sayfa" selected={false} onPress={() => setPageText(String(book.pages))} />
       </View>
+      {/* Only a step forward is a reading, so only then is there a mood to keep. */}
+      {value > (book.page ?? 0) ? <MoodPicker value={mood} onChange={setMood} /> : null}
       <Button
         label="Kaydet"
         disabled={parsed.page === null}
         onPress={() => {
-          setPage(book.id, value);
+          setPage(book.id, value, { mood: mood ?? undefined });
           onClose();
           if (value >= book.pages && book.status !== 'read') onFinished();
           else showToast(`Ayraç ${value}. sayfada`);

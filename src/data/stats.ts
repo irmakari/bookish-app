@@ -2,6 +2,7 @@ import { libraryState } from '@/features/library/libraryStore';
 import { daysBetween } from '@/lib/dates';
 
 import { type Book, bookById } from './books';
+import { countMoods } from './readingMoods';
 import { allFinishes, allSessions, iso, longestRun, monthNames, type Session, TODAY, weekday, weekdayInitials } from './readingLog';
 
 // The reader's reading in numbers, for a month, a year or all of it. Every
@@ -200,6 +201,8 @@ export function statsFor(period: Period) {
       finished.filter((finish) => finish.book.year > 0).map((finish) => decadeLabel(finish.book.year)),
       20,
     ).sort((a, b) => a.label.localeCompare(b.label)),
+    // How the readings in the period felt, when the reader said.
+    moods: countMoods(sessions.map((session) => session.mood)).map((each) => ({ label: each.label, count: each.count })),
     pace: {
       // Days from starting a book to finishing it, counting both ends.
       daysPerBook: timed.length
