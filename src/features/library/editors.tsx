@@ -1,9 +1,9 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { Button, Chip, confirm, Icon, Sheet, showToast, StarRating, Text, TextField } from '@/components/ui';
+import { Button, Chip, confirm, Icon, ListRow, Sheet, showToast, StarRating, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { successFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, typography } from '@/theme';
@@ -56,6 +56,8 @@ export function NoteSheet({
 function NoteForm({ book, item: note, onClose, onSaved }: EditorProps<Note>) {
   const [text, setText] = useState(note?.text ?? '');
   const [page, setPageText] = useState(note ? String(note.page) : book.page ? String(book.page) : '');
+  // Private unless the reader says otherwise, note by note.
+  const [shared, setShared] = useState(note?.shared ?? false);
 
   const parsed = parsePage(page, book.pages);
   const ready = text.trim().length > 0 && !parsed.problem;
@@ -68,7 +70,7 @@ function NoteForm({ book, item: note, onClose, onSaved }: EditorProps<Note>) {
         onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
         keyboardType="number-pad"
         placeholder={`1–${book.pages}`}
-        hint={parsed.problem ?? 'Arkadaşların bu sayfaya gelince notunu görebilir'}
+        hint={parsed.problem ?? undefined}
         error={!!parsed.problem}
         maxLength={5}
       />
@@ -81,11 +83,32 @@ function NoteForm({ book, item: note, onClose, onSaved }: EditorProps<Note>) {
         maxLength={1000}
         autoFocus={!note}
       />
+      <ListRow
+        bare
+        title="Arkadaşlarımla paylaş"
+        subtitle={
+          shared
+            ? 'Karşılıklı takipleştiğin arkadaşların bu sayfaya gelince görür'
+            : note?.legacy
+              ? 'Eski bir not. Açarsan arkadaşlarınla paylaşılır, açmazsan yalnızca sende kalır'
+              : 'Yalnızca sen görürsün'
+        }
+        trailing={
+          <Switch
+            value={shared}
+            onValueChange={setShared}
+            accessibilityLabel="Arkadaşlarımla paylaş"
+            trackColor={{ true: colors.accent, false: colors.border }}
+            thumbColor={colors.surface}
+            ios_backgroundColor={colors.border}
+          />
+        }
+      />
       <Button
         label={note ? 'Kaydet' : 'Notu ekle'}
         disabled={!ready}
         onPress={() => {
-          const savedId = saveNote(book.id, { id: note?.id, text: text.trim(), page: parsed.page ?? 0 });
+          const savedId = saveNote(book.id, { id: note?.id, text: text.trim(), page: parsed.page ?? 0, shared });
           if (!note) onSaved?.(savedId);
           successFeedback();
           showToast(note ? 'Not güncellendi' : 'Not eklendi');

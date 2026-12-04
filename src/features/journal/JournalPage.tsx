@@ -256,7 +256,12 @@ export function ItemView({ item, book, u }: { item: JournalItem; book: Book; u: 
       return (
         <View style={[styles.note, { width: 132 * u, padding: 10 * u, paddingTop: 14 * u }]}>
           <View style={[styles.tape, { width: 44 * u, height: 14 * u, top: -6 * u }]} />
-          {item.page ? <Text style={[styles.noteMeta, { fontSize: 13 * u }]}>s. {item.page}</Text> : null}
+          {/* Shared with friends says so beside the page; private notes say nothing. */}
+          {item.page || item.shared ? (
+            <Text style={[styles.noteMeta, { fontSize: 13 * u }]}>
+              {[item.page ? `s. ${item.page}` : '', item.shared ? 'paylaşıldı' : ''].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
           <Text style={[styles.noteText, { fontSize: 16 * u, lineHeight: 19 * u }]} numberOfLines={7}>
             {item.text}
           </Text>

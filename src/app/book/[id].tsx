@@ -30,11 +30,14 @@ import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { closeBook } from '@/features/book/openBook';
 import {
   friendNotesFor,
+  isFriend,
   isMe,
+  lockedNotesFor,
   person,
   postitsLeftFor,
   postitsOnBook,
   useFeedState,
+  useLockedNotes,
 } from '@/features/feed/feedStore';
 import { OpenBookSpread, spreadGeometry } from '@/features/book/OpenBookSpread';
 import { DateSheet, dayLabel } from '@/features/library/DayPicker';
@@ -125,6 +128,9 @@ export default function BookScreen() {
     touch(id);
   }, [id]);
 
+  // Friends' notes further on than the reader, as markers without words.
+  useLockedNotes(id ?? '', book?.status === 'read' ? Infinity : (book?.page ?? 0));
+
   if (!book) {
     return (
       <Screen>
@@ -143,7 +149,17 @@ export default function BookScreen() {
   // looked over, shown by its cover instead of as an open copy.
   const preview = !owned && !owner;
   const read = progress(book);
-  const friendNotes = friendNotesFor(book.id, social);
+  // Notes up to the reader's page come with their words; later ones only
+  // say who and where.
+  const friendNotes = [
+    ...friendNotesFor(book.id, social).map((note) => ({ ...note, key: note.id, open: true })),
+    ...lockedNotesFor(book.id, social).map((note, index) => ({
+      ...note,
+      key: `${note.userId}-${note.page}-${index}`,
+      text: '',
+      open: false,
+    })),
+  ].sort((a, b) => a.page - b.page);
   const postits = postitsOnBook(book.id, social);
   const myNote = owner ? postitsLeftFor(owner.id, social).find((note) => note.bookId === book.id) : undefined;
   const currentPage = book.page ?? 0;
@@ -180,7 +196,7 @@ export default function BookScreen() {
         .map((item) => ({ ...item, sign: `— ${item.friend.name}` }));
   // A tap on one: on a friend's copy, change the note; on the reader's,
   // lift them off the page, starting with the one tapped.
-  const tapNote = (index: number) => (owner ? writePostIt() : setReadingNotes(index));
+  const tapNote = (index: number) => (owner && isFriend(owner.id, social) ? writePostIt() : setReadingNotes(index));
   // The reader's own photo of their copy's cover; the book shuts to show it.
   const changeCover = async (camera: boolean) => {
     const photo = await pickCoverPhoto(camera);
@@ -246,7 +262,8 @@ export default function BookScreen() {
             />
           ) : null}
 
-          {owner ? (
+          {/* Post-its go only between friends, who follow each other. */}
+          {owner && isFriend(owner.id, social) ? (
             myNote ? (
               <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={writePostIt} style={styles.center} />
             ) : (
@@ -379,9 +396,9 @@ export default function BookScreen() {
           {friendNotes.length ? (
             <Section title="Arkadaşlarının notları">
               {friendNotes.map((item) => {
-                const open = book.status === 'read' || item.page <= currentPage;
+                const open = item.open;
                 return (
-                  <Card key={item.id} style={[styles.note, !open && styles.sealed]}>
+                  <Card key={item.key} style={[styles.note, !open && styles.sealed]}>
                     <View style={styles.friendHead}>
                       <Text variant="label">{item.friend.name}</Text>
                       <Text variant="caption" color="textMuted">

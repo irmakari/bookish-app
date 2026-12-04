@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Button, EmptyState, Icon, IconButton, ListRow, PageHeader, Screen, Section, SectionHeader, Tabs, Text } from '@/components/ui';
 import { type BookStatus, progress, statusLabel } from '@/data/books';
 import { monthNames, readingCandle } from '@/data/readingLog';
+import { LegacyNotesCard } from '@/features/library/LegacyNotesCard';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { BookCover } from '@/features/book/BookCover';
 import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
@@ -87,6 +88,8 @@ export default function ShelfScreen() {
           </>
         }
       />
+
+      {editing ? null : <LegacyNotesCard />}
 
       {!current && !editing && books.length > 0 ? (
         <ListRow

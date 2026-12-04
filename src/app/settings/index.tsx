@@ -7,17 +7,26 @@ import { BackButton, confirm, Icon, type IconName, ListGroup, ListRow, PageHeade
 import { deleteAccount, signOut } from '@/features/auth/authApi';
 import { GoodreadsImport } from '@/features/library/GoodreadsImport';
 import { useFeedState } from '@/features/feed/feedStore';
-import { updateProfile, useProfile } from '@/features/profile/profileStore';
+import { type LibraryVisibility, updateProfile, useProfile } from '@/features/profile/profileStore';
 import { allowReminders, remindersSupported, setReminderTime, timeLabel, useReminderTime } from '@/features/reminders/reminders';
 import { setTheme, useTheme } from '@/features/theme';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, themeLabel, themeNames, themes } from '@/theme';
+
+// Who can see the reader's shelf, and what each choice means.
+const visibilityChoices: { value: LibraryVisibility; label: string; detail: string }[] = [
+  { value: 'public', label: 'Herkes', detail: 'Bookish’te giriş yapan herkes rafını ve okuduklarını görebilir' },
+  { value: 'friends', label: 'Arkadaşlarım', detail: 'Yalnızca karşılıklı takipleştiğin kişiler görebilir' },
+  { value: 'private', label: 'Yalnızca ben', detail: 'Rafın kimseye görünmez. Kulüplerde yalnızca kulübün kitabındaki ilerlemen görünür' },
+];
 
 export default function SettingsScreen() {
   const profile = useProfile();
   const social = useFeedState();
   const theme = useTheme();
   const [importing, setImporting] = useState(false);
+  const [choosingVisibility, setChoosingVisibility] = useState(false);
+  const visibility = visibilityChoices.find((choice) => choice.value === profile.libraryVisibility) ?? visibilityChoices[2];
   const [deleting, setDeleting] = useState(false);
 
   // For good: the account and everything under it. Once gone, the sign-in
@@ -58,6 +67,7 @@ export default function SettingsScreen() {
       <ListGroup title="Hesap">
         <Row icon="profile" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
         <Row icon="friends" label="Takip ettiklerin" detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
+        <Row icon="lock" label="Rafımı kimler görebilir" detail={visibility.label} onPress={() => setChoosingVisibility(true)} />
       </ListGroup>
 
       <ListGroup title="Okuma">
@@ -171,6 +181,29 @@ export default function SettingsScreen() {
         />
         <Row icon="close" label={deleting ? 'Hesap siliniyor…' : 'Hesabı sil'} danger onPress={deleting ? undefined : removeAccount} />
       </ListGroup>
+
+      <Sheet
+        visible={choosingVisibility}
+        onClose={() => setChoosingVisibility(false)}
+        title="Rafımı kimler görebilir"
+        subtitle="Notların bu seçimden ayrı: her not, sen paylaşmadıkça yalnızca sende kalır."
+      >
+        <ListGroup>
+          {visibilityChoices.map((choice) => (
+            <ListRow
+              key={choice.value}
+              title={choice.label}
+              subtitle={choice.detail}
+              selected={choice.value === profile.libraryVisibility}
+              onPress={() => {
+                tapFeedback();
+                updateProfile({ libraryVisibility: choice.value });
+                setChoosingVisibility(false);
+              }}
+            />
+          ))}
+        </ListGroup>
+      </Sheet>
 
       <Sheet visible={importing} onClose={() => setImporting(false)} title="Goodreads’ten içe aktar">
         <GoodreadsImport onClose={() => setImporting(false)} />

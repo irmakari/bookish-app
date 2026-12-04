@@ -6,6 +6,7 @@ import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/bo
 import { addBooksToShelf, loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { everyRow } from '@/lib/everyRow';
+import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import { supabase } from '@/lib/supabase';
 import { isDarkColor } from '@/theme';
 
@@ -14,7 +15,10 @@ import { isDarkColor } from '@/theme';
 // sign-in everything is read back from the account. A copy is kept on the
 // phone so the shelf appears before the network answers.
 
-export type Note = { id: string; page: number; text: string; createdAt: string };
+// `shared`: friends who reach the page can read it. `legacy`: written before
+// notes were private by default, and its writer has not yet said whether it
+// stays shared (docs/rls-onerisi.md, 3.6).
+export type Note = { id: string; page: number; text: string; createdAt: string; shared?: boolean; legacy?: boolean };
 export type Quote = { id: string; page: number; text: string; createdAt: string; photoUri?: string };
 // Where something sits in the book's journal: a page, its centre as a share
 // of the page's width and height, a tilt in degrees and a size.
@@ -196,6 +200,11 @@ export function libraryState(): State {
   return state;
 }
 
+// The reader's entry for a book, outside a component.
+export function entryOf(id: string): Entry | undefined {
+  return state.entries[id];
+}
+
 // --- Rows ------------------------------------------------------------------
 
 function entryRow(userId: string, bookId: string, entry: Entry) {
@@ -274,9 +283,9 @@ export const isLocal = (uri: string) =>
   ['file:', 'ph:', 'assets-library:', 'blob:', 'data:'].some((scheme) => uri.startsWith(scheme));
 
 // Copies a picture from the phone into a storage bucket under the reader's
-// folder and returns where it went.
+// folder and returns where it went, made no larger than it needs to be.
 export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars', userId: string, name: string, uri: string) {
-  const response = await fetch(uri);
+  const response = await fetch(await shrinkPhoto(uri));
   const body = await response.arrayBuffer();
   const path = `${userId}/${name}.jpg`;
   // Replacing a file needs read access to it as well, which only the private
@@ -383,23 +392,65 @@ export function touch(id: string) {
   update(id, (current) => ({ ...current, touchedAt: todayIso() }));
 }
 
-// Returns the note's id, so a new one can be placed in the journal.
-export function saveNote(id: string, note: Omit<Note, 'id' | 'createdAt'> & { id?: string }): string {
+// Returns the note's id, so a new one can be placed in the journal. A note
+// is private unless `shared`. Changing whether an old note is shared answers
+// the question its legacy mark asks; only editing its words does not.
+export function saveNote(
+  id: string,
+  note: { id?: string; page: number; text: string; shared: boolean },
+): string {
   const noteId = note.id ?? newId();
+  const before = note.id ? state.entries[id]?.notes.find((n) => n.id === note.id) : undefined;
+  const legacy = !!before?.legacy && !!before.shared === note.shared;
   update(
     id,
     (entry) => {
       if (note.id) {
-        return { ...entry, notes: entry.notes.map((n) => (n.id === note.id ? { ...n, ...note, id: n.id } : n)) };
+        return {
+          ...entry,
+          notes: entry.notes.map((n) => (n.id === note.id ? { ...n, ...note, id: n.id, legacy } : n)),
+        };
       }
-      return { ...entry, notes: [...entry.notes, { ...note, id: noteId, createdAt: todayIso() }] };
+      return { ...entry, notes: [...entry.notes, { ...note, id: noteId, createdAt: todayIso(), legacy: false }] };
     },
     false,
   );
   write('note', (userId) =>
-    supabase.from('notes').upsert({ id: noteId, user_id: userId, book_id: id, page: note.page, body: note.text }),
+    supabase.from('notes').upsert({
+      id: noteId,
+      user_id: userId,
+      book_id: id,
+      page: note.page,
+      body: note.text,
+      shared: note.shared,
+      legacy,
+    }),
   );
   return noteId;
+}
+
+// Every note still carrying the legacy mark, across the shelf.
+export function legacyNotes(current: State = state): Note[] {
+  return Object.values(current.entries).flatMap((entry) => entry.notes.filter((n) => n.legacy));
+}
+
+// The one answer for all old notes at once: keep sharing them with friends,
+// or keep them private. Either way the question is not asked again.
+export function settleLegacyNotes(share: boolean) {
+  const entries: State['entries'] = {};
+  for (const [id, entry] of Object.entries(state.entries)) {
+    entries[id] = entry.notes.some((n) => n.legacy)
+      ? { ...entry, notes: entry.notes.map((n) => (n.legacy ? { ...n, legacy: false, shared: share } : n)) }
+      : entry;
+  }
+  commit({ ...state, entries });
+  write('old notes', (userId) =>
+    supabase
+      .from('notes')
+      .update(share ? { shared: true, legacy: false } : { legacy: false })
+      .eq('user_id', userId)
+      .eq('legacy', true),
+  );
 }
 
 export function deleteNote(id: string, noteId: string) {
@@ -740,7 +791,14 @@ async function fetchLibrary(userId: string): Promise<State> {
     ...(quotesRes.data ?? []).filter((q) => q.photo_path).map((q) => q.photo_path as string),
   ]);
   for (const row of notesRes.data ?? []) {
-    at(row)?.notes.push({ id: row.id, page: row.page, text: row.body, createdAt: (row.created_at as string).slice(0, 10) });
+    at(row)?.notes.push({
+      id: row.id,
+      page: row.page,
+      text: row.body,
+      createdAt: (row.created_at as string).slice(0, 10),
+      shared: row.shared === true,
+      legacy: row.legacy === true,
+    });
   }
   for (const row of quotesRes.data ?? []) {
     at(row)?.quotes.push({
