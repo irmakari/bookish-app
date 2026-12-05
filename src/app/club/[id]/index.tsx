@@ -136,6 +136,18 @@ export default function ClubScreen() {
         actions={<IconButton plain icon="share" label="Arkadaşlarını çağır" onPress={() => setInviting(true)} />}
       />
 
+      {/* Prototype of the reading room, only in development builds. */}
+      {__DEV__ ? (
+        <ListGroup>
+          <ListRow
+            leading="lamp"
+            title="Okuma odası (deneme)"
+            subtitle="Kulübün kitap kafesi, prototip"
+            onPress={() => router.push({ pathname: '/club/[id]/room', params: { id: club.id } })}
+          />
+        </ListGroup>
+      ) : null}
+
       {/* Until someone else joins, inviting is the next step. */}
       {club.members.length === 1 ? (
         <ListGroup>
