@@ -6,6 +6,8 @@ import { Avatar, BackButton, Button, Card, EmptyState, Icon, Screen, Section, sh
 import { bookById } from '@/data/books';
 import { fetchFriendShelf, type FriendShelf, followsMe, isFriend, postitsLeftFor, toggleFollow, useFeedState } from '@/features/feed/feedStore';
 import { BookCover } from '@/features/book/BookCover';
+import { ListLedge } from '@/features/lists/ListLedge';
+import { listsOf, refreshListsOf, useLists } from '@/features/lists/listStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { genitive } from '@/lib/turkish';
 import { colors, fonts, spacing, themed } from '@/theme';
@@ -17,6 +19,12 @@ export default function FriendShelfScreen() {
   const following = social.following.includes(id);
   const [shelf, setShelf] = useState<FriendShelf | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  // Their reading lists, as far as they let the reader see them.
+  const lists = listsOf(id, useLists());
+
+  useEffect(() => {
+    refreshListsOf(id);
+  }, [id, social.following.length]);
 
   useEffect(() => {
     let current = true;
@@ -124,6 +132,14 @@ export default function FriendShelfScreen() {
           </Card>
         )}
 
+        {lists.length ? (
+          <Section title="Listeleri" style={styles.lists}>
+            {lists.map((list) => (
+              <ListLedge key={list.id} list={list} showVisibility={false} />
+            ))}
+          </Section>
+        ) : null}
+
         {left.length ? (
           <Section title="Bıraktığın notlar">
             {left.map((note) => (
@@ -145,6 +161,9 @@ const styles = themed(() => ({
     backgroundColor: colors.background,
   },
   content: {
+    gap: spacing.xl,
+  },
+  lists: {
     gap: spacing.xl,
   },
   closed: {

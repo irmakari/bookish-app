@@ -8,6 +8,7 @@ import { everyRating } from '@/data/stats';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { ChallengesCard } from '@/features/challenges/ChallengesCard';
+import { ListsCard } from '@/features/lists/ListsCard';
 import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
@@ -99,6 +100,8 @@ export default function ProfileScreen() {
       </Card>
 
       <WishlistCard />
+
+      <ListsCard />
 
       <Pressable
         accessibilityRole="button"
