@@ -12,15 +12,17 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TextField, TopBar } from '@/components/ui';
-import { bookById } from '@/data/books';
+import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TopBar } from '@/components/ui';
+import { type Book, bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import type { ReadingMood } from '@/data/readingMoods';
-import { FinishSheet } from '@/features/library/editors';
+import { FinishSheet, PageSheet } from '@/features/library/editors';
 import { MoodPicker } from '@/features/library/MoodPicker';
+import { ProgressField, useProgressEntry } from '@/features/library/ProgressField';
+import { percentAt, usePercentMode } from '@/features/library/percentMode';
 import { logSession, setPage, setStatus, today, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
-import { colors, fonts, radii, spacing, themed, typography } from '@/theme';
+import { colors, fonts, radii, spacing, themed } from '@/theme';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 
 function clock(seconds: number): string {
@@ -30,6 +32,9 @@ function clock(seconds: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
+
+// The time a session starts or resumes, read when the button is pressed.
+const now = () => Date.now();
 
 // A quiet reading timer. The candle burns while you read and goes out when
 // you stop; nothing is lost if you miss a day.
@@ -44,8 +49,11 @@ export default function SessionScreen() {
   const [elapsed, setElapsed] = useState(0);
   const [ending, setEnding] = useState(false);
   const [finishing, setFinishing] = useState(false);
-  const [page, setPageText] = useState('');
+  // Moving the bookmark without a session, for a reader who only wants to
+  // say where they got to.
+  const [paging, setPaging] = useState(false);
   const [mood, setMood] = useState<ReadingMood | null>(null);
+  const percent = usePercentMode(id ?? '', book?.pages ?? 0);
   const startedAt = useRef<number | null>(null);
   const banked = useRef(0);
 
@@ -82,7 +90,7 @@ export default function SessionScreen() {
       setRunning(false);
     } else {
       if (book.status !== 'reading') setStatus(book.id, 'reading');
-      startedAt.current = Date.now();
+      startedAt.current = now();
       setRunning(true);
     }
   };
@@ -93,16 +101,12 @@ export default function SessionScreen() {
       startedAt.current = null;
       setRunning(false);
     }
-    setPageText(String(startPage));
     setEnding(true);
   };
 
   const leave = () => goBack();
 
-  const pageValue = page ? Number(page) : startPage;
-  const pageProblem = pageValue > book.pages ? `Kitap ${book.pages} sayfa` : null;
-
-  const save = () => {
+  const save = (pageValue: number) => {
     allowLeave();
     const pages = Math.max(0, pageValue - startPage);
     const minutes = Math.max(1, Math.round(elapsed / 60));
@@ -143,31 +147,32 @@ export default function SessionScreen() {
               {book.title}
             </Text>
             <Text variant="small" color="textSecondary">
-              Sayfa {startPage} / {book.pages}
+              {percent ? `%${percentAt(startPage, book.pages)} · yaklaşık s. ${startPage}` : `Sayfa ${startPage} / ${book.pages}`}
             </Text>
           </View>
         </View>
 
         <View style={styles.actions}>
           <Button label={running ? 'Duraklat' : elapsed ? 'Devam et' : 'Başla'} onPress={toggle} />
-          {elapsed > 0 ? <Button variant="secondary" label="Seansı bitir" onPress={stop} /> : null}
+          {elapsed > 0 ? (
+            <Button variant="secondary" label="Seansı bitir" onPress={stop} />
+          ) : (
+            <Button variant="quiet" label={percent ? 'Sadece yüzde gir' : 'Sadece sayfa gir'} onPress={() => setPaging(true)} />
+          )}
         </View>
       </Screen>
 
-      <Sheet visible={ending} onClose={() => setEnding(false)} title="Hangi sayfaya geldin?" subtitle={`${clock(elapsed)} okudun`}>
-        <TextField
-          value={page}
-          onChangeText={(text) => setPageText(text.replace(/[^0-9]/g, ''))}
-          keyboardType="number-pad"
-          style={styles.bigInput}
-          selectTextOnFocus
-          hint={pageProblem ?? (pageValue > startPage ? `${pageValue - startPage} sayfa okudun` : 'Başladığın sayfa: ' + startPage)}
-          error={!!pageProblem}
-          maxLength={5}
-        />
-        <MoodPicker value={mood} onChange={setMood} />
-        <Button label="Kaydet" disabled={!!pageProblem} onPress={save} />
+      <Sheet visible={ending} onClose={() => setEnding(false)} title="Nereye geldin?" subtitle={`${clock(elapsed)} okudun`}>
+        {ending ? <EndForm book={book} startPage={startPage} mood={mood} onMood={setMood} onSave={save} /> : null}
       </Sheet>
+
+      <PageSheet
+        book={book}
+        visible={paging}
+        onClose={() => setPaging(false)}
+        onSaved={() => goBack()}
+        onFinished={() => setFinishing(true)}
+      />
 
       <FinishSheet
         book={book}
@@ -222,6 +227,36 @@ function Candle({ lit }: { lit: boolean }) {
   );
 }
 
+// Where the session ended, as a page or, for a book followed by
+// percentage, as a percentage; with the mood of the reading.
+function EndForm({
+  book,
+  startPage,
+  mood,
+  onMood,
+  onSave,
+}: {
+  book: Book;
+  startPage: number;
+  mood: ReadingMood | null;
+  onMood: (mood: ReadingMood | null) => void;
+  onSave: (page: number) => void;
+}) {
+  const entry = useProgressEntry(book, startPage);
+  const value = entry.page ?? startPage;
+  const read = value > startPage ? `${value - startPage} sayfa okudun` : null;
+  const hint = entry.percent
+    ? [`Yaklaşık ${value}. sayfa`, read].filter(Boolean).join(' · ')
+    : (read ?? `Başladığın sayfa: ${startPage}`);
+  return (
+    <>
+      <ProgressField book={book} entry={entry} hint={hint} />
+      <MoodPicker value={mood} onChange={onMood} />
+      <Button label="Kaydet" disabled={!!entry.problem} onPress={() => onSave(value)} />
+    </>
+  );
+}
+
 const styles = themed(() => ({
   root: {
     flex: 1,
@@ -266,10 +301,5 @@ const styles = themed(() => ({
   },
   actions: {
     gap: spacing.sm,
-  },
-  bigInput: {
-    ...typography.display,
-    height: 72,
-    textAlign: 'center',
   },
 }));
