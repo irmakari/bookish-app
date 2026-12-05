@@ -15,6 +15,7 @@ import { useLibrarySync } from '@/features/library/libraryStore';
 import { useSocialSync } from '@/features/feed/feedStore';
 import { useClubSync } from '@/features/club/clubStore';
 import { useChallengeSync } from '@/features/challenges/challengeStore';
+import { useListSync } from '@/features/lists/listStore';
 import { useWishlistSync } from '@/features/wishlist/wishlistStore';
 import { usePaintingSync } from '@/features/year/paintingChoice';
 import { useWidgetSync } from '@/features/widget/widgetSync';
@@ -41,6 +42,7 @@ function RootNavigator() {
   useSocialSync(session?.user.id ?? null);
   useClubSync(session?.user.id ?? null);
   useChallengeSync(session?.user.id ?? null);
+  useListSync(session?.user.id ?? null);
   useWishlistSync(session?.user.id ?? null);
   usePaintingSync(session?.user.id ?? null);
   useMarkSeen(session?.user.id ?? null);
