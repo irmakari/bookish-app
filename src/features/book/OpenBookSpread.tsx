@@ -101,7 +101,10 @@ export function shutSlot(index: number, count: number, pageWidth: number, coverW
   return pageWidth + coverWidth * 0.05 + step * index;
 }
 
-// The right page: the first page of the book's journal.
+// The right page: the first page of the book's journal. Friends' post-its
+// are left off it: on the open book they already peek out over the top of
+// the pages, and showing them on the page too put each one there twice.
+// The journal itself still has them, stuck in among the reader's notes.
 export function FirstJournalPage({ book, width }: { book: Book; width: number }) {
   const library = useLibrary();
   const entry = library.entries[book.id];
@@ -109,7 +112,7 @@ export function FirstJournalPage({ book, width }: { book: Book; width: number })
   return (
     <JournalPage
       book={book}
-      items={journal.pages[0]}
+      items={journal.pages[0].filter((item) => item.kind !== 'postit')}
       paper={journal.paper}
       width={width}
       empty={entry ? 'Defterin boş.\nİlk notunu ekle' : 'Rafına ekleyince\nbu defter senin olur'}

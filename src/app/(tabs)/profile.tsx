@@ -3,7 +3,19 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Button, Card, CardHeader, Icon, IconButton, Screen, StarRating, StatTile, Text } from '@/components/ui';
-import { daysOfMonth, mainBook, monthNames, monthStats, paintedDays, TODAY, weekday, wrappedYear, YEAR, yearInBooks } from '@/data/readingLog';
+import {
+  daysOfMonth,
+  mainBook,
+  monthNames,
+  monthStats,
+  paintedDays,
+  TODAY,
+  weekday,
+  weekdayInitials,
+  wrappedYear,
+  YEAR,
+  yearInBooks,
+} from '@/data/readingLog';
 import { everyRating } from '@/data/stats';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
@@ -88,16 +100,8 @@ export default function ProfileScreen() {
 
       <WeekCandles />
 
-      <Card onPress={() => router.push('/picks')}>
-        <CardHeader
-          kicker="Kararsız kaldıysan"
-          title="Ne okumak istersin?"
-          trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
-        />
-        <Text variant="small" color="textSecondary">
-          Bir ruh hali seç, sana bir kitap çekelim.
-        </Text>
-      </Card>
+      {/* "Ne okumak istersin?" (/picks) is off the profile for now; the
+          screen and its code stay until it is reworked. */}
 
       <WishlistCard />
 
@@ -328,6 +332,15 @@ function MiniMonth() {
   const lead = weekday(days[0].date);
   return (
     <View style={styles.mini}>
+      {/* The days of the week over the dots: without them a month that does
+          not start on a Monday reads as a grid knocked out of line. */}
+      {weekdayInitials.map((initial) => (
+        <View key={initial} style={styles.miniCell}>
+          <Text variant="caption" color="textMuted">
+            {initial}
+          </Text>
+        </View>
+      ))}
       {Array.from({ length: lead }, (_, index) => (
         <View key={`l${index}`} style={styles.miniCell} />
       ))}
@@ -472,7 +485,8 @@ const styles = themed(() => ({
     rowGap: 6,
   },
   miniCell: {
-    width: `${100 / 7}%`,
+    // A touch under a seventh, so seven always fit on a row.
+    width: '14.28%',
     alignItems: 'center',
   },
   miniDot: {
