@@ -21,27 +21,19 @@ Bu dosyanın geri kalanı denemelerin sırasıyla kaydı. Bugün uygulamada kull
 | Erkek, sandalyede yandan | `kafe/karakter-erkek-v1.png` |
 | Kız, sandalyede bize dönük | `kafe/karakter-karsidan-v1.jpg` |
 | Kız, yeşil koltukta | `kafe/karakter-koltuk-v1.jpg` |
+| Kız, taburede | `kafe/karakter-tabure-v1.jpg` |
+| Erkek, yeşil koltukta | `kafe/karakter-erkek-koltuk-v1.jpg` |
 
-### Sıradaki pozlar
+Tabure kızı uygulamada taburesiz kullanılıyor: script tabureyi siliyor, kız kafenin kendi taburesine oturuyor. Son iki pozu kesip boyayan script: `kafe/araclar/pose.py`.
 
-Her biri için yeni bir Gemini sohbeti aç, belirtilen görseli ekle, tarifi yapıştır.
+### Sıradaki poz
 
-**Kız, taburede** (ek: `kafe/karakter-deneme-v3.webp`):
+**Erkek, sandalyede bize dönük.** "Onu 45 derece döndür" tarifi tutmadı: Gemini sandalyeyi yerinde bırakıp sadece gövdeyi çevirdi, erkek kitaba değil kameraya baktı. Tutması beklenen yol: pozu doğru olan kız görselini düzenletip sadece kişiyi değiştirmek.
 
-```text
-Edit this image. Keep the exact same girl, face, hair, earrings, clothes, soft 3D style and the same high camera angle. Only replace her chair with a round wooden bar stool with four legs and a footrest ring: she sits on the stool facing the lower right like now, her feet resting on the ring, reading her open book. Plain pure white background, no floor, no shadow, no text.
-```
-
-**Erkek, sandalyede bize dönük** (ek: `kafe/karakter-erkek-v1.png`):
+Yeni bir Gemini sohbeti aç. Ekler: önce `kafe/karakter-karsidan-v1.jpg`, sonra `kafe/karakter-erkek-v1.png`.
 
 ```text
-Edit this image. Keep the exact same young man, face, hair, clothes, chair and soft 3D style, and the same camera height. Only rotate him together with his chair about 45 degrees to the left, so that he now faces straight toward the bottom of the image, toward the viewer: the chair's backrest directly behind him, his knees pointing down toward us, the open book held up in front of his chest. Plain pure white background, no floor, no shadow, no text.
-```
-
-**Erkek, yeşil koltukta** (ekler: önce `kafe/karakter-erkek-v1.png`, sonra `kafe/karakter-koltuk-v1.jpg`):
-
-```text
-Edit the first image. Keep the exact same young man, face, hair, clothes and soft 3D style, and the same high camera angle. Replace his chair with the green velvet armchair from the second image, and seat him in it the way the girl sits there: deep and cosy, legs crossed on the seat, reading his open book, facing the lower right. Only him and the armchair, plain pure white background, no floor, no shadow, no text.
+Edit the first image. Keep everything exactly as it is: the wooden chair, the sitting pose, the camera angle, the open book, the framing. Only replace the girl with the young man from the second image: his face, his short gray hair, his gray sweater, dark gray trousers and brown loafers, in the same soft 3D style. He sits exactly like she does, facing the viewer, his eyes down on his book, not looking at the camera. Plain pure white background, no floor, no shadow, no text.
 ```
 
 ## Nerede üretilir

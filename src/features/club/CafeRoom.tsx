@@ -24,6 +24,7 @@ import {
   SEATS,
   type Seat,
   TABLE_TOPS,
+  seatIsInPicture,
   spriteBox,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -271,7 +272,7 @@ export function CafeRoom({
                     mirrored: seat.mirrored,
                   };
                 }),
-                ...SEATS.filter((seat) => !taken.has(seat.id) && !seat.behind && !seat.armchair).map((seat) => ({
+                ...SEATS.filter((seat) => !taken.has(seat.id) && !seat.behind && !seatIsInPicture(seat)).map((seat) => ({
                   key: `chair-${seat.id}`,
                   depth: seat.depth ?? seat.y,
                   source: CHAIR_SPRITE.source,

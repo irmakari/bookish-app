@@ -5,7 +5,8 @@
 // zoom 1 one of them is one point on screen.
 //
 // Prototype: the readers are two test characters, a woman and a man, each
-// recoloured five ways, and the tables were measured by eye.
+// drawn in a few poses and recoloured five ways, and the tables were measured
+// by eye.
 
 import type { ImageSourcePropType } from 'react-native';
 
@@ -102,6 +103,48 @@ export const ARMCHAIR_CREAM_SPRITES: Sprite[] = [
   headX: 0.45,
 }));
 
+// The men in the same two armchairs. Their picture is a little wider.
+export const ARMCHAIR_MEN_SPRITES: Sprite[] = [
+  require('../../../assets/cafe/arm-m-1.png'),
+  require('../../../assets/cafe/arm-m-2.png'),
+  require('../../../assets/cafe/arm-m-3.png'),
+  require('../../../assets/cafe/arm-m-4.png'),
+  require('../../../assets/cafe/arm-m-5.png'),
+].map((source) => ({ source, width: 345 * READER_SCALE, height: 485 * READER_SCALE, footX: 0.5, footY: 1, headX: 0.485 }));
+export const ARMCHAIR_CREAM_MEN_SPRITES: Sprite[] = [
+  require('../../../assets/cafe/armcream-m-1.png'),
+  require('../../../assets/cafe/armcream-m-2.png'),
+  require('../../../assets/cafe/armcream-m-3.png'),
+  require('../../../assets/cafe/armcream-m-4.png'),
+  require('../../../assets/cafe/armcream-m-5.png'),
+].map((source) => ({
+  source,
+  width: 345 * READER_SCALE * 1.25,
+  height: 485 * READER_SCALE * 1.25,
+  footX: 0.5,
+  footY: 1,
+  headX: 0.485,
+}));
+
+// The women perched on a bar stool, without the stool: they sit on the
+// café's own stools at the window bar. Their foot is the middle of the
+// stool's seat, under them.
+const STOOL_SCALE = READER_SCALE * 1.1;
+export const STOOL_SPRITES: Sprite[] = [
+  require('../../../assets/cafe/stool-1.png'),
+  require('../../../assets/cafe/stool-2.png'),
+  require('../../../assets/cafe/stool-3.png'),
+  require('../../../assets/cafe/stool-4.png'),
+  require('../../../assets/cafe/stool-5.png'),
+].map((source) => ({
+  source,
+  width: 270 * STOOL_SCALE,
+  height: 493 * STOOL_SCALE,
+  footX: 0.315,
+  footY: 0.585,
+  headX: 0.41,
+}));
+
 // The women facing us again, without their wooden chair, for the armchair
 // that faces us: they sit on the café's own armchair.
 export const ARMCHAIR_FRONT_SPRITES: Sprite[] = [
@@ -113,7 +156,7 @@ export const ARMCHAIR_FRONT_SPRITES: Sprite[] = [
 ].map((source) => ({ source, width: 199 * READER_SCALE, height: 558 * READER_SCALE, footX: 0.5, footY: 1 }));
 
 // Looks alternate woman, man, woman…; only the women are drawn facing us or
-// in an armchair yet.
+// on a stool yet.
 export const isWomanLook = (look: number) => look % 2 === 0;
 
 // The empty chair a free seat shows, the same chair the readers sit on.
@@ -148,6 +191,9 @@ export type Seat = {
   facing?: boolean;
   // The cream armchair by the window.
   cream?: boolean;
+  // One of the café's own stools at the window bar: the seat is the middle of
+  // the stool's top, and a free one needs no chair drawn.
+  stool?: boolean;
   depth?: number;
 };
 
@@ -177,7 +223,8 @@ const longTableFarEdge = (x: number) => 875 - 0.4708 * (x - 780);
 const LONG_TABLE_PLACES = [845, 915, 985];
 
 // The tops of the tables that readers sit behind, cut from the picture, to
-// be drawn again over those readers. `depth` as for seats.
+// be drawn again over those readers, and likewise other things in the
+// picture that stand in front of a reader. `depth` as for seats.
 export type TableTop = {
   key: string;
   source: ImageSourcePropType;
@@ -196,6 +243,9 @@ export const TABLE_TOPS: TableTop[] = [
   // The coffee table by the fire, with its plant and cups, in front of whoever
   // sits in the armchair behind it.
   { key: 'top-coffee', source: require('../../../assets/cafe/top-coffee.png'), left: 536, top: 676, width: 108, height: 76, depth: 760 },
+  // The side table with a plant between the cream armchairs, in front of the
+  // feet of whoever sits on the stool behind it.
+  { key: 'top-plant', source: require('../../../assets/cafe/top-plant.png'), left: 1476, top: 622, width: 66, height: 62, depth: 700 },
 ];
 
 function buildSeats(): Seat[] {
@@ -261,14 +311,36 @@ function buildSeats(): Seat[] {
   seats.push({ id: 'armchair-right', x: 742, y: 793, mirrored: true, nameSide: 'right', armchair: true });
   // The cream armchair by the window that faces us: the spot under it.
   seats.push({ id: 'armchair-window', x: 1424, y: 712, mirrored: false, nameSide: 'left', armchair: true, cream: true });
+  // Two stools at the window bar, the third and the fifth: the middle of
+  // each stool's top. Their sitters have their back to the bar and face the
+  // room; on the other stools their legs would end up on the armchairs in
+  // front. A stool stands 80 tall, which places it among the others.
+  [
+    { x: 1582, y: 607 },
+    { x: 1702, y: 660 },
+  ].forEach((stool, index) => {
+    seats.push({
+      id: `stool-${index}`,
+      x: stool.x,
+      y: stool.y,
+      mirrored: true,
+      nameSide: 'right',
+      stool: true,
+      depth: stool.y + 80,
+    });
+  });
   return seats;
 }
 
 export const SEATS = buildSeats();
 
-// Whether a reader with this look can take this seat: behind a table and
-// in an armchair only the women, who are drawn that way.
-export const seatFits = (seat: Seat, look: number) => (!seat.behind && !seat.armchair) || isWomanLook(look);
+// Whether a reader with this look can take this seat: where the reader
+// faces us (behind a table, in the armchair turned to us) and on a stool
+// only the women, who are drawn that way.
+export const seatFits = (seat: Seat, look: number) => (!seat.behind && !seat.facing && !seat.stool) || isWomanLook(look);
+
+// A seat that is part of the café's picture: free, it needs no chair drawn.
+export const seatIsInPicture = (seat: Seat) => !!seat.armchair || !!seat.stool;
 
 // The picture for a reader on a seat, and how much of it shows (behind a
 // table, down to the waist).
@@ -281,8 +353,18 @@ export function readerPicture(seat: Seat, look: number): { sprite: Sprite; shown
     // Down to the ankles: the feet are behind the coffee table.
     return { sprite: ARMCHAIR_FRONT_SPRITES[Math.floor(look / 2) % ARMCHAIR_FRONT_SPRITES.length], shown: 0.985 };
   }
-  if (seat.cream) return { sprite: ARMCHAIR_CREAM_SPRITES[Math.floor(look / 2) % ARMCHAIR_CREAM_SPRITES.length], shown: 1 };
-  if (seat.armchair) return { sprite: ARMCHAIR_SPRITES[Math.floor(look / 2) % ARMCHAIR_SPRITES.length], shown: 1 };
+  if (seat.stool) return { sprite: STOOL_SPRITES[Math.floor(look / 2) % STOOL_SPRITES.length], shown: 1 };
+  if (seat.armchair) {
+    const woman = isWomanLook(look);
+    const sprites = seat.cream
+      ? woman
+        ? ARMCHAIR_CREAM_SPRITES
+        : ARMCHAIR_CREAM_MEN_SPRITES
+      : woman
+        ? ARMCHAIR_SPRITES
+        : ARMCHAIR_MEN_SPRITES;
+    return { sprite: sprites[Math.floor(look / 2) % sprites.length], shown: 1 };
+  }
   return { sprite: READER_SPRITES[look % READER_SPRITES.length], shown: 1 };
 }
 
