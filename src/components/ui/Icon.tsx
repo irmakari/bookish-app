@@ -28,6 +28,7 @@ const glyphs = {
     </>
   ),
   close: <Path d="M18 6 6 18M6 6l12 12" />,
+  expand: <Path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
   search: (
     <>
       <Circle cx={11} cy={11} r={7} />
@@ -166,18 +167,22 @@ type IconProps = {
   name: IconName;
   size?: number;
   color?: ColorName;
+  // A fixed colour instead of the theme's, for a surface that keeps its own
+  // look whatever the theme (the shelf's exhibition wall).
+  tint?: string;
   strokeWidth?: number;
   filled?: boolean;
 };
 
-export function Icon({ name, size = 24, color = 'text', strokeWidth = 1.5, filled = false }: IconProps) {
+export function Icon({ name, size = 24, color = 'text', tint, strokeWidth = 1.5, filled = false }: IconProps) {
+  const ink = tint ?? colors[color];
   return (
     <Svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={filled ? colors[color] : 'none'}
-      stroke={colors[color]}
+      fill={filled ? ink : 'none'}
+      stroke={ink}
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"

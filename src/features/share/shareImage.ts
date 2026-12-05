@@ -11,9 +11,11 @@ const STORY = { width: 1080, height: 1920 };
 // Turns a card on screen into a picture and hands it to the system's share
 // sheet. On the web, where there is no share sheet for files in most
 // browsers, the picture is shared where it can be and downloaded otherwise.
-export async function shareCard(card: RefObject<View | null>, options: { title: string; fileName: string }) {
+// `natural` keeps the card's own shape instead of the story size, for a
+// picture that is not 9:16 (the whole shelf).
+export async function shareCard(card: RefObject<View | null>, options: { title: string; fileName: string; natural?: boolean }) {
   if (Platform.OS === 'web') return shareOnWeb(card, options);
-  const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile', ...STORY });
+  const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile', ...(options.natural ? {} : STORY) });
   if (!(await Sharing.isAvailableAsync())) {
     showToast('Bu cihazda paylaşım kullanılamıyor');
     return;
