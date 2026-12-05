@@ -90,6 +90,9 @@ function RootNavigator() {
               return { animation: fromShelf ? 'none' : 'default', gestureEnabled: !fromShelf };
             }}
           />
+          {/* A page, not a modal: books opened from the exhibition animate
+              in the root overlay, which a native modal would cover. */}
+          <Stack.Screen name="exhibit" options={{ animation: 'fade' }} />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="painting" />
           <Stack.Screen name="board" />

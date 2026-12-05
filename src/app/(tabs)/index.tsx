@@ -1,45 +1,24 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Button, EmptyState, Icon, IconButton, ListRow, PageHeader, Screen, Section, SectionHeader, Tabs, Text } from '@/components/ui';
+import { EmptyState, Icon, IconButton, ListRow, PageHeader, Screen, Section, Tabs, Text } from '@/components/ui';
 import { type BookStatus, progress, statusLabel } from '@/data/books';
-import { monthNames, readingCandle } from '@/data/readingLog';
+import { readingCandle } from '@/data/readingLog';
 import { LegacyNotesCard } from '@/features/library/LegacyNotesCard';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { BookCover } from '@/features/book/BookCover';
 import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
-import { Decor, type DecorKind, decorLabel } from '@/features/shelf/decor';
-import { addDecor, addPainting, arrangeShelf, removeEntry, resetShelf, useArrangement } from '@/features/shelf/shelfStore';
+import { DecorTray } from '@/features/shelf/DecorTray';
+import { arrangeShelf, removeEntry, useArrangement } from '@/features/shelf/shelfStore';
 import { useDustyCount } from '@/features/shelf/dustStore';
-import { useFinishedPaintings } from '@/features/year/finishedPaintings';
-import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { PaintingNudge } from '@/features/year/PaintingNudge';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
 
 const filters: (BookStatus | null)[] = [null, 'reading', 'tbr', 'read', 'dnf'];
-const decorKinds: DecorKind[] = [
-  'plant',
-  'candle',
-  'cat',
-  'tabby',
-  'ginger',
-  'blackcat',
-  'tuxedo',
-  'coffee',
-  'ivy',
-  'globe',
-  'hourglass',
-  'inkwell',
-  'glasses',
-  'snowglobe',
-  'nazar',
-  'mug',
-  'frame',
-];
 
 export default function ShelfScreen() {
   // Drawn again when the day turns over.
@@ -54,8 +33,6 @@ export default function ShelfScreen() {
   const social = useFeedState();
   const books = myBooks();
   const dusty = useDustyCount(books);
-  const finished = useFinishedPaintings();
-  const hung = entries.flatMap((entry) => (typeof entry === 'object' && 'painting' in entry ? [entry.painting] : []));
   const reading = books
     .filter((book) => book.status === 'reading')
     .sort((a, b) => a.idleDays - b.idleDays);
@@ -69,6 +46,9 @@ export default function ShelfScreen() {
         subtitle={`${books.length} kitap · ${reading.length} tanesi okunuyor`}
         actions={
           <>
+            {books.length > 0 && !editing ? (
+              <IconButton plain icon="expand" label="Sergi modu" onPress={() => router.push('/exhibit')} />
+            ) : null}
             <IconButton
               plain
               icon="lamp"
@@ -182,72 +162,7 @@ export default function ShelfScreen() {
 
       {editing ? null : <PaintingNudge />}
 
-      {editing ? (
-        <View style={styles.tray}>
-          <SectionHeader title="Süs ekle" />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipsScroller}
-            contentContainerStyle={styles.trayItems}
-          >
-            {decorKinds.map((kind) => (
-              <Pressable
-                key={kind}
-                accessibilityRole="button"
-                accessibilityLabel={`${decorLabel[kind]} ekle`}
-                onPress={() => addDecor(kind)}
-                style={({ pressed }) => [styles.trayItem, pressed && styles.nudgePressed]}
-              >
-                <View style={styles.trayArt}>
-                  <Decor kind={kind} lit edge={false} />
-                </View>
-                <Text variant="caption" color="textSecondary">
-                  {decorLabel[kind]}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          {/* Paintings are earned, not picked: a month read every day gives
-              its own to stand on the shelf. */}
-          <SectionHeader title="Tablolarım" />
-          {finished.length ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.chipsScroller}
-              contentContainerStyle={styles.trayItems}
-            >
-              {finished.map(({ painting, year, month }) => {
-                const onShelf = hung.includes(painting.id);
-                return (
-                  <Pressable
-                    key={painting.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${painting.title} tablosunu rafa koy`}
-                    accessibilityState={{ disabled: onShelf }}
-                    disabled={onShelf}
-                    onPress={() => addPainting(painting.id)}
-                    style={({ pressed }) => [styles.trayItem, pressed && styles.nudgePressed, onShelf && styles.trayOnShelf]}
-                  >
-                    <View style={styles.trayPainting}>
-                      <PaintingCanvas painting={painting} days={31} painted={31} width={58} small label="" />
-                    </View>
-                    <Text variant="caption" color="textSecondary">
-                      {onShelf ? 'Rafta' : `${monthNames[month]} ${year}`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          ) : (
-            <Text variant="small" color="textSecondary">
-              Bir ayı her gün okuyunca o ayın tablosu burada belirir; rafına koyabilirsin.
-            </Text>
-          )}
-          <Button variant="quiet" label="Varsayılan düzene dön" onPress={() => resetShelf(books.map((book) => book.id))} />
-        </View>
-      ) : null}
+      {editing ? <DecorTray /> : null}
 
       {dusty > 0 && !editing ? (
         <ListRow
@@ -277,12 +192,6 @@ const styles = themed(() => ({
     borderRadius: radii.pill,
     backgroundColor: colors.accent,
   },
-  chipsScroller: {
-    // A horizontal scroller would otherwise stretch to fill the page's height.
-    flexGrow: 0,
-    marginHorizontal: -spacing.screen,
-    marginBottom: -spacing.sm,
-  },
   editHint: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -294,35 +203,6 @@ const styles = themed(() => ({
   },
   editHintText: {
     flex: 1,
-  },
-  tray: {
-    gap: spacing.md,
-  },
-  trayItems: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.screen,
-  },
-  trayItem: {
-    width: 96,
-    height: 128,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.surface,
-  },
-  trayPainting: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  trayOnShelf: {
-    opacity: 0.45,
-  },
-  trayArt: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    transform: [{ scale: 0.85 }],
   },
   readingList: {
     // The rows bring their own vertical padding.

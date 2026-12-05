@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button, Chip, confirm, Icon, ListRow, Sheet, showToast, StarRating, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { successFeedback } from '@/lib/haptics';
-import { colors, radii, spacing, themed, typography } from '@/theme';
+import { colors, radii, spacing, themed } from '@/theme';
 
 import {
   deleteNote,
@@ -20,17 +20,11 @@ import {
   setStatus,
 } from './libraryStore';
 import { MoodPicker } from './MoodPicker';
+import { parsePage, ProgressField, useProgressEntry } from './ProgressField';
+import { percentAt } from './percentMode';
 import type { ReadingMood } from '@/data/readingMoods';
 
 // A page number typed by the reader: digits only, within the book.
-function parsePage(text: string, max: number): { page: number | null; problem: string | null } {
-  if (!text.trim()) return { page: null, problem: null };
-  const page = Number(text);
-  if (!Number.isInteger(page) || page < 0) return { page: null, problem: 'Bir sayfa numarası yaz' };
-  if (page > max) return { page: null, problem: `Kitap ${max} sayfa` };
-  return { page, problem: null };
-}
-
 type EditorProps<T> = { book: Book; item: T | null; onClose: () => void; onSaved?: (id: string) => void };
 
 export function NoteSheet({
@@ -267,55 +261,67 @@ export function PageSheet({
   visible,
   onClose,
   onFinished,
+  onSaved,
 }: {
   book: Book;
   visible: boolean;
   onClose: () => void;
   onFinished: () => void;
+  // After a save that did not finish the book (that one goes to onFinished).
+  onSaved?: () => void;
 }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title="Kaçıncı sayfadasın?" subtitle={`${book.title} · ${book.pages} sayfa`}>
-      {visible ? <PageForm book={book} onClose={onClose} onFinished={onFinished} /> : null}
+    <Sheet visible={visible} onClose={onClose} title="Nereye geldin?" subtitle={`${book.title} · ${book.pages} sayfa`}>
+      {visible ? <PageForm book={book} onClose={onClose} onFinished={onFinished} onSaved={onSaved} /> : null}
     </Sheet>
   );
 }
 
-function PageForm({ book, onClose, onFinished }: { book: Book; onClose: () => void; onFinished: () => void }) {
-  const [page, setPageText] = useState(String(book.page ?? 0));
+function PageForm({
+  book,
+  onClose,
+  onFinished,
+  onSaved,
+}: {
+  book: Book;
+  onClose: () => void;
+  onFinished: () => void;
+  onSaved?: () => void;
+}) {
+  const entry = useProgressEntry(book, book.page ?? 0);
   const [mood, setMood] = useState<ReadingMood | null>(null);
-
-  const parsed = parsePage(page, book.pages);
-  const value = parsed.page ?? 0;
-  const step = (by: number) => setPageText(String(Math.max(0, Math.min(book.pages, value + by))));
+  const value = entry.page ?? 0;
+  // On a book followed by percentage the field already says how far; the
+  // line under it says which page of the printed book that is.
+  const hint = entry.percent ? `Yaklaşık ${value}. sayfa (basılı ${book.pages} sayfa)` : `%${percentAt(value, book.pages)} tamamlandı`;
 
   return (
     <>
-      <TextField
-        value={page}
-        onChangeText={(text) => setPageText(text.replace(/[^0-9]/g, ''))}
-        keyboardType="number-pad"
-        style={styles.bigInput}
-        hint={parsed.problem ?? `%${Math.round((value / book.pages) * 100)} tamamlandı`}
-        error={!!parsed.problem}
-        maxLength={5}
-        selectTextOnFocus
-      />
+      <ProgressField book={book} entry={entry} hint={hint} />
       <View style={styles.steps}>
-        {[-10, 10, 25, 50].map((by) => (
-          <Chip key={by} label={by > 0 ? `+${by}` : String(by)} selected={false} onPress={() => step(by)} />
+        {(entry.percent ? [-5, 5, 10, 25] : [-10, 10, 25, 50]).map((by) => (
+          <Chip
+            key={by}
+            label={`${by > 0 ? '+' : '-'}${entry.percent ? '%' : ''}${Math.abs(by)}`}
+            selected={false}
+            onPress={() => entry.step(by)}
+          />
         ))}
-        <Chip label="Son sayfa" selected={false} onPress={() => setPageText(String(book.pages))} />
+        <Chip label={entry.percent ? '%100' : 'Son sayfa'} selected={false} onPress={entry.toEnd} />
       </View>
       {/* Only a step forward is a reading, so only then is there a mood to keep. */}
       {value > (book.page ?? 0) ? <MoodPicker value={mood} onChange={setMood} /> : null}
       <Button
         label="Kaydet"
-        disabled={parsed.page === null}
+        disabled={entry.page === null}
         onPress={() => {
           setPage(book.id, value, { mood: mood ?? undefined });
           onClose();
           if (value >= book.pages && book.status !== 'read') onFinished();
-          else showToast(`Ayraç ${value}. sayfada`);
+          else {
+            showToast(entry.percent ? `Ayraç: %${percentAt(value, book.pages)}` : `Ayraç ${value}. sayfada`);
+            onSaved?.();
+          }
         }}
       />
     </>
@@ -389,12 +395,6 @@ const styles = themed(() => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-  },
-  bigInput: {
-    ...typography.display,
-    height: 72,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
   },
   steps: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 
 import { Avatar, BackButton, Button, Card, confirm, EmptyState, Icon, PageHeader, Screen, Section, showToast, Text } from '@/components/ui';
@@ -53,10 +53,15 @@ export default function ChallengeScreen() {
   const state = useChallenges();
   const challenge = challengeById(id, state);
 
-  // Others' numbers are read again whenever the page opens.
-  useEffect(() => {
-    refreshChallenges();
-  }, [id]);
+  // Others' numbers (and who has joined) are read again whenever the page
+  // comes into view, and every half minute while it stays open.
+  useFocusEffect(
+    useCallback(() => {
+      refreshChallenges();
+      const timer = setInterval(refreshChallenges, 30_000);
+      return () => clearInterval(timer);
+    }, []),
+  );
 
   if (!challenge) {
     return (
@@ -93,7 +98,7 @@ export default function ChallengeScreen() {
 
   const end = async () => {
     if (owner) {
-      if (!(await confirm('Meydan okuma bitirilsin mi?', 'Herkes için silinir. Bu geri alınamaz.', 'Bitir'))) return;
+      if (!(await confirm('Meydan okuma silinsin mi?', 'Herkes için silinir. Bu geri alınamaz.', 'Sil'))) return;
       try {
         await deleteChallenge(challenge.id);
         goBack();
@@ -112,7 +117,7 @@ export default function ChallengeScreen() {
   };
 
   return (
-    <Screen scroll contentStyle={styles.content}>
+    <Screen scroll contentStyle={styles.content} onRefresh={refreshChallenges}>
       <BackButton />
       <PageHeader
         style={styles.header}

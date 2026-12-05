@@ -21,6 +21,20 @@ const DAYS_AHEAD = 14;
 export const remindersSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 const supported = remindersSupported;
 
+// A reminder that comes while the app is open is shown too. Without a
+// handler the phone drops it silently, and a reader who has the app open
+// at reminder time never sees it.
+if (supported) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
 // --- The time, kept on this phone ----------------------------------------
 
 const listeners = new Set<() => void>();

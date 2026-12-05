@@ -43,6 +43,7 @@ import {
 import { OpenBookSpread, spreadGeometry } from '@/features/book/OpenBookSpread';
 import { DateSheet, dayLabel } from '@/features/library/DayPicker';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
+import { usePercentMode } from '@/features/library/percentMode';
 import { PostItDeck } from '@/features/feed/PostItNote';
 import { type Entry, removeFromLibrary, setDates, setOwnCover, setRating, setRibbon, touch, useEntry } from '@/features/library/libraryStore';
 import { Ribbon, ribbonColour, ribbonColours } from '@/features/shelf/Ribbon';
@@ -78,7 +79,9 @@ export default function BookScreen() {
   const geometry = spreadGeometry(screen.width, insets.top);
   const entry = useEntry(id);
   const social = useFeedState();
+  // Followed by percentage (a Kindle book): progress reads as a percentage.
   const book = bookById(id);
+  const percent = usePercentMode(id, book?.pages ?? 0);
 
   const [statusOpen, setStatusOpen] = useState(false);
   const [pageOpen, setPageOpen] = useState(false);
@@ -322,7 +325,9 @@ export default function BookScreen() {
                   <View style={[styles.progressFill, { width: `${Math.round(read * 100)}%` }]} />
                 </View>
                 <Text variant="small" color="textSecondary">
-                  Sayfa {currentPage} / {book.pages} · {book.pages - currentPage} sayfa kaldı
+                  {percent
+                    ? `Yaklaşık ${currentPage}. sayfa · basılı ${book.pages} sayfa`
+                    : `Sayfa ${currentPage} / ${book.pages} · ${book.pages - currentPage} sayfa kaldı`}
                 </Text>
                 {book.status === 'reading' ? (
                   <View style={styles.ribbonRow}>
@@ -355,7 +360,7 @@ export default function BookScreen() {
                     onPress={startSession}
                     style={styles.flex}
                   />
-                  <Button variant="secondary" label="Sayfa gir" onPress={() => setPageOpen(true)} style={styles.pageButton} />
+                  <Button variant="secondary" label={percent ? 'Yüzde gir' : 'Sayfa gir'} onPress={() => setPageOpen(true)} style={styles.pageButton} />
                 </View>
               </Card>
             </Animated.View>

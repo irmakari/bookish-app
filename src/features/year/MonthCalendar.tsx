@@ -29,7 +29,10 @@ export function MonthCalendar({ year, month, selected, onSelect }: MonthCalendar
   const [width, setWidth] = useState(0);
   const days = daysOfMonth(year, month);
   const lead = weekday(days[0].date);
-  const cell = width > 0 ? (width - GAP * 6) / 7 : 0;
+  // Whole points, rounded down: seven fractional cells and their gaps can
+  // add up to a hair more than the row, which wraps the last day of each
+  // week onto the next line and shifts the whole month by a day.
+  const cell = width > 0 ? Math.floor((width - GAP * 6) / 7) : 0;
 
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.root}>
