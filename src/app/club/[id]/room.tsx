@@ -179,8 +179,8 @@ export default function ClubRoomScreen() {
       },
     ];
   });
-  // Prototype: the reader's own look is one drawn both side-on and facing us,
-  // so any free seat suits them.
+  // Prototype: the reader's own look is a woman's, the one drawn in every
+  // pose, so any free seat suits them.
   const myLook = (firstLook + people.length) % 2 === 0 ? firstLook + people.length : firstLook + people.length + 1;
 
   const elapsed = session

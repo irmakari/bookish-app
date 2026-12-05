@@ -76,6 +76,15 @@ export const FRONT_SPRITES: Sprite[] = [
   require('../../../assets/cafe/front-5.png'),
 ].map((source) => ({ source, width: 199 * READER_SCALE, height: 558 * READER_SCALE, footX: 0.501, footY: 0.541 }));
 
+// And the men facing us, drawn to the same frame as the women.
+export const FRONT_MEN_SPRITES: Sprite[] = [
+  require('../../../assets/cafe/front-m1.png'),
+  require('../../../assets/cafe/front-m2.png'),
+  require('../../../assets/cafe/front-m3.png'),
+  require('../../../assets/cafe/front-m4.png'),
+  require('../../../assets/cafe/front-m5.png'),
+].map((source) => ({ source, width: 199 * READER_SCALE, height: 558 * READER_SCALE, footX: 0.501, footY: 0.541 }));
+
 // The same women curled up in an armchair, for the armchairs by the fire.
 // The picture brings its own armchair, which covers the one in the café.
 export const ARMCHAIR_SPRITES: Sprite[] = [
@@ -155,8 +164,16 @@ export const ARMCHAIR_FRONT_SPRITES: Sprite[] = [
   require('../../../assets/cafe/armfront-5.png'),
 ].map((source) => ({ source, width: 199 * READER_SCALE, height: 558 * READER_SCALE, footX: 0.5, footY: 1 }));
 
-// Looks alternate woman, man, woman…; only the women are drawn facing us or
-// on a stool yet.
+export const ARMCHAIR_FRONT_MEN_SPRITES: Sprite[] = [
+  require('../../../assets/cafe/armfront-m1.png'),
+  require('../../../assets/cafe/armfront-m2.png'),
+  require('../../../assets/cafe/armfront-m3.png'),
+  require('../../../assets/cafe/armfront-m4.png'),
+  require('../../../assets/cafe/armfront-m5.png'),
+].map((source) => ({ source, width: 199 * READER_SCALE, height: 558 * READER_SCALE, footX: 0.5, footY: 1 }));
+
+// Looks alternate woman, man, woman…; only the women are drawn on a stool
+// yet.
 export const isWomanLook = (look: number) => look % 2 === 0;
 
 // The empty chair a free seat shows, the same chair the readers sit on.
@@ -334,10 +351,9 @@ function buildSeats(): Seat[] {
 
 export const SEATS = buildSeats();
 
-// Whether a reader with this look can take this seat: where the reader
-// faces us (behind a table, in the armchair turned to us) and on a stool
-// only the women, who are drawn that way.
-export const seatFits = (seat: Seat, look: number) => (!seat.behind && !seat.facing && !seat.stool) || isWomanLook(look);
+// Whether a reader with this look can take this seat: on a stool only the
+// women, who are drawn that way.
+export const seatFits = (seat: Seat, look: number) => !seat.stool || isWomanLook(look);
 
 // A seat that is part of the café's picture: free, it needs no chair drawn.
 export const seatIsInPicture = (seat: Seat) => !!seat.armchair || !!seat.stool;
@@ -345,17 +361,19 @@ export const seatIsInPicture = (seat: Seat) => !!seat.armchair || !!seat.stool;
 // The picture for a reader on a seat, and how much of it shows (behind a
 // table, down to the waist).
 export function readerPicture(seat: Seat, look: number): { sprite: Sprite; shown: number } {
+  const woman = isWomanLook(look);
   if (seat.behind) {
-    const sprite = FRONT_SPRITES[Math.floor(look / 2) % FRONT_SPRITES.length];
+    const sprites = woman ? FRONT_SPRITES : FRONT_MEN_SPRITES;
+    const sprite = sprites[Math.floor(look / 2) % sprites.length];
     return { sprite, shown: sprite.footY };
   }
   if (seat.armchair && seat.facing) {
+    const sprites = woman ? ARMCHAIR_FRONT_SPRITES : ARMCHAIR_FRONT_MEN_SPRITES;
     // Down to the ankles: the feet are behind the coffee table.
-    return { sprite: ARMCHAIR_FRONT_SPRITES[Math.floor(look / 2) % ARMCHAIR_FRONT_SPRITES.length], shown: 0.985 };
+    return { sprite: sprites[Math.floor(look / 2) % sprites.length], shown: 0.985 };
   }
   if (seat.stool) return { sprite: STOOL_SPRITES[Math.floor(look / 2) % STOOL_SPRITES.length], shown: 1 };
   if (seat.armchair) {
-    const woman = isWomanLook(look);
     const sprites = seat.cream
       ? woman
         ? ARMCHAIR_CREAM_SPRITES

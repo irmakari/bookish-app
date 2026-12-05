@@ -23,18 +23,23 @@ Bu dosyanın geri kalanı denemelerin sırasıyla kaydı. Bugün uygulamada kull
 | Kız, yeşil koltukta | `kafe/karakter-koltuk-v1.jpg` |
 | Kız, taburede | `kafe/karakter-tabure-v1.jpg` |
 | Erkek, yeşil koltukta | `kafe/karakter-erkek-koltuk-v1.jpg` |
+| Erkek, sandalyede bize dönük | `kafe/karakter-erkek-karsidan-v1.jpg` |
 
-Tabure kızı uygulamada taburesiz kullanılıyor: script tabureyi siliyor, kız kafenin kendi taburesine oturuyor. Son iki pozu kesip boyayan script: `kafe/araclar/pose.py`.
+Tabure kızı uygulamada taburesiz kullanılıyor: script tabureyi siliyor, kız kafenin kendi taburesine oturuyor. Pozları kesip boyayan scriptler `kafe/araclar` içinde (`pose.py`, `frontm.py`).
 
-### Sıradaki poz
+### Poz değiştirmenin en iyi tutan yolu
 
-**Erkek, sandalyede bize dönük.** "Onu 45 derece döndür" tarifi tutmadı: Gemini sandalyeyi yerinde bırakıp sadece gövdeyi çevirdi, erkek kitaba değil kameraya baktı. Tutması beklenen yol: pozu doğru olan kız görselini düzenletip sadece kişiyi değiştirmek.
+"Onu 45 derece döndür" tarifi erkekte tutmadı: Gemini sandalyeyi yerinde bırakıp sadece gövdeyi çevirdi, erkek kitaba değil kameraya baktı. Tutan yol: **pozu doğru olan görseli düzenletip sadece kişiyi değiştirmek.** Bize dönük erkek böyle üretildi.
 
-Yeni bir Gemini sohbeti aç. Ekler: önce `kafe/karakter-karsidan-v1.jpg`, sonra `kafe/karakter-erkek-v1.png`.
+Yeni bir Gemini sohbeti aç. Ekler: önce pozu doğru olan görsel (burada `kafe/karakter-karsidan-v1.jpg`), sonra karakter (`kafe/karakter-erkek-v1.png`).
 
 ```text
 Edit the first image. Keep everything exactly as it is: the wooden chair, the sitting pose, the camera angle, the open book, the framing. Only replace the girl with the young man from the second image: his face, his short gray hair, his gray sweater, dark gray trousers and brown loafers, in the same soft 3D style. He sits exactly like she does, facing the viewer, his eyes down on his book, not looking at the camera. Plain pure white background, no floor, no shadow, no text.
 ```
+
+### Eksik poz
+
+**Erkek, taburede.** Pencere barındaki tabureler şimdilik sadece kızlara açık. Aynı yolla üretilir: önce `kafe/karakter-tabure-v1.jpg`, sonra `kafe/karakter-erkek-v1.png`, tarifte "wooden chair" yerine "wooden bar stool".
 
 ## Nerede üretilir
 
