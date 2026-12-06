@@ -2,9 +2,9 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { BackButton, Button, IconButton, PageHeader, Screen, StatTile, Text } from '@/components/ui';
+import { BackButton, Button, IconButton, PageHeader, Screen, Section, StatTile, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
-import { type Day, daysOfMonth, monthNames, monthStats, shortDate } from '@/data/readingLog';
+import { type Day, daysOfMonth, monthNames, monthStats, shortDate, weekday, weekdayNames } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { PagesThatDaySheet } from '@/features/library/PagesThatDay';
 import { FLAME, MonthCalendar } from '@/features/year/MonthCalendar';
@@ -59,45 +59,56 @@ export default function CalendarScreen() {
       </View>
       {day ? <DayNote day={day} /> : null}
 
-      <View style={styles.stats}>
-        <StatTile value={String(stats.finished.length)} label="kitap bitirdin" />
-        <StatTile value={stats.pages.toLocaleString('tr-TR')} label="sayfa okudun" />
-      </View>
-      <View style={styles.stats}>
-        <StatTile value={String(stats.readingDays)} label="gün okudun" />
-        <StatTile value={`${stats.longestRun} gün`} label="en uzun seri" />
-      </View>
+      {/* The whole month's numbers, apart from the day picked above. */}
+      <Section title={`${monthNames[month]} ayında`}>
+        <View style={styles.stats}>
+          <StatTile value={String(stats.finished.length)} label="kitap bitirdin" />
+          <StatTile value={stats.pages.toLocaleString('tr-TR')} label="sayfa okudun" />
+        </View>
+        <View style={styles.stats}>
+          <StatTile value={String(stats.readingDays)} label="gün okudun" />
+          <StatTile value={`${stats.longestRun} gün`} label="en uzun seri" />
+        </View>
+      </Section>
     </Screen>
   );
 }
 
-// What was read and finished on the tapped day. A book finished with no
-// pages logged that day can have them added, if the reader wants to.
+// What was read and finished on the tapped day, one line a book. A book
+// finished with no pages logged that day can have them added.
 function DayNote({ day }: { day: Day }) {
   const [adding, setAdding] = useState<Book | null>(null);
-  const read = new Set(day.sessions.map((session) => session.book.id));
-  // Books finished that day without a session logged for them.
-  const finishedOnly = day.finishes.filter((book) => !read.has(book.id));
   const done = new Set(day.finishes.map((book) => book.id));
+  // Every sitting with a book that day, added up.
+  const books = new Map<string, { book: Book; pages: number; minutes: number }>();
+  for (const session of day.sessions) {
+    const sum = books.get(session.book.id) ?? { book: session.book, pages: 0, minutes: 0 };
+    books.set(session.book.id, { ...sum, pages: sum.pages + session.pages, minutes: sum.minutes + session.minutes });
+  }
+  // Books finished that day without a session logged for them.
+  const finishedOnly = day.finishes.filter((book) => !books.has(book.id));
   const isToday = day.date === todayIso();
   return (
     <View style={styles.note}>
-      <Text variant="hand" color="textSecondary">
-        {shortDate(day.date)}
+      <Text variant="subheading">
+        {shortDate(day.date)} {weekdayNames[weekday(day.date)]}
       </Text>
-      {day.sessions.length === 0 && finishedOnly.length === 0 ? (
-        <Text color="textSecondary">
-          {isToday ? 'Bugün henüz okuma yok. Gün bitmedi.' : 'Bu tarihte okuma yok. Mum söndü ama ceza yok.'}
+      {books.size === 0 && finishedOnly.length === 0 ? (
+        <Text variant="small" color="textSecondary">
+          {isToday ? 'Bugün henüz okumadın.' : 'Bu gün okuma yok.'}
         </Text>
       ) : null}
-      {day.sessions.map((session, index) => (
-        <View key={`${session.book.id}-${index}`} style={styles.noteRow}>
-          <View style={[styles.swatch, { backgroundColor: session.book.spine }]} />
+      {[...books.values()].map(({ book, pages, minutes }) => (
+        <View key={book.id} style={styles.noteRow}>
+          <View style={[styles.swatch, { backgroundColor: book.spine }]} />
           <View style={styles.noteText}>
-            <Text variant="bookTitleSmall">{session.book.title}</Text>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {book.title}
+            </Text>
             <Text variant="small" color="textSecondary">
-              {session.pages} sayfa · {session.minutes} dk
-              {done.has(session.book.id) ? ' · bitirdin 🎉' : ''}
+              {[pages ? `${pages} sayfa` : '', minutes ? `${minutes} dk` : '', done.has(book.id) ? 'bitirdin' : '']
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           </View>
         </View>
@@ -106,9 +117,11 @@ function DayNote({ day }: { day: Day }) {
         <View key={`finished-${book.id}`} style={styles.noteRow}>
           <View style={[styles.swatch, { backgroundColor: book.spine }]} />
           <View style={styles.noteText}>
-            <Text variant="bookTitleSmall">{book.title}</Text>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {book.title}
+            </Text>
             <Text variant="small" color="textSecondary">
-              bitirdin 🎉 · o gün için sayfa kaydı yok
+              bitirdin
             </Text>
           </View>
           <Button variant="quiet" size="sm" label="Sayfa ekle" onPress={() => setAdding(book)} />
@@ -129,7 +142,6 @@ const styles = themed(() => ({
   stats: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: -spacing.md,
   },
   note: {
     gap: spacing.sm,

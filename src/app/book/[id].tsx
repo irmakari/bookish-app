@@ -27,6 +27,7 @@ import { bookById, progress, statusLabel } from '@/data/books';
 import { moodsForBook } from '@/data/readingLog';
 import { BookFlip } from '@/features/book/BookFlip';
 import { BookAbout, BookPreview } from '@/features/book/BookPreview';
+import { BookTimeline } from '@/features/book/BookTimeline';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { closeBook } from '@/features/book/openBook';
 import {
@@ -41,7 +42,7 @@ import {
   useLockedNotes,
 } from '@/features/feed/feedStore';
 import { OpenBookSpread, spreadGeometry } from '@/features/book/OpenBookSpread';
-import { DateSheet, dayLabel } from '@/features/library/DayPicker';
+import { DateSheet } from '@/features/library/DayPicker';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
 import { usePercentMode } from '@/features/library/percentMode';
 import { PostItDeck } from '@/features/feed/PostItNote';
@@ -388,17 +389,14 @@ export default function BookScreen() {
           <BookAbout book={book} />
 
           {entry ? (
-            <View style={styles.dates}>
-              <Text variant="small" color="textSecondary">
-                Rafına eklendi: {dayLabel(entry.addedAt)}
-              </Text>
-              {entry.status !== 'tbr' ? (
-                <DateLine label="Başladın" value={entry.startedAt} empty="Başladığın günü ekle" onPress={() => setEditingDate('start')} />
-              ) : null}
-              {entry.status === 'read' ? (
-                <DateLine label="Bitirdin" value={entry.finishedAt} empty="Bitirdiğin günü ekle" onPress={() => setEditingDate('finish')} />
-              ) : null}
-            </View>
+            <BookTimeline
+              bookId={book.id}
+              entry={entry}
+              pages={book.pages}
+              percent={percent}
+              onEditStart={() => setEditingDate('start')}
+              onEditFinish={() => setEditingDate('finish')}
+            />
           ) : null}
 
           {owned ? (
@@ -547,31 +545,6 @@ function journalSummary(entry: Entry | undefined): string {
   return parts.length ? parts.join(' · ') : 'Henüz boş. Not, alıntı ve fotoğraflarını buraya yapıştır';
 }
 
-// One of the book's dates, which can be corrected, or a prompt to add it.
-function DateLine({ label, value, empty, onPress }: { label: string; value?: string; empty: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={value ? `${label}: ${dayLabel(value)}` : empty}
-      accessibilityHint="Tarihi değiştir"
-      onPress={onPress}
-      hitSlop={spacing.xs}
-      style={({ pressed }) => [styles.dateLine, pressed && styles.pressed]}
-    >
-      {value ? (
-        <Text variant="small" color="textSecondary">
-          {label}: {dayLabel(value)}
-        </Text>
-      ) : (
-        <Text variant="small" color="accent">
-          {empty}
-        </Text>
-      )}
-      <Icon name="edit" size={12} color={value ? 'textMuted' : 'accent'} />
-    </Pressable>
-  );
-}
-
 function Fact({ label, value, divided = false }: { label: string; value: string; divided?: boolean }) {
   return (
     <View style={[styles.fact, divided && styles.factDivider]}>
@@ -680,17 +653,6 @@ const styles = themed(() => ({
   factDivider: {
     borderLeftWidth: 1,
     borderLeftColor: colors.border,
-  },
-  dates: {
-    gap: 2,
-    marginTop: -spacing.md,
-    alignItems: 'center',
-  },
-  dateLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: 2,
   },
   // The post-its, lifted off the page over a dimmed screen.
   notesOverlay: {
