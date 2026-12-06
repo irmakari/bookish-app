@@ -7,6 +7,7 @@ import { paintedDays, readingDates } from '@/data/readingLog';
 import { libraryState, myBooks, useLibrary } from '@/features/library/libraryStore';
 import { usePaintings } from '@/features/year/paintingChoice';
 import { type Painting, piecesOf } from '@/features/year/paintings';
+import { useLanguage } from '@/i18n';
 import { localIso } from '@/lib/dates';
 
 // The home screen widgets live outside the app, so the app leaves them a
@@ -23,6 +24,10 @@ import { localIso } from '@/lib/dates';
 // config, which may have been started for the other variant.
 const APP_GROUP = `group.${Application.applicationId ?? 'com.irmakari.bookish'}`;
 const KEY = 'snapshot';
+// The app's language, for the widgets' and the Live Activity's own words
+// (targets/widget/Words.swift). Kept apart from the snapshot, which is
+// emptied on sign-out: the signed-out widget still speaks the language.
+const LANGUAGE_KEY = 'language';
 // Days of reading sent along: two years, so even a long streak is counted
 // whole on the widget, as in the app.
 const DAYS_KEPT = 730;
@@ -125,6 +130,13 @@ function write(value: string | null) {
 export function useWidgetSync(signedIn: boolean | null) {
   const library = useLibrary();
   const paintingFor = usePaintings();
+  const language = useLanguage();
+
+  useEffect(() => {
+    if (!storage) return;
+    storage.set(LANGUAGE_KEY, language);
+    ExtensionStorage.reloadWidget();
+  }, [language]);
 
   useEffect(() => {
     if (!storage || signedIn === null) return;
@@ -132,10 +144,12 @@ export function useWidgetSync(signedIn: boolean | null) {
       write(null);
       return;
     }
-    // A moment's wait, so a burst of changes is written once.
+    // A moment's wait, so a burst of changes is written once. The
+    // painting's title is in the app's language, so a change of language
+    // writes it again.
     const timer = setTimeout(() => write(JSON.stringify(snapshot(paintingFor))), 400);
     return () => clearTimeout(timer);
-  }, [signedIn, library, paintingFor]);
+  }, [signedIn, library, paintingFor, language]);
 
   // Back in the app on a new day or month: refresh the canvas.
   useEffect(() => {

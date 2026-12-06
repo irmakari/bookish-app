@@ -1,5 +1,6 @@
 import 'expo-sqlite/localStorage/install';
 import { useSyncExternalStore } from 'react';
+import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 // Which language the app speaks, apart from the strings themselves, so that
@@ -21,11 +22,36 @@ const locales: Record<Language, string> = { tr: 'tr-TR', en: 'en-GB' };
 // reader made is kept; until then the phone's language decides.
 const KEY = 'bookish.language';
 
-// The phone's language, without a native module: the browser's list on
-// the web, the JS engine's locale on the phone. Turkish unless it is
-// English. A Turkish region counts as Turkish: an app that declares no
-// languages of its own may be handed "en-TR" on a Turkish iPhone.
+// The phone's languages from expo-localization, in the reader's order
+// (with the per-app language from iOS Settings first). Only in builds made
+// since it was added; older builds, which an update may still reach, have
+// no such module, and importing it there would throw.
+function phoneLanguages(): string[] | null {
+  if (Platform.OS === 'web' || !requireOptionalNativeModule('ExpoLocalization')) return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getLocales } = require('expo-localization') as typeof import('expo-localization');
+    return getLocales()
+      .map((entry) => entry.languageCode?.toLowerCase() ?? '')
+      .filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+// The first of the reader's languages the app speaks, as iOS itself picks
+// (the app declares Turkish and English, Turkish first). Turkish when none.
 function deviceLanguage(): Language {
+  const listed = phoneLanguages();
+  if (listed) return listed.find((code): code is Language => code === 'tr' || code === 'en') ?? 'tr';
+  return engineLanguage();
+}
+
+// Without the module: the browser's list on the web, the JS engine's
+// locale on the phone. Turkish unless it is English. A Turkish region
+// counts as Turkish: a build that declares no languages of its own may be
+// handed "en-TR" on a Turkish iPhone.
+function engineLanguage(): Language {
   try {
     const tags =
       Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.languages?.length

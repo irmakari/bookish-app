@@ -19,7 +19,8 @@
       "appleTeamId": "A42UL288PN",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSupportsLiveActivities": true
+        "NSSupportsLiveActivities": true,
+        "CFBundleDevelopmentRegion": "tr"
       },
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -30,6 +31,10 @@
     "android": {
       "package": "com.irmakari.bookish",
       "predictiveBackGestureEnabled": false
+    },
+    "locales": {
+      "tr": "./locales/tr.json",
+      "en": "./locales/en.json"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -64,7 +69,13 @@
         }
       ],
       "@bacons/apple-targets",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["tr", "en"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

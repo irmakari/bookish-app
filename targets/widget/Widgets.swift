@@ -21,7 +21,7 @@ private func bookLink(_ book: Snapshot.Book?) -> URL? {
   return link("book/\(id)")
 }
 
-private func pages(_ book: Snapshot.Book) -> String { "s. \(book.page) / \(book.pages)" }
+private func pages(_ book: Snapshot.Book) -> String { words().pageOf(book.page, book.pages) }
 private func fraction(_ book: Snapshot.Book) -> Double { book.pages > 0 ? Double(book.page) / Double(book.pages) : 0 }
 
 // Before the app has written anything, or after signing out.
@@ -29,7 +29,7 @@ private func signedOut(_ c: GraphicsContext, width: CGFloat, height: CGFloat) {
   Scene.back(c, width, height)
   Scene.lights(c, width)
   Scene.shelf(c, width, y: height - 25)
-  c.text("Bookish'i aç", .hand, size: 22, Ink.cream, x: width / 2, baseline: height / 2 + 4, anchor: .center)
+  c.text(words().openBookish, .hand, size: 22, Ink.cream, x: width / 2, baseline: height / 2 + 4, anchor: .center)
 }
 
 // MARK: - The book being read
@@ -41,8 +41,8 @@ struct BookWidget: Widget {
         .containerBackground(Ink.back, for: .widget)
         .widgetURL(bookLink(entry.snapshot?.book))
     }
-    .configurationDisplayName("Okuduğun kitap")
-    .description("Elindeki kitap ve kaçıncı sayfada olduğun.")
+    .configurationDisplayName(words().bookName)
+    .description(words().bookDescription)
     .supportedFamilies([.systemSmall])
     .contentMarginsDisabled()
   }
@@ -59,8 +59,9 @@ struct BookView: View {
         Scene.lights(c, 155)
         Scene.shelf(c, 155, y: 130)
         guard let book = snapshot.book else {
-          c.text("rafından bir", .hand, size: 20, Ink.cream, x: 77.5, baseline: 72, anchor: .center)
-          c.text("kitap seç", .hand, size: 20, Ink.cream, x: 77.5, baseline: 94, anchor: .center)
+          let (first, second) = words().pickBook
+          c.text(first, .hand, size: 20, Ink.cream, x: 77.5, baseline: 72, anchor: .center, maxWidth: 135)
+          c.text(second, .hand, size: 20, Ink.cream, x: 77.5, baseline: 94, anchor: .center, maxWidth: 135)
           return
         }
         Scene.book(c, x: 18, base: 130, width: 44, tilt: -3, book: book, cover: entry.cover)
@@ -82,8 +83,8 @@ struct CandleWidget: Widget {
         .containerBackground(Ink.back, for: .widget)
         .widgetURL(link("calendar"))
     }
-    .configurationDisplayName("Okuma mumu")
-    .description("Kaç gündür üst üste okuduğun. Okuduğun gün mum yanar.")
+    .configurationDisplayName(words().candleName)
+    .description(words().candleDescription)
     .supportedFamilies([.systemSmall])
     .contentMarginsDisabled()
   }
@@ -97,20 +98,20 @@ struct CandleView: View {
       Canvas { c, _ in
         guard let snapshot = entry.snapshot else { return signedOut(c, width: 155, height: 155) }
         let day = snapshot.reading(on: entry.date)
+        let wording = words()
         Scene.back(c, 155, 155)
         Scene.lights(c, 155)
         if day.litToday {
           Scene.candle(c, cx: 120, base: 130, scale: 1.15, lit: true)
           c.text("\(day.streak)", .number, size: 46, Ink.cream, x: 16, baseline: 78, maxWidth: 80)
-          c.text(day.streak > 1 ? "gündür" : "bugün", .hand, size: 18, Ink.bulb, x: 17, baseline: 99)
-          c.text(day.streak > 1 ? "yanıyor" : "yandı", .hand, size: 18, Ink.bulb, x: 17, baseline: 117)
+          let (first, second) = wording.litLines(day.streak)
+          c.text(first, .hand, size: 18, Ink.bulb, x: 17, baseline: 99, maxWidth: 88)
+          c.text(second, .hand, size: 18, Ink.bulb, x: 17, baseline: 117, maxWidth: 88)
         } else {
           Scene.candle(c, cx: 122, base: 130, scale: 1.15, lit: false)
-          c.text("bugün bir", .hand, size: 22, Ink.cream, x: 16, baseline: 60)
-          c.text("sayfa?", .hand, size: 22, Ink.cream, x: 16, baseline: 82)
-          let (first, second) = day.streak > 0
-            ? ("\(day.streak) günlük mumun", "bekliyor")
-            : ("bir sayfa okuyunca", "yeniden yanar")
+          c.text(wording.unlitLines.0, .hand, size: 22, Ink.cream, x: 16, baseline: 60, maxWidth: 88)
+          c.text(wording.unlitLines.1, .hand, size: 22, Ink.cream, x: 16, baseline: 82, maxWidth: 88)
+          let (first, second) = wording.unlitNote(day.streak)
           c.text(first, .body, size: 11, Ink.cream, x: 16, baseline: 104, maxWidth: 88, opacity: 0.65)
           c.text(second, .body, size: 11, Ink.cream, x: 16, baseline: 118, maxWidth: 88, opacity: 0.65)
         }
@@ -129,8 +130,8 @@ struct PaintingWidget: Widget {
         .containerBackground(Ink.wall, for: .widget)
         .widgetURL(link("painting"))
     }
-    .configurationDisplayName("Ayın tablosu")
-    .description("Okuduğun her gün tabloya bir parça daha eklenir.")
+    .configurationDisplayName(words().paintingName)
+    .description(words().paintingDescription)
     .supportedFamilies([.systemSmall])
     .contentMarginsDisabled()
   }
@@ -165,8 +166,8 @@ struct NookWidget: Widget {
       NookView(entry: entry)
         .containerBackground(Ink.back, for: .widget)
     }
-    .configurationDisplayName("Okuma köşesi")
-    .description("Okuduğun kitap ve bu haftanın mumları; büyüğünde ayın tablosu da.")
+    .configurationDisplayName(words().nookName)
+    .description(words().nookDescription)
     .supportedFamilies([.systemMedium, .systemLarge])
     .contentMarginsDisabled()
   }
@@ -200,10 +201,10 @@ struct NookView: View {
             Scene.progress(c, x: 82, y: 98, width: 74, fraction: fraction(book))
             c.text(pages(book), .body, size: 11, Ink.cream, x: 82, baseline: 116, maxWidth: 80, opacity: 0.75)
           } else {
-            c.text("rafından bir kitap seç", .hand, size: 18, Ink.cream, x: 18, baseline: 92, maxWidth: 140)
+            c.text(words().pickBookOneLine, .hand, size: 18, Ink.cream, x: 18, baseline: 92, maxWidth: 140)
           }
           c.text("\(day.streak)", .number, size: 30, Ink.cream, x: 314, baseline: 50, anchor: .trailing)
-          c.text("gün", .hand, size: 16, Ink.bulb, x: 314, baseline: 68, anchor: .trailing)
+          c.text(words().days(day.streak), .hand, size: 16, Ink.bulb, x: 314, baseline: 68, anchor: .trailing)
           for (index, weekDay) in day.week.enumerated() {
             let cx = 178 + CGFloat(index) * 21
             Scene.miniCandle(c, cx: cx, base: 128, state: weekDay.state)
@@ -241,9 +242,7 @@ struct NookView: View {
           Scene.lights(c, 329, y: top + 8)
           Scene.shelf(c, 329, y: 330, height: 12)
           Scene.candle(c, cx: 92, base: 330, scale: 0.85, lit: day.litToday)
-          let streakLine = day.litToday
-            ? (day.streak > 1 ? "\(day.streak) gündür yanıyor" : "bugün yandı")
-            : "bugün bir sayfa?"
+          let streakLine = words().streakLine(day.litToday, day.streak)
           if let book = snapshot.book {
             Scene.book(c, x: 22, base: 330, width: 40, tilt: -3, book: book, cover: entry.cover)
             c.text(book.title, .title, size: 15, Ink.cream, x: 124, baseline: top + 44, maxWidth: 190)

@@ -73,12 +73,6 @@ struct ReadingDay {
   let monthName: String
 }
 
-private let monthNames = [
-  "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-  "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
-]
-private let initials = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
-
 private func iso(_ date: Date, _ calendar: Calendar) -> String {
   let parts = calendar.dateComponents([.year, .month, .day], from: date)
   return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
@@ -87,6 +81,7 @@ private func iso(_ date: Date, _ calendar: Calendar) -> String {
 extension Snapshot {
   func reading(on date: Date) -> ReadingDay {
     let calendar = Calendar.current
+    let wording = words()
     let read = Set(readDates)
     let today = iso(date, calendar)
 
@@ -106,7 +101,7 @@ extension Snapshot {
     let week = (0..<7).map { index -> WeekDay in
       let day = iso(calendar.date(byAdding: .day, value: index, to: monday)!, calendar)
       let state: WeekDay.State = index > weekday ? .future : read.contains(day) ? .lit : .out
-      return WeekDay(initial: initials[index], state: state, today: index == weekday)
+      return WeekDay(initial: wording.weekdayInitials[index], state: state, today: index == weekday)
     }
 
     // On the first days of a month the app has not been opened in, the
@@ -120,12 +115,13 @@ extension Snapshot {
       litToday: read.contains(today),
       week: week,
       canvas: canvas,
-      monthName: monthNames[max(0, min(11, monthIndex))]
+      monthName: wording.months[max(0, min(11, monthIndex))]
     )
   }
 
-  // What the gallery shows before the app has written anything.
-  static let sample: Snapshot = {
+  // What the gallery shows before the app has written anything, in the
+  // app's language.
+  static var sample: Snapshot {
     let calendar = Calendar.current
     let now = Date()
     let dates = (0..<12).map { iso(calendar.date(byAdding: .day, value: -$0, to: now)!, calendar) }
@@ -135,12 +131,12 @@ extension Snapshot {
         cover: nil, spine: "#7A2E2A", ink: "#E9C46A"),
       readDates: dates.sorted(),
       painting: Canvas(
-        month: String(iso(now, calendar).prefix(7)), title: "Yıldızlı Gece", artist: "Vincent van Gogh",
+        month: String(iso(now, calendar).prefix(7)), title: words().sampleTitle, artist: "Vincent van Gogh",
         days: 31, painted: 18, columns: 20, rows: 26,
         palette: ["#1F3F8F", "#3F6FBF", "#2F4F5F", "#1F2A44", "#16211F", "#9DC3E6", "#F4D35E", "#E8973D"],
         cells: sampleCells),
       nextPainting: nil)
-  }()
+  }
 }
 
 // Starry Night, 18 days into the month, as the app would cut it.

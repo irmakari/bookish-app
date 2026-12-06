@@ -52,11 +52,11 @@ Taslak `docs/taslak/dil.sql`, testi `supabase/tests/language.test.sql`. Yerel te
 
 Okurun gördüğü ekranların hepsi iki dilde; profil sekmeleri, tanıtım hikâyesi ve bildirimler de çevrildi. Kalanlar:
 
-1. **Native (sonraki native build ile):**
-   - `app.json` izin metinleri (kamera, fotoğraflar).
-   - iOS'ta `CFBundleLocalizations` ya da `expo.locales`.
-   - Widget ve canlı etkinlik metinleri (`targets/widget/*.swift`).
-   - İstenirse `expo-localization`.
+1. **Native (yazıldı, okuma odası native build'iyle gidecek):**
+   - İzin metinleri (kamera, fotoğraflar, mikrofon) `locales/tr.json` ve `locales/en.json` içinde; `app.json` `locales` ile iOS'a `InfoPlist.strings` olarak giriyor.
+   - Uygulamanın dilleri `expo-localization` eklentisiyle (`supportedLocales: tr, en`) bildiriliyor; `CFBundleDevelopmentRegion` `tr`. Böylece iOS Ayarlar'da uygulamaya özel dil seçimi de çıkıyor.
+   - Telefonun dili artık `expo-localization` ile okunuyor (`src/i18n/language.ts`): okurun dillerinden ilk Türkçe ya da İngilizce olanı, yoksa Türkçe. Modülü olmayan eski build'lerde eski kural sürüyor.
+   - Widget ve canlı etkinlik metinleri `targets/widget/Words.swift` içinde. Uygulama seçili dili App Group'a `language` anahtarıyla yazıyor (`widgetSync.ts`), widget'lar ve canlı etkinlik o dili konuşuyor.
 2. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
 
 Not: yönetim ve geliştirici ekranları (`admin.tsx`, `styleguide.tsx`, `TabPlaceholder`) okura görünmediği için Türkçe kalıyor.

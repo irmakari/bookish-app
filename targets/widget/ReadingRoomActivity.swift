@@ -21,13 +21,7 @@ private extension ReadingRoomAttributes.ContentState {
     return max(0, Int(pausedAt.timeIntervalSince(clockStart)) / 60)
   }
 
-  var companyLine: String {
-    switch company {
-    case 0: return "Odada tek başınasın"
-    case 1: return "1 kişi seninle okuyor"
-    default: return "\(company) kişi seninle okuyor"
-    }
-  }
+  var companyLine: String { words().company(company) }
 }
 
 @available(iOS 16.2, *)
@@ -37,7 +31,7 @@ private struct Clock: View {
 
   var body: some View {
     if state.pausedAt != nil {
-      Text("\(state.pausedMinutes) dk · mola")
+      Text(words().onBreak(state.pausedMinutes))
         .font(.system(size: size, weight: .semibold))
         .foregroundStyle(Ink.bulb)
     } else {
