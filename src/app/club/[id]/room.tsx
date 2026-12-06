@@ -350,7 +350,7 @@ export default function ClubRoomScreen() {
               style={({ pressed }) => [styles.dockButton, styles.dockMain, pressed && styles.pressed]}
             >
               <Text variant="bodyStrong" style={styles.dark}>
-                {session.pausedAt ? '▶  Devam' : '❚❚  Mola'}
+                {session.pausedAt ? '▶\uFE0E  Devam' : '❚❚  Mola'}
               </Text>
             </Pressable>
           </View>
