@@ -8,6 +8,7 @@ import type { Comment } from '@/data/feed';
 import { FeedCard } from '@/features/feed/FeedCard';
 import { addComment, allPosts, deleteComment, isMe, useFeedState } from '@/features/feed/feedStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
+import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
@@ -17,7 +18,7 @@ export default function PostScreen() {
   const state = useFeedState();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
-  const [text, setText] = useState('');
+  const { inputRef, text, onChangeText, take } = useComposer();
   const list = useRef<ScrollView>(null);
   // Someone else's comment held down: report it or block its writer. The
   // report sheet opens once this menu has gone.
@@ -43,11 +44,10 @@ export default function PostScreen() {
   }
 
   const send = () => {
-    const clean = text.trim();
+    const clean = take();
     if (!clean) return;
     tapFeedback();
     addComment(post.id, clean);
-    setText('');
     // Show the comment just sent, at the end of the list.
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
   };
@@ -154,8 +154,9 @@ export default function PostScreen() {
       {/* On the keyboard the home indicator's room is not needed. */}
       <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
         <TextInput
+          ref={inputRef}
           value={text}
-          onChangeText={setText}
+          onChangeText={onChangeText}
           placeholder="Yorum yaz…"
           placeholderTextColor={colors.placeholder}
           style={styles.input}
