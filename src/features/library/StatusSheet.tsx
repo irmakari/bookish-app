@@ -7,7 +7,7 @@ import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { FinishDateChoice } from './DayPicker';
-import { type Entry, setStatus } from './libraryStore';
+import { type Entry, libraryState, setStatus } from './libraryStore';
 import { PagesThatDayForm } from './PagesThatDay';
 import { t } from '@/i18n';
 
@@ -28,7 +28,8 @@ type StatusSheetProps = {
 // Where a book goes on the shelf: reading, to read, read or set aside.
 // Moving a book to read asks next when it was finished, and then, if the
 // reader wants to say, how many pages they read that day. The book is
-// already marked read by then, so skipping or closing loses nothing.
+// already marked read by then, so skipping or closing loses nothing; the
+// word that it moved waits until the question has gone, so it never covers it.
 export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
   const current = book && book.status !== 'none' ? book.status : null;
   const [askingDate, setAskingDate] = useState(false);
@@ -45,17 +46,25 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
     }
   }
 
+  // Closing while that day's pages are asked for is when the move is told.
+  const close = () => {
+    if (askingPages) onPicked?.('read');
+    onClose();
+  };
+
   // A book on the shelf, finished on a day the reader remembers, may have
-  // been read that day too.
+  // been read that day too, unless pages for it are already written on that
+  // day: asked again, the same pages would be counted twice.
   const finish = (date: string | null) => {
     if (!book) return;
     const remaining = Math.max(0, book.pages - (book.page ?? 0));
     setStatus(book.id, 'read', { finishedAt: date });
-    onPicked?.('read');
-    if (date && current) {
+    const logged = libraryState().sessions.some((s) => s.bookId === book.id && s.date === date && s.pages > 0);
+    if (date && current && !logged) {
       setAskingDate(false);
       setAskingPages({ date, remaining });
     } else {
+      onPicked?.('read');
       onClose();
     }
   };
@@ -70,7 +79,7 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
   return (
     <Sheet
       visible={open}
-      onClose={onClose}
+      onClose={close}
       title={
         askingPages
           ? t().statusSheet.pagesThatDay
@@ -83,7 +92,7 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
       subtitle={book?.title}
     >
       {askingPages && book ? (
-        <PagesThatDayForm book={book} date={askingPages.date} remaining={askingPages.remaining || undefined} onDone={onClose} />
+        <PagesThatDayForm book={book} date={askingPages.date} remaining={askingPages.remaining || undefined} onDone={close} />
       ) : askingDate ? (
         <FinishDateChoice onPick={finish} />
       ) : (

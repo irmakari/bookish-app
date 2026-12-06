@@ -51,7 +51,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S4.4 Bilgiler: sayfa, yıl, yayınevi; durum etiketi doğru (yayınevi kelime ortasından kırılıyor, B11)
 - [x] S4.5 Durum etiketi → durum sheet'i; mevcut durum tikli
 - [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; Okuyacağım'a alınan kitap ayracını koruyor (B2 düzeltildi, 2026-12-07); Okudum'dan geri alınan kitap doğru sayfaya dönüyor (B3 düzeltildi, 2026-12-07); Yarım bıraktım'da "0 sayfa kaldı" yazmıyor (B4 düzeltildi, 2026-12-07)
-- [x] S4.7 "Okudum" seçince bitiş tarihi soruluyor (ardından gelen "o gün kaç sayfa" sorusu için B6)
+- [x] S4.7 "Okudum" seçince bitiş tarihi soruluyor; o güne bu kitap için sayfa girilmemişse "o gün kaç sayfa" soruluyor, girilmişse sorulmuyor (B6 düzeltildi, 2026-12-07)
 - [x] S4.8 Okudum / Yarım bıraktım kitapta yıldız puanı verilebiliyor ve değişiyor
 - [x] S4.9 İlerleme kartı: yüzde, "Sayfa X / Y · N sayfa kaldı" doğru
 - [x] S4.10 Ayraç rengi değişiyor, raftaki sırtta yansıyor
@@ -112,7 +112,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - **B3** ~~Okudum → Okuyorum'a dönünce sayfa %100'de kalıyor.~~ **Düzeltildi (2026-12-07).**
   - **Düzeltme:** `libraryStore.ts` `setStatus`: Okudum'dan Okuyorum'a ya da Okuyacağım'a dönen kitap için iki durum var. Uygulama açıkken az önce Okudum yapılıp geri alınan kitap, bitirmeden önceki sayfasına dönüyor (yanlış dokunuşu geri almak; bitiş sayfa saymadığı için çift sayım yok). Daha önce bitmiş kitap yeniden okuma sayılıyor: sayfa 0, Okuyorum'da başlama günü bugün. Yarım bıraktım'a geçiş bu kuralın dışında (B4).
   - **Simülatörde doğrulandı:** 20 sayfalık kitapta s. 7 → Okudum (tarihsiz) → Okuyorum: "Sayfa 7 / 20", %35. Yeniden Okudum, uygulamayı kapatıp açınca Okuyorum: "Sayfa 0 / 20", "Okumaya başla".
-  - **Kalan:** önceki sayfa yalnızca uygulama açıkken hatırlanıyor; kapatıp açınca geri alma da yeniden okuma gibi 0'a dönüyor. Bitirince "O gün kaç sayfa" sorusuna sayfa girilip sonra geri alınırsa, o sayfalar ileride bir daha sayılabilir (B6 ile birlikte ele alınmalı).
+  - **Kalan:** önceki sayfa yalnızca uygulama açıkken hatırlanıyor; kapatıp açınca geri alma da yeniden okuma gibi 0'a dönüyor. Bitirince "O gün kaç sayfa" sorusuna sayfa girilip sonra geri alınırsa, o sayfalar ileride bir daha sayılabilir. B6'dan sonra aynı gün yeniden bitirince soru tekrar açılmıyor; ama geri alınan kitapta "Sayfa gir" ile ilerlerken aynı sayfalar yine sayılabilir.
 - **B4** ~~%100'deki kitap Yarım bıraktım yapılınca "0 sayfa kaldı" yazıyor.~~ **Düzeltildi (2026-12-07).**
   - **Düzeltme:** `libraryStore.ts` `setStatus`: az önce Okudum yapılıp Yarım bıraktım'a alınan kitap, B3'teki gibi bitirmeden önceki sayfasına dönüyor. Çok önce bitmiş kitapta nerede bırakıldığı bilinmiyor; sayfa olduğu gibi kalıyor, okur "Sayfa gir" ile düzeltiyor (geri gitmek sayfa saymıyor). `tr.ts` / `en.ts` `book.pageLeft`: son sayfadaki kitapta "· 0 sayfa kaldı" kısmı yazılmıyor, yalnızca "Sayfa 20 / 20".
   - **Simülatörde doğrulandı:** s. 6 → Okudum (tarihsiz) → Yarım bıraktım: "Bıraktığın yer %30 · Sayfa 6 / 20 · 14 sayfa kaldı". Yeniden Okudum, uygulamayı kapatıp açınca Yarım bıraktım: "%100 · Sayfa 20 / 20" ("kaldı" yok). Sayfa gir → 12: "Sayfa 12 / 20 · 8 sayfa kaldı", geçmiş 6 sayfada kaldı (geri gitmek sayılmadı).
@@ -123,7 +123,10 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Kalan:** Sıfırla gerçek hesapta denenmedi (rafı silmemek için); sıfırlama kodu değişmedi. Geri alma (undo) yok, onay onun yerine.
 
 ### Orta
-- **B6** Okudum seçince "O gün kaç sayfa okudun?" bugünün sayfası zaten girilmişken de soruluyor (çift sayım riski); toast giriş alanını örtüyor.
+- **B6** ~~Okudum seçince "O gün kaç sayfa okudun?" bugünün sayfası zaten girilmişken de soruluyor (çift sayım riski); toast giriş alanını örtüyor.~~ **Düzeltildi (2026-12-07).**
+  - **Düzeltme:** `StatusSheet.tsx`: bitiş günü için bu kitaba ait sayfalı bir okuma kaydı varsa soru hiç açılmıyor, sheet kapanıyor (takvimdeki "Sayfa ekle" de yalnızca kaydı olmayan günlerde çıkıyor). Soru açıldığında "Okudum rafına geçti" toast'ı soru kapanınca (Kaydet, Atla ya da aşağı kaydırma) gösteriliyor, giriş alanının üstüne binmiyor.
+  - **Simülatörde doğrulandı:** "QA B6" (20 sayfa) Okuyorum, bugün kayıt yok → Okudum → Bugün: soru açıldı, ekranda toast yok; Atla'dan sonra toast geldi. Okuyorum'a geri alındı (s. 0), Sayfa gir 5 → Okudum → Bugün: soru açılmadı, toast hemen geldi; geçmişte bugün yalnızca 5 sayfa.
+  - **Kalan:** o gün birkaç sayfa girilip sonra kalanı okunarak bitirilen kitapta son kısım sorulmuyor; okur bunu sayfa girerek yazabilir. B3'teki geri alma sonrası tekrar sayılma riski için de bu kontrol geçerli: geri alıp yeniden bitirince aynı gün yeniden sorulmuyor.
 - **B7** Zaman çizelgesi "dün bitirdi" ile "bugün okuyor"u aynı anda gösterebiliyor.
 - **B8** Kitap kaldırılınca `reading_sessions` kalıyor (istatistikte hayalet okuma); `covers` (herkese açık) ve `journal` kovasındaki dosyalar da silinmiyor (`libraryStore.ts:377`). Onay metni "Notların ve alıntıların da silinir" diyor; aslında defter (çıkartma, fotoğraf) de siliniyor, okuma geçmişi kalıyor.
 - **B9** 12 saniyelik oturum "1 dk" olarak kaydediliyor (`Math.max(1, …)`).
@@ -172,3 +175,4 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - B2 doğrulaması (2026-12-07): "Test Kitabı B2" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~8 sayfa) kalıyor (B8).
 - B3 doğrulaması (2026-12-07): "Test Kitabı B3" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~7 sayfa) kalıyor (B8).
 - B4 doğrulaması (2026-12-07): "Test Kitabı B4" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~6 sayfa) kalıyor (B8).
+- B6 doğrulaması (2026-12-07): "QA B6" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kaydı (5 sayfa) kalıyor (B8).
