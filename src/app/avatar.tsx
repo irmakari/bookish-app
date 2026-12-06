@@ -23,6 +23,7 @@ import { STAND_MAN, STAND_SIZE, STAND_WOMAN } from '@/features/avatar/figures';
 import { tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The avatar editor: the reader's character standing in the café's light,
 // and a row of colours for each part. Nothing changes until it is saved.
@@ -34,19 +35,16 @@ import { colors, radii, spacing, themed } from '@/theme';
 
 type Part = 'hair' | 'sweater' | 'trousers' | 'eyes' | 'lips';
 
-const ROWS: { part: Part; title: string; swatches: Swatch[]; womanOnly?: boolean }[] = [
-  { part: 'hair', title: 'Saç', swatches: HAIR },
-  { part: 'sweater', title: 'Kazak', swatches: SWEATER },
-  { part: 'trousers', title: 'Pantolon', swatches: TROUSERS },
-  { part: 'eyes', title: 'Göz', swatches: EYES },
+const ROWS: { part: Part; swatches: Swatch[]; womanOnly?: boolean }[] = [
+  { part: 'hair', swatches: HAIR },
+  { part: 'sweater', swatches: SWEATER },
+  { part: 'trousers', swatches: TROUSERS },
+  { part: 'eyes', swatches: EYES },
   // The man's lips are barely coloured in his picture: there is nothing to tint.
-  { part: 'lips', title: 'Dudak', swatches: LIPS, womanOnly: true },
+  { part: 'lips', swatches: LIPS, womanOnly: true },
 ];
 
-const BODIES: { body: Body; label: string }[] = [
-  { body: 'woman', label: 'Kadın' },
-  { body: 'man', label: 'Erkek' },
-];
+const BODIES: Body[] = ['woman', 'man'];
 
 // The character stands on the page itself, with a soft shadow under the feet.
 const SHADOW = require('../../assets/cafe/avatar-shadow.png');
@@ -77,15 +75,15 @@ export default function AvatarScreen() {
       router.replace({ pathname: '/club/[id]/room', params: { id: club } });
       return;
     }
-    showToast(saved ? 'Avatarın güncellendi' : 'Avatarın hazır');
+    showToast(saved ? t().avatar.updated : t().avatar.ready);
     goBack('/');
   };
 
   return (
     <Screen padded={false} edges={['top', 'bottom']}>
       <TopBar
-        title={first ? 'Avatarını oluştur' : 'Avatarın'}
-        subtitle={first ? 'Okuma odasında senin yerine oturacak' : undefined}
+        title={first ? t().avatar.create : t().avatar.yours}
+        subtitle={first ? t().avatar.subtitle : undefined}
         style={styles.bar}
       />
       <View style={[styles.stage, { height: figureHeight + spacing.xl * 2 }]}>
@@ -96,20 +94,20 @@ export default function AvatarScreen() {
       <ScrollView contentContainerStyle={styles.rows} showsVerticalScrollIndicator={false}>
         <View style={styles.row}>
           <Text variant="label" color="textSecondary">
-            Karakter
+            {t().avatar.character}
           </Text>
           <View style={styles.bodies}>
-            {BODIES.map(({ body, label }) => (
-              <Chip key={body} label={label} selected={draft.body === body} onPress={() => set({ body })} />
+            {BODIES.map((body) => (
+              <Chip key={body} label={t().avatar.bodies[body]} selected={draft.body === body} onPress={() => set({ body })} />
             ))}
           </View>
         </View>
-        {ROWS.filter((row) => !row.womanOnly || draft.body === 'woman').map(({ part, title, swatches }) => {
+        {ROWS.filter((row) => !row.womanOnly || draft.body === 'woman').map(({ part, swatches }) => {
           const chosen = swatches.find((swatch) => swatch.color === draft[part]);
           return (
             <View key={part} style={styles.row}>
               <Text variant="label" color="textSecondary">
-                {title}
+                {t().avatar.parts[part]}
                 {chosen ? <Text variant="label" color="textMuted">{`  ·  ${chosen.name}`}</Text> : null}
               </Text>
               <ScrollView
@@ -131,13 +129,13 @@ export default function AvatarScreen() {
           );
         })}
         <Text variant="caption" color="textMuted">
-          {first ? "Sonra Ayarlar'dan istediğin zaman değiştirebilirsin. " : ''}Şimdilik yalnız bu telefonda saklanıyor;
-          kulüptekiler henüz görmüyor.
+          {first ? t().avatar.laterInSettings : ''}
+          {t().avatar.onlyHere}
         </Text>
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button label={first ? 'Odaya gir' : 'Kaydet'} onPress={save} />
+        <Button label={first ? t().avatar.enter : t().common.save} onPress={save} />
       </View>
     </Screen>
   );

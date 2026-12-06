@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { type Strings, t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 
 // A reader's avatar in the club's reading room: one of two ready-drawn
@@ -19,59 +20,69 @@ export type Avatar = {
   lips: string;
 };
 
-export type Swatch = { color: string; name: string };
+export type Swatch = { color: string; readonly name: string };
 
-export const HAIR: Swatch[] = [
-  { color: '#22201f', name: 'Siyah' },
-  { color: '#3b2a20', name: 'Koyu kahve' },
-  { color: '#5a3a26', name: 'Kahverengi' },
-  { color: '#7a3a1c', name: 'Kestane' },
-  { color: '#9c3f1e', name: 'Kızıl' },
-  { color: '#8a6a3e', name: 'Koyu sarı' },
-  { color: '#c9a05a', name: 'Sarı' },
-  { color: '#a9a49c', name: 'Gümüş' },
-  { color: '#d98aa6', name: 'Pembe' },
-];
+// A colour and the key of its name, read in the current language.
+function swatches(list: [string, keyof Strings['avatar']['colors']][]): Swatch[] {
+  return list.map(([color, key]) => ({
+    color,
+    get name() {
+      return t().avatar.colors[key];
+    },
+  }));
+}
 
-export const SWEATER: Swatch[] = [
-  { color: '#7a2433', name: 'Bordo' },
-  { color: '#c8962e', name: 'Hardal' },
-  { color: '#e9dcc4', name: 'Krem' },
-  { color: '#2f5a43', name: 'Orman yeşili' },
-  { color: '#8fa58a', name: 'Adaçayı' },
-  { color: '#2c3e5c', name: 'Lacivert' },
+export const HAIR = swatches([
+  ['#22201f', 'black'],
+  ['#3b2a20', 'darkBrown'],
+  ['#5a3a26', 'brown'],
+  ['#7a3a1c', 'chestnut'],
+  ['#9c3f1e', 'auburn'],
+  ['#8a6a3e', 'darkBlonde'],
+  ['#c9a05a', 'blonde'],
+  ['#a9a49c', 'silver'],
+  ['#d98aa6', 'pink'],
+]);
+
+export const SWEATER = swatches([
+  ['#7a2433', 'burgundy'],
+  ['#c8962e', 'mustard'],
+  ['#e9dcc4', 'cream'],
+  ['#2f5a43', 'forestGreen'],
+  ['#8fa58a', 'sage'],
+  ['#2c3e5c', 'navy'],
   // Bluer than it looks here: the café's warm light takes some of the blue.
-  { color: '#94c4ff', name: 'Bebek mavisi' },
-  { color: '#b5583a', name: 'Kiremit' },
-  { color: '#d4a3a8', name: 'Gül kurusu' },
-  { color: '#a597c9', name: 'Lavanta' },
-  { color: '#3a3633', name: 'Antrasit' },
-];
+  ['#94c4ff', 'babyBlue'],
+  ['#b5583a', 'terracotta'],
+  ['#d4a3a8', 'dustyRose'],
+  ['#a597c9', 'lavender'],
+  ['#3a3633', 'charcoal'],
+]);
 
-export const TROUSERS: Swatch[] = [
-  { color: '#26324f', name: 'Lacivert' },
-  { color: '#4f6f96', name: 'Kot mavisi' },
-  { color: '#5b4232', name: 'Kahverengi' },
-  { color: '#a07a52', name: 'Deve tüyü' },
-  { color: '#5c6136', name: 'Haki' },
-  { color: '#3a3633', name: 'Antrasit' },
-  { color: '#1d1d1f', name: 'Siyah' },
-];
+export const TROUSERS = swatches([
+  ['#26324f', 'navy'],
+  ['#4f6f96', 'denim'],
+  ['#5b4232', 'brown'],
+  ['#a07a52', 'camel'],
+  ['#5c6136', 'khaki'],
+  ['#3a3633', 'charcoal'],
+  ['#1d1d1f', 'black'],
+]);
 
-export const EYES: Swatch[] = [
-  { color: '#3b2618', name: 'Koyu kahve' },
-  { color: '#6b4226', name: 'Kahverengi' },
-  { color: '#4f7a45', name: 'Yeşil' },
-  { color: '#3f76ad', name: 'Mavi' },
-  { color: '#7a7f8c', name: 'Gri' },
-];
+export const EYES = swatches([
+  ['#3b2618', 'darkBrown'],
+  ['#6b4226', 'brown'],
+  ['#4f7a45', 'green'],
+  ['#3f76ad', 'blue'],
+  ['#7a7f8c', 'grey'],
+]);
 
-export const LIPS: Swatch[] = [
-  { color: '#c9756b', name: 'Doğal' },
-  { color: '#d98a8f', name: 'Pembe' },
-  { color: '#b5524f', name: 'Kırmızı' },
-  { color: '#8f3b46', name: 'Bordo' },
-];
+export const LIPS = swatches([
+  ['#c9756b', 'natural'],
+  ['#d98a8f', 'pink'],
+  ['#b5524f', 'red'],
+  ['#8f3b46', 'burgundy'],
+]);
 
 export const DEFAULT_AVATAR: Avatar = {
   body: 'woman',
