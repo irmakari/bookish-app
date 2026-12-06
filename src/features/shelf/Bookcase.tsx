@@ -1,4 +1,15 @@
-import { type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  memo,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -15,6 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '@/components/ui';
 import { type Book, type BookStatus } from '@/data/books';
+import { useLibrary } from '@/features/library/libraryStore';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { slideFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, radii, shade, themed } from '@/theme';
@@ -227,10 +239,33 @@ export function Bookcase(props: BookcaseProps) {
   const [width, setWidth] = useState(0);
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      {width > 0 ? <Shelves {...props} width={width} /> : <View style={[styles.frame, styles.waiting]} />}
+      {width > 0 ? <SteadyShelves {...props} width={width} /> : <View style={[styles.frame, styles.waiting]} />}
     </View>
   );
 }
+
+// The shelf draws every spine, candle and decoration, so it is drawn again
+// only when something it shows changed: props compared by value (the screen
+// builds `entries`, `notes` and `candle` afresh each time), and the library,
+// which it reads itself below (the books' covers, ribbons and status).
+type ShelvesProps = BookcaseProps & { width: number };
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+function sameShelves(before: ShelvesProps, after: ShelvesProps) {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)] as (keyof ShelvesProps)[]);
+  for (const key of keys) {
+    const a = before[key];
+    const b = after[key];
+    if (key === 'entries' || key === 'notes' || key === 'candle') {
+      if (!sameValue(a, b)) return false;
+    } else if (a !== b) return false;
+  }
+  return true;
+}
+const SteadyShelves = memo(function SteadyShelves(props: ShelvesProps) {
+  // Subscribed here so a change to any book redraws the shelf.
+  useLibrary();
+  return <Shelves {...props} />;
+}, sameShelves);
 
 function Shelves({
   entries,

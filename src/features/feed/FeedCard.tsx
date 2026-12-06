@@ -8,6 +8,8 @@ import type { FeedItem, Friend } from '@/data/feed';
 import { BookCover } from '@/features/book/BookCover';
 import { hidePost, deletePost, isMe, isMine, isReading, toggleLike, useFeedState } from '@/features/feed/feedStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
+import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
+import { isAhead, sealedLine } from '@/features/spoiler/spoiler';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
 
@@ -19,11 +21,21 @@ const visit = (friend: Friend) =>
 // On its own page a post is the main thing on screen, so it reads larger.
 const scale = (detail: boolean) =>
   detail
-    ? { cover: 88, coverSmall: 64, meta: 'body', title: styles.bookTitleBig, text: styles.textBig } as const
-    : { cover: 64, coverSmall: 48, meta: 'small', title: undefined, text: undefined } as const;
+    ? ({ cover: 88, coverSmall: 64, meta: 'body', title: styles.bookTitleBig, text: styles.textBig } as const)
+    : ({ cover: 64, coverSmall: 48, meta: 'small', title: undefined, text: undefined } as const);
 
 export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: boolean }) {
   const size = scale(detail);
+  const library = useLibrary();
+  // A quote or a note from further on in a book the reader is reading stays
+  // closed until they open it (the same rule as the club chat).
+  const [opened, setOpened] = useState(false);
+  const sealed =
+    !opened &&
+    !isMine(item) &&
+    (item.kind === 'quote' || item.kind === 'update') &&
+    isAhead(item.page, library.entries[item.book.id]);
+  const seal = sealed && 'page' in item ? <Sealed page={item.page} onOpen={() => setOpened(true)} /> : null;
   switch (item.kind) {
     case 'finished':
       return (
@@ -48,22 +60,24 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
     case 'quote':
       return (
         <Shell item={item} action="bir alıntı paylaştı" detail={detail}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openBook(item.book)}
-            style={[styles.quote, { backgroundColor: item.book.spine }]}
-          >
-            <RNText style={[styles.quoteMark, { color: item.book.ink }]}>“</RNText>
-            <Text variant="quote" style={[detail && styles.quoteBig, { color: item.book.ink }]}>
-              {item.quote}
-            </Text>
-            <View style={styles.quoteFoot}>
-              <View style={[styles.quoteRule, { backgroundColor: item.book.ink }]} />
-              <Text variant={detail ? 'small' : 'label'} style={{ color: item.book.ink, opacity: 0.9 }}>
-                {item.book.title} · s. {item.page}
+          {seal ?? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openBook(item.book)}
+              style={[styles.quote, { backgroundColor: item.book.spine }]}
+            >
+              <RNText style={[styles.quoteMark, { color: item.book.ink }]}>“</RNText>
+              <Text variant="quote" style={[detail && styles.quoteBig, { color: item.book.ink }]}>
+                {item.quote}
               </Text>
-            </View>
-          </Pressable>
+              <View style={styles.quoteFoot}>
+                <View style={[styles.quoteRule, { backgroundColor: item.book.ink }]} />
+                <Text variant={detail ? 'small' : 'label'} style={{ color: item.book.ink, opacity: 0.9 }}>
+                  {item.book.title} · s. {item.page}
+                </Text>
+              </View>
+            </Pressable>
+          )}
           <Actions item={item} book={item.book} detail={detail} />
         </Shell>
       );
@@ -82,12 +96,15 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
               </Text>
               <View style={styles.updateTrack}>
                 <View
-                  style={[styles.updateFill, { width: `${Math.min(100, Math.round((item.page / item.book.pages) * 100))}%` }]}
+                  style={[
+                    styles.updateFill,
+                    { width: `${Math.min(100, Math.round((item.page / item.book.pages) * 100))}%` },
+                  ]}
                 />
               </View>
             </View>
           </Pressable>
-          {item.text ? <Text style={size.text}>{item.text}</Text> : null}
+          {item.text ? (seal ?? <Text style={size.text}>{item.text}</Text>) : null}
           <Actions item={item} book={item.book} detail={detail} />
         </Shell>
       );
@@ -127,17 +144,20 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
             <Avatar uri={item.friend.avatarUri} name={item.friend.name} size={40} />
           </Pressable>
           <View style={styles.postBody}>
-            <Pressable onPress={() => visit(item.friend)} style={styles.headText}>
-              <Text variant="label" numberOfLines={1}>
-                {item.friend.name}{' '}
-                <Text variant="label" color="textMuted">
-                  · {item.when}
+            <View style={styles.headRow}>
+              <Pressable onPress={() => visit(item.friend)} style={styles.headText}>
+                <Text variant="label" numberOfLines={1}>
+                  {item.friend.name}{' '}
+                  <Text variant="label" color="textMuted">
+                    · {item.when}
+                  </Text>
                 </Text>
-              </Text>
-              <Text variant="small" color="textSecondary">
-                senin rafına bir not bıraktı
-              </Text>
-            </Pressable>
+                <Text variant="small" color="textSecondary">
+                  senin rafına bir not bıraktı
+                </Text>
+              </Pressable>
+              <PostItMenu id={item.id} friend={item.friend} />
+            </View>
             <View style={styles.postitStage}>
               <Pressable
                 accessibilityRole="button"
@@ -161,12 +181,93 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
   }
 }
 
+// A friend's post-it on the reader's shelf: report it, or block whoever left it.
+function PostItMenu({ id, friend }: { id: string; friend: Friend }) {
+  const [menu, setMenu] = useState(false);
+  const [reportNext, setReportNext] = useState<SafetyTarget | null>(null);
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Post-it seçenekleri" hitSlop={10} onPress={() => setMenu(true)}>
+        <Icon name="more" size={18} color="textMuted" />
+      </Pressable>
+      <Sheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        onHidden={() => {
+          if (reportNext) setReporting(reportNext);
+          setReportNext(null);
+        }}
+        title="Post-it"
+      >
+        <ListGroup>
+          <ListRow
+            leading="flag"
+            title="Post-it'i şikâyet et"
+            chevron={false}
+            onPress={() => {
+              setReportNext({ kind: 'postit', id, person: friend });
+              setMenu(false);
+            }}
+          />
+          <ListRow
+            leading="block"
+            title={`${friend.name} kişisini engelle`}
+            danger
+            chevron={false}
+            onPress={() => {
+              setMenu(false);
+              void confirmBlock(friend);
+            }}
+          />
+        </ListGroup>
+      </Sheet>
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
+    </>
+  );
+}
+
+// A quote or note from further on than the reader, closed until tapped.
+function Sealed({ page, onOpen }: { page: number; onOpen: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Sayfa ${page}, senden ileride. Göstermek için dokun.`}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.sealed, pressed && styles.sealedPressed]}
+    >
+      <View style={styles.sealedLine}>
+        <Icon name="lock" size={14} color="textMuted" />
+        <Text variant="small" color="textSecondary">
+          {sealedLine(page)}
+        </Text>
+      </View>
+      <Text variant="caption" color="accent">
+        Göstermek için dokun
+      </Text>
+    </Pressable>
+  );
+}
+
 // The frame every post shares: who, did what, when, and a menu.
 // Only the avatar and the name lead to the person; anywhere else on the post
 // opens the post itself, except the books and buttons in it.
-function Shell({ item, action, detail, children }: { item: FeedItem; action: string; detail: boolean; children: ReactNode }) {
+function Shell({
+  item,
+  action,
+  detail,
+  children,
+}: {
+  item: FeedItem;
+  action: string;
+  detail: boolean;
+  children: ReactNode;
+}) {
   const friend = item.friend;
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
+  // The report sheet opens once the menu has gone: iOS shows one sheet at a time.
+  const [reportNext, setReportNext] = useState<SafetyTarget | null>(null);
   const mine = isMine(item);
   const reading = useReadingNow(item);
   const avatar = (
@@ -218,13 +319,26 @@ function Shell({ item, action, detail, children }: { item: FeedItem; action: str
               ) : null}
             </Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Gönderi seçenekleri" hitSlop={10} onPress={() => setMenu(true)}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Gönderi seçenekleri"
+            hitSlop={10}
+            onPress={() => setMenu(true)}
+          >
             <Icon name="more" size={18} color="textMuted" />
           </Pressable>
         </View>
         {children}
       </Pressable>
-      <Sheet visible={menu} onClose={() => setMenu(false)} title="Gönderi">
+      <Sheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        onHidden={() => {
+          if (reportNext) setReporting(reportNext);
+          setReportNext(null);
+        }}
+        title="Gönderi"
+      >
         <ListGroup>
           {mine ? (
             <ListRow
@@ -261,10 +375,30 @@ function Shell({ item, action, detail, children }: { item: FeedItem; action: str
                   showToast('Gönderi akışından gizlendi');
                 }}
               />
+              <ListRow
+                leading="flag"
+                title={item.kind === 'postit' ? "Post-it'i şikâyet et" : 'Gönderiyi şikâyet et'}
+                chevron={false}
+                onPress={() => {
+                  setMenu(false);
+                  setReportNext({ kind: item.kind === 'postit' ? 'postit' : 'post', id: item.id, person: friend });
+                }}
+              />
+              <ListRow
+                leading="block"
+                title={`${friend.name} kişisini engelle`}
+                danger
+                chevron={false}
+                onPress={() => {
+                  setMenu(false);
+                  void confirmBlock(friend);
+                }}
+              />
             </>
           )}
         </ListGroup>
       </Sheet>
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );
 }
@@ -348,7 +482,12 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
           style={({ pressed }) => [styles.save, pressed && styles.pressed]}
           hitSlop={8}
         >
-          <Icon name={owned ? 'check' : 'bookmark'} size={detail ? 22 : 18} color={owned ? 'accent' : 'textSecondary'} filled={false} />
+          <Icon
+            name={owned ? 'check' : 'bookmark'}
+            size={detail ? 22 : 18}
+            color={owned ? 'accent' : 'textSecondary'}
+            filled={false}
+          />
           <Text variant={detail ? 'bodyStrong' : 'label'} color={owned ? 'accent' : 'textSecondary'}>
             {owned ? 'Rafında' : 'Rafıma ekle'}
           </Text>
@@ -383,7 +522,10 @@ function MiniShelf({ books }: { books: Book[] }) {
               <View style={[styles.miniTitleBox, { width: run, left: (width - run) / 2, top: height / 2 - 7 }]}>
                 <RNText
                   numberOfLines={1}
-                  style={[styles.miniTitle, { color: book.ink, fontSize: Math.min(11, run / (book.title.length * 0.6)) }]}
+                  style={[
+                    styles.miniTitle,
+                    { color: book.ink, fontSize: Math.min(11, run / (book.title.length * 0.6)) },
+                  ]}
                 >
                   {book.title}
                 </RNText>
@@ -491,6 +633,22 @@ const styles = themed(() => ({
     flexDirection: 'row',
     gap: 2,
     marginTop: 2,
+  },
+  sealed: {
+    gap: spacing.xs,
+    padding: spacing.lg,
+    borderRadius: radii.control,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+  },
+  sealedPressed: {
+    backgroundColor: colors.surfacePressed,
+  },
+  sealedLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   quote: {
     gap: spacing.md,

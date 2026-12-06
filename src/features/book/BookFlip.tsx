@@ -19,6 +19,8 @@ type BookFlipProps = {
   // Lie shut from the first frame instead of shutting in front of the reader.
   startShut?: boolean;
   ownerName?: string;
+  ownerId?: string;
+  ownerHandle?: string;
   // The cover was tapped while the book lay shut.
   onOpen: () => void;
   // The book has finished opening and lies flat again.
@@ -33,7 +35,7 @@ type BookFlipProps = {
 // lifts on the spine and comes down over the right page, front cover up;
 // the shut book then sits in the middle of the page. Starts open, so it
 // can take over from the open spread without anything jumping.
-export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false, ownerName, onOpen, onOpened, onCoverWidth, notes = [] }: BookFlipProps) {
+export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false, ownerName, ownerId, ownerHandle, onOpen, onOpened, onCoverWidth, notes = [] }: BookFlipProps) {
   // 0 lies open, 1 is shut.
   const progress = useSharedValue(startShut ? 1 : 0);
   const coverWidth = useSharedValue(Math.round(pageHeight / 1.5));
@@ -98,7 +100,7 @@ export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false,
       </Animated.View>
       <Animated.View style={[styles.fold, { left: pageWidth - 6 }, fold]} pointerEvents="none" />
       <Animated.View style={[styles.leaf, leaf]} pointerEvents="none">
-        <TitlePage book={book} width={pageWidth} ownerName={ownerName} />
+        <TitlePage book={book} width={pageWidth} ownerName={ownerName} ownerId={ownerId} ownerHandle={ownerHandle} />
       </Animated.View>
       <Animated.View
         style={[styles.cover, web && styles.shadow, web && coverShadow, { left: pageWidth }, cover]}

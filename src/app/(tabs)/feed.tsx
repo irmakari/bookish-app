@@ -2,10 +2,10 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { EmptyState, IconButton, PageHeader, Screen, Section, Tabs } from '@/components/ui';
+import { Button, EmptyState, IconButton, PageHeader, Screen, Section, Tabs, Text } from '@/components/ui';
 import type { FeedItem } from '@/data/feed';
 import { DiscoverView } from '@/features/discover/DiscoverView';
-import { allPosts, friendNotesFor, isMine, refreshSocial, useFeedState } from '@/features/feed/feedStore';
+import { allPosts, friendNotesFor, isMine, loadOlderPosts, refreshSocial, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { FeedCard } from '@/features/feed/FeedCard';
 import { PageNotes } from '@/features/feed/PageNotes';
@@ -46,6 +46,15 @@ export default function FeedScreen() {
     .filter((book) => book.count > 0)
     .sort((a, b) => b.count - a.count)[0]?.id;
   const items = allPosts(state).filter((item) => matches(item, filter, state.following));
+  // Older posts are read on request, a page at a time; per filter, whether
+  // there are none left.
+  const [older, setOlder] = useState<{ loading: boolean; done: Partial<Record<Filter, boolean>> }>({ loading: false, done: {} });
+  const loadOlder = async () => {
+    if (older.loading) return;
+    setOlder((current) => ({ ...current, loading: true }));
+    const count = await loadOlderPosts(filter);
+    setOlder((current) => ({ loading: false, done: { ...current.done, [filter]: count === 0 } }));
+  };
 
   return (
     <Screen
@@ -87,6 +96,15 @@ export default function FeedScreen() {
               <FeedCard key={item.id} item={item} />
             ))}
             {items.length === 0 ? <FeedEmpty filter={filter} followsNobody={state.following.length === 0} /> : null}
+            {items.length >= 10 ? (
+              older.done[filter] ? (
+                <Text variant="small" color="textMuted" align="center">
+                  Daha eski gönderi yok.
+                </Text>
+              ) : (
+                <Button variant="quiet" label="Daha eski gönderiler" loading={older.loading} onPress={loadOlder} />
+              )
+            ) : null}
           </View>
         </>
       )}

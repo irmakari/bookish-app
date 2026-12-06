@@ -142,6 +142,46 @@ export function fetchRecent(): Promise<AdminRecent[]> {
   }));
 }
 
+export type AdminReport = {
+  id: string;
+  kind: 'post' | 'comment' | 'postit' | 'club_message' | 'profile';
+  targetId: string;
+  reason: string;
+  details: string;
+  excerpt: string;
+  reportedName: string;
+  reportedHandle: string | null;
+  reporterHandle: string | null;
+  createdAt: string;
+  // How many open reports there are on the same item.
+  count: number;
+};
+
+// Open reports, oldest first. Empty for anyone who is not an admin.
+export function fetchReports(): Promise<AdminReport[]> {
+  return call('admin_reports', undefined, (r) => ({
+    id: r.id,
+    kind: r.kind,
+    targetId: r.target_id,
+    reason: r.reason,
+    details: r.details,
+    excerpt: r.excerpt,
+    reportedName: r.reported_name,
+    reportedHandle: r.reported_handle,
+    reporterHandle: r.reporter_handle,
+    createdAt: r.created_at,
+    count: r.reports_on_same,
+  }));
+}
+
+// Removes what was reported ('remove'), or closes the report and leaves it
+// ('dismiss'). Every open report on the same item closes with it.
+export async function resolveReport(id: string, action: 'remove' | 'dismiss'): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_resolve_report', { report: id, action });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
 export function fetchBooks(handAdded: boolean): Promise<AdminBook[]> {
   return call('admin_books', { hand_added: handAdded }, (r) => ({
     id: r.id,

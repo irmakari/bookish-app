@@ -10,7 +10,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 import { Decor, type DecorKind, decorLabel } from './decor';
 import { addDecor, addPainting, resetShelf, useArrangement } from './shelfStore';
 
-const decorKinds: DecorKind[] = [
+export const decorKinds: DecorKind[] = [
   'plant',
   'candle',
   'cat',

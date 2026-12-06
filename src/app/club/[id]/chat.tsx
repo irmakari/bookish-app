@@ -32,7 +32,10 @@ import {
   sendClubMessage,
   useClubs,
 } from '@/features/club/clubStore';
+import { isBlocked, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
+import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
+import { isAhead as aheadOfReader, sealedLine } from '@/features/spoiler/spoiler';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
@@ -117,7 +120,7 @@ type ClubChatMessage = ReturnType<typeof messagesFor>[number];
 export default function ClubChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useClubs();
-  useLibrary();
+  const library = useLibrary();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
   const list = useRef<ScrollView>(null);
@@ -127,7 +130,11 @@ export default function ClubChatScreen() {
   const clubBook = club?.current;
   const book = clubBook ? bookById(clubBook.bookId) : undefined;
   const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
-  const messages = messagesFor(id, state);
+  // Messages from people the reader blocked stay out of the chat.
+  const social = useFeedState();
+  const messages = messagesFor(id, state).filter((message) => !isBlocked(message.userId, social));
+  const [reportNext, setReportNext] = useState<SafetyTarget | null>(null);
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
   const byId = new Map(messages.map((message) => [message.id, message]));
   const lastId = messages.at(-1)?.id;
   const input = useRef<TextInput>(null);
@@ -140,7 +147,7 @@ export default function ClubChatScreen() {
     message.userId !== state.userId &&
     !!clubBook &&
     message.clubBookId === clubBook.id &&
-    message.page > myPage &&
+    aheadOfReader(message.page, library.entries[clubBook.bookId], { notShelved: 'start' }) &&
     !shown.has(message.id);
   const startReply = (messageId: string) => {
     setReplyTo(messageId);
@@ -270,7 +277,7 @@ export default function ClubChatScreen() {
                       <View style={styles.sealedLine}>
                         <Icon name="lock" size={14} color="textMuted" />
                         <Text variant="small" color="textSecondary">
-                          s. {message.page} · senden ileride, spoiler olabilir
+                          {sealedLine(message.page)}
                         </Text>
                       </View>
                       <Text variant="caption" color="accent">
@@ -358,7 +365,14 @@ export default function ClubChatScreen() {
         </View>
       </View>
 
-      <Sheet visible={!!menuMessage} onClose={() => setMenuFor(null)}>
+      <Sheet
+        visible={!!menuMessage}
+        onClose={() => setMenuFor(null)}
+        onHidden={() => {
+          if (reportNext) setReporting(reportNext);
+          setReportNext(null);
+        }}
+      >
         {menuMessage ? (
           <ListGroup>
             <ListRow
@@ -381,10 +395,34 @@ export default function ClubChatScreen() {
                     deleteClubMessage(club.id, menuMessage.id);
                 }}
               />
-            ) : null}
+            ) : (
+              <>
+                <ListRow
+                  leading="flag"
+                  title="Mesajı şikâyet et"
+                  chevron={false}
+                  onPress={() => {
+                    setReportNext({ kind: 'club_message', id: menuMessage.id, person: menuMessage.friend });
+                    setMenuFor(null);
+                  }}
+                />
+                <ListRow
+                  leading="block"
+                  title={`${menuMessage.friend.name} kişisini engelle`}
+                  danger
+                  chevron={false}
+                  onPress={() => {
+                    const person = menuMessage.friend;
+                    setMenuFor(null);
+                    void confirmBlock(person);
+                  }}
+                />
+              </>
+            )}
           </ListGroup>
         ) : null}
       </Sheet>
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
     </KeyboardAvoidingView>
   );
 }

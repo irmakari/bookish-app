@@ -153,6 +153,15 @@ const glyphs = {
   ),
   barcode: <Path d="M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14" />,
   comment: <Path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />,
+  // Reporting something.
+  flag: <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  // Blocking someone: a circle struck through.
+  block: (
+    <>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="m6 6 12 12" />
+    </>
+  ),
   lock: (
     <>
       <Rect x={5} y={11} width={14} height={10} rx={2.5} />

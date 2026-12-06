@@ -3,9 +3,11 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BackButton, confirm, EmptyState, Icon, SectionHeader, Text } from '@/components/ui';
+import { Avatar, BackButton, confirm, EmptyState, Icon, ListGroup, ListRow, SectionHeader, Sheet, Text } from '@/components/ui';
+import type { Comment } from '@/data/feed';
 import { FeedCard } from '@/features/feed/FeedCard';
 import { addComment, allPosts, deleteComment, isMe, useFeedState } from '@/features/feed/feedStore';
+import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { tapFeedback } from '@/lib/haptics';
 import { useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
@@ -17,6 +19,11 @@ export default function PostScreen() {
   const keyboard = useKeyboardVisible();
   const [text, setText] = useState('');
   const list = useRef<ScrollView>(null);
+  // Someone else's comment held down: report it or block its writer. The
+  // report sheet opens once this menu has gone.
+  const [menuFor, setMenuFor] = useState<Comment | null>(null);
+  const [reportNext, setReportNext] = useState<SafetyTarget | null>(null);
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
   const post = allPosts(state).find((item) => item.id === id);
   const comments = state.comments[id] ?? [];
 
@@ -68,14 +75,14 @@ export default function PostScreen() {
             return (
               <Pressable
                 key={comment.id}
-                accessibilityRole={mine ? 'button' : undefined}
-                accessibilityHint={mine ? 'Basılı tutarak sil' : undefined}
+                accessibilityRole="button"
+                accessibilityHint={mine ? 'Basılı tutarak sil' : 'Basılı tutarak şikâyet et ya da engelle'}
                 onLongPress={
                   mine
                     ? async () => {
                         if (await confirm('Yorum silinsin mi?', comment.text, 'Sil')) deleteComment(post.id, comment.id);
                       }
-                    : undefined
+                    : () => setMenuFor(comment)
                 }
                 style={styles.comment}
               >
@@ -107,6 +114,42 @@ export default function PostScreen() {
           })
         )}
       </ScrollView>
+
+      <Sheet
+        visible={!!menuFor}
+        onClose={() => setMenuFor(null)}
+        onHidden={() => {
+          if (reportNext) setReporting(reportNext);
+          setReportNext(null);
+        }}
+        title={menuFor ? `${menuFor.friend.name} yorumu` : undefined}
+      >
+        {menuFor ? (
+          <ListGroup>
+            <ListRow
+              leading="flag"
+              title="Yorumu şikâyet et"
+              chevron={false}
+              onPress={() => {
+                setReportNext({ kind: 'comment', id: menuFor.id, person: menuFor.friend });
+                setMenuFor(null);
+              }}
+            />
+            <ListRow
+              leading="block"
+              title={`${menuFor.friend.name} kişisini engelle`}
+              danger
+              chevron={false}
+              onPress={() => {
+                const person = menuFor.friend;
+                setMenuFor(null);
+                void confirmBlock(person);
+              }}
+            />
+          </ListGroup>
+        ) : null}
+      </Sheet>
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
 
       {/* On the keyboard the home indicator's room is not needed. */}
       <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>

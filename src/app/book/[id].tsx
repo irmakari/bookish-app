@@ -232,6 +232,8 @@ export default function BookScreen() {
                     shut={flip === 'shut'}
                     startShut={startShut}
                     ownerName={owner?.name}
+                    ownerId={owner?.id}
+                    ownerHandle={owner?.handle}
                     onOpen={() => setFlip('open')}
                     onOpened={flipDone}
                     onCoverWidth={setShutWidth}
@@ -247,6 +249,8 @@ export default function BookScreen() {
                     notes={stuck}
                     onNotePress={tapNote}
                     ownerName={owner?.name}
+                    ownerId={owner?.id}
+                    ownerHandle={owner?.handle}
                   />
                 )}
               </Animated.View>

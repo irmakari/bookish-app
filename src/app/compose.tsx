@@ -168,7 +168,7 @@ export default function ComposeScreen() {
             onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
             placeholder={book?.page ? String(book.page) : 'Örn. 120'}
-            hint={pageProblem ?? (kind === 'update' ? 'Spoiler olmasın diye arkadaşların bu sayfaya gelince görür' : undefined)}
+            hint={pageProblem ?? 'Bu kitabı okuyup bu sayfaya henüz gelmemiş olanlar önce kapalı görür, dokununca açılır'}
             error={!!pageProblem}
             maxLength={5}
           />

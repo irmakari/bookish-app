@@ -8,6 +8,8 @@ import { type Note, PostItNote } from '@/features/feed/PostItNote';
 import { buildJournal, PAGE_RATIO } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
 import { useLibrary } from '@/features/library/libraryStore';
+import { BookplateLabel } from '@/features/bookplate/BookplateLabel';
+import { type Bookplate, useBookplateOf } from '@/features/bookplate/bookplate';
 import { useProfile } from '@/features/profile/profileStore';
 import { fonts, sizes, spacing } from '@/theme';
 
@@ -31,11 +33,26 @@ export function spreadGeometry(screenWidth: number, safeTop: number) {
 
 export const ENDPAPER = '#EEEBE1';
 
+type TitlePageProps = {
+  book: Book;
+  width: number;
+  ownerName?: string;
+  ownerId?: string;
+  ownerHandle?: string;
+  // A design being tried in the ex libris editor, in place of the saved one.
+  preview?: Bookplate;
+};
+
 // The left page: the inside of the front cover, with the book's particulars
 // written on it like a bookplate.
-// `ownerName` is set when the book is on someone else's shelf.
-export function TitlePage({ book, width, ownerName }: { book: Book; width: number; ownerName?: string }) {
+// `ownerName` and `ownerId` are set when the book is on someone else's shelf:
+// the label is then theirs, in their design.
+export function TitlePage({ book, width, ownerName, ownerId, ownerHandle, preview }: TitlePageProps) {
   const profile = useProfile();
+  const theirs = useBookplateOf(ownerId);
+  const plate = preview ?? (ownerName ? theirs : profile.bookplate);
+  const handle = ownerName ? ownerHandle : profile.handle;
+  const text = plate.name === 'handle' && handle ? `@${handle}` : (ownerName ?? profile.name);
   const u = width / 170;
   // Small enough that the longest word of the title fits on one line, never split.
   const longest = Math.max(...book.title.split(' ').map((word) => word.length));
@@ -52,11 +69,8 @@ export function TitlePage({ book, width, ownerName }: { book: Book; width: numbe
         </Text>
       </View>
       <View style={[styles.rule, { marginVertical: 10 * u }]} />
-      {/* A bookplate: whose book this is, written by hand. */}
-      <View style={{ gap: 2 * u }}>
-        <Text style={[styles.eyebrow, { fontSize: 7 * u }]}>EX LIBRIS</Text>
-        <Text style={[styles.hand, { fontSize: 19 * u }]}>{ownerName ?? profile.name}</Text>
-      </View>
+      {/* A bookplate: whose book this is, in the way its owner designed it. */}
+      <BookplateLabel plate={plate} text={text} u={u} accent={book.spine} />
       <Text style={[styles.brand, { fontSize: 14 * u }]}>bookish</Text>
     </View>
   );
@@ -130,6 +144,8 @@ type OpenBookSpreadProps = {
   // Shutting the book where it lies, to look at its cover.
   onShut?: () => void;
   ownerName?: string;
+  ownerId?: string;
+  ownerHandle?: string;
   // Post-its peeking out over the top of the pages, newest first, and what
   // a tap on one does.
   notes?: Note[];
@@ -137,7 +153,7 @@ type OpenBookSpreadProps = {
 };
 
 // Both pages side by side, as the book lies open.
-export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut, ownerName, notes = [], onNotePress }: OpenBookSpreadProps) {
+export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut, ownerName, ownerId, ownerHandle, notes = [], onNotePress }: OpenBookSpreadProps) {
   const swipe = Gesture.Pan()
     .activeOffsetX(24)
     .failOffsetY([-16, 16])
@@ -174,7 +190,7 @@ export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut
         disabled={!onShut && !onClose}
         onPress={onShut ?? onClose}
       >
-        <TitlePage book={book} width={pageWidth} ownerName={ownerName} />
+        <TitlePage book={book} width={pageWidth} ownerName={ownerName} ownerId={ownerId} ownerHandle={ownerHandle} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -226,10 +242,6 @@ const styles = StyleSheet.create({
   rule: {
     height: 1,
     backgroundColor: 'rgba(31,36,34,0.15)',
-  },
-  hand: {
-    fontFamily: fonts.handStrong,
-    color: '#3D4541',
   },
   brand: {
     fontFamily: fonts.hand,

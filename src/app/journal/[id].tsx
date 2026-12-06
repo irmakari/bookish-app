@@ -1,12 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
-import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { captureRef } from 'react-native-view-shot';
 
 import { Button, Chip, confirm, EmptyState, Icon, IconButton, type IconName, Sheet, showToast, Text, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
@@ -46,7 +44,6 @@ export default function JournalScreen() {
   const side = (screen.width - pageWidth) / 2;
 
   const scroll = useRef<ScrollView>(null);
-  const pageRefs = useRef(new Map<number, View>());
   const scrollX = useSharedValue(0);
   const [current, setCurrent] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -155,15 +152,9 @@ export default function JournalScreen() {
     if (placement.page !== current) goTo(placement.page);
   };
 
-  const sharePage = async () => {
-    const view = pageRefs.current.get(current);
-    if (!view) return;
-    try {
-      const uri = await captureRef(view, { format: 'png', quality: 1, result: 'tmpfile' });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png' });
-    } catch {
-      showToast('Sayfa paylaşılamadı');
-    }
+  // The page goes to the share editor, as a piece of the journal on a story card.
+  const sharePage = () => {
+    router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'journal', page: String(current) } });
   };
 
   const itemById = (itemId: string | null) => (itemId ? journal.pages.flat().find((item) => item.id === itemId) : undefined);
@@ -211,13 +202,7 @@ export default function JournalScreen() {
       >
         {journal.pages.map((items, index) => (
           <TiltedPage key={index} index={index} interval={interval} scrollX={scrollX} width={pageWidth}>
-            <View
-              ref={(view) => {
-                if (view) pageRefs.current.set(index, view);
-                else pageRefs.current.delete(index);
-              }}
-              collapsable={false}
-            >
+            <View>
               <JournalPage
                 book={book}
                 items={items}
@@ -330,7 +315,7 @@ export default function JournalScreen() {
                 label="Alıntı kartı yap"
                 onPress={() => {
                   setEditQuote(null);
-                  router.push({ pathname: '/quote-card', params: { bookId: book.id, quoteId: editingQuote.id } });
+                  router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: editingQuote.id } });
                 }}
               />
               <Button

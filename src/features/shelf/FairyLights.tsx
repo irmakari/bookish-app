@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   type SharedValue,
   useAnimatedStyle,
@@ -11,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { useAwake } from '@/lib/awake';
 import { colors } from '@/theme';
 
 export const LIGHTS_HEIGHT = 40;
@@ -65,10 +67,15 @@ export function FairyLights({ width, seed, lit }: FairyLightsProps) {
   const glowId = `glow-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const { wire, bulbs, hooks } = hang(width, seed);
   const beat = useSharedValue(0);
+  const awake = useAwake();
 
   useEffect(() => {
+    if (!awake) {
+      cancelAnimation(beat);
+      return;
+    }
     beat.set(lit ? withDelay(seed * 180, withRepeat(withTiming(1, { duration: 5200, easing: Easing.linear }), -1, false)) : 0);
-  }, [lit, seed, beat]);
+  }, [awake, lit, seed, beat]);
 
   return (
     <View style={[styles.root, { width }]} pointerEvents="none">

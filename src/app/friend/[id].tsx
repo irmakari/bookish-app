@@ -2,9 +2,34 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 
-import { Avatar, BackButton, Button, Card, EmptyState, Icon, Screen, Section, showToast as showSimpleToast, Text } from '@/components/ui';
+import {
+  Avatar,
+  BackButton,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  IconButton,
+  ListGroup,
+  ListRow,
+  Screen,
+  Section,
+  Sheet,
+  showToast as showSimpleToast,
+  Text,
+} from '@/components/ui';
 import { bookById } from '@/data/books';
-import { fetchFriendShelf, type FriendShelf, followsMe, isFriend, postitsLeftFor, toggleFollow, useFeedState } from '@/features/feed/feedStore';
+import {
+  fetchFriendShelf,
+  type FriendShelf,
+  followsMe,
+  isBlocked,
+  isFriend,
+  postitsLeftFor,
+  toggleFollow,
+  useFeedState,
+} from '@/features/feed/feedStore';
+import { confirmBlock, confirmUnblock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { BookCover } from '@/features/book/BookCover';
 import { ListLedge } from '@/features/lists/ListLedge';
 import { listsOf, refreshListsOf, useLists } from '@/features/lists/listStore';
@@ -21,6 +46,12 @@ export default function FriendShelfScreen() {
   const [failed, setFailed] = useState(false);
   // Their reading lists, as far as they let the reader see them.
   const lists = listsOf(id, useLists());
+  // The menu at the top right: report the reader or block them. The report
+  // sheet opens once the menu has gone.
+  const [menu, setMenu] = useState(false);
+  const [reportNext, setReportNext] = useState<SafetyTarget | null>(null);
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
+  const blocked = isBlocked(id, social);
 
   useEffect(() => {
     refreshListsOf(id);
@@ -61,7 +92,10 @@ export default function FriendShelfScreen() {
   return (
     <View style={styles.root}>
       <Screen scroll contentStyle={styles.content}>
-        <BackButton />
+        <View style={styles.topRow}>
+          <BackButton />
+          <IconButton plain icon="more" label="Seçenekler" onPress={() => setMenu(true)} />
+        </View>
         <View style={styles.header}>
           <Avatar uri={friend.avatarUri} name={friend.name} size={64} />
           <View style={styles.headerText}>
@@ -77,16 +111,29 @@ export default function FriendShelfScreen() {
           </View>
         </View>
         {shelf.bio ? <Text color="textSecondary">{shelf.bio}</Text> : null}
-        <Button
-          variant={following ? 'secondary' : 'primary'}
-          label={following ? 'Takiptesin' : 'Takip et'}
-          onPress={() => {
-            toggleFollow(friend);
-            showSimpleToast(following ? `${friend.name} takipten çıkarıldı` : `${friend.name} takip ediliyor`);
-          }}
-        />
+        {blocked ? (
+          <Card style={styles.closed}>
+            <Icon name="block" size={22} color="textSecondary" />
+            <Text variant="subheading" align="center">
+              {friend.name} kişisini engelledin
+            </Text>
+            <Text variant="small" color="textSecondary" align="center">
+              Birbirinizin paylaştıklarını görmüyorsunuz.
+            </Text>
+            <Button variant="secondary" label="Engeli kaldır" onPress={() => void confirmUnblock(friend)} />
+          </Card>
+        ) : (
+          <Button
+            variant={following ? 'secondary' : 'primary'}
+            label={following ? 'Takiptesin' : 'Takip et'}
+            onPress={() => {
+              toggleFollow(friend);
+              showSimpleToast(following ? `${friend.name} takipten çıkarıldı` : `${friend.name} takip ediliyor`);
+            }}
+          />
+        )}
 
-        {shelf.reading.length ? (
+        {!blocked && shelf.reading.length ? (
           <Section title="Şu an okuyor" style={styles.readingList}>
             {shelf.reading.map((book) => (
               <Pressable
@@ -109,7 +156,7 @@ export default function FriendShelfScreen() {
           </Section>
         ) : null}
 
-        {shelf.visible ? (
+        {blocked ? null : shelf.visible ? (
           <>
             <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
             <Text variant="small" color="textSecondary" align="center">
@@ -132,7 +179,7 @@ export default function FriendShelfScreen() {
           </Card>
         )}
 
-        {lists.length ? (
+        {!blocked && lists.length ? (
           <Section title="Listeleri" style={styles.lists}>
             {lists.map((list) => (
               <ListLedge key={list.id} list={list} showVisibility={false} />
@@ -151,11 +198,49 @@ export default function FriendShelfScreen() {
           </Section>
         ) : null}
       </Screen>
+
+      <Sheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        onHidden={() => {
+          if (reportNext) setReporting(reportNext);
+          setReportNext(null);
+        }}
+        title={friend.name}
+      >
+        <ListGroup>
+          <ListRow
+            leading="flag"
+            title="Şikâyet et"
+            chevron={false}
+            onPress={() => {
+              setReportNext({ kind: 'profile', id: friend.id, person: friend });
+              setMenu(false);
+            }}
+          />
+          <ListRow
+            leading="block"
+            title={blocked ? 'Engeli kaldır' : 'Engelle'}
+            danger={!blocked}
+            chevron={false}
+            onPress={() => {
+              setMenu(false);
+              void (blocked ? confirmUnblock(friend) : confirmBlock(friend));
+            }}
+          />
+        </ListGroup>
+      </Sheet>
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );
 }
 
 const styles = themed(() => ({
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   root: {
     flex: 1,
     backgroundColor: colors.background,
