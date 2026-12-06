@@ -4,6 +4,7 @@ import { PolaroidBoard } from '@/features/year/PolaroidBoard';
 import { useMonthStepper } from '@/features/year/useMonthStepper';
 import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The month's finished books, pinned to a board.
 export default function BoardScreen() {
@@ -17,13 +18,13 @@ export default function BoardScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Okuma panosu"
+        eyebrow={t().art.board}
         title={monthNames[month]}
-        subtitle={finished.length ? `${year} · ${finished.length} kitap bitti` : String(year)}
+        subtitle={finished.length ? t().art.boardSubtitle(year, finished.length) : String(year)}
         actions={
           <>
-            <IconButton plain icon="chevronLeft" label="Önceki ay" onPress={() => step(-1)} />
-            {atToday ? null : <IconButton plain icon="chevronRight" label="Sonraki ay" onPress={() => step(1)} />}
+            <IconButton plain icon="chevronLeft" label={t().art.previousMonth} onPress={() => step(-1)} />
+            {atToday ? null : <IconButton plain icon="chevronRight" label={t().art.nextMonth} onPress={() => step(1)} />}
           </>
         }
       />

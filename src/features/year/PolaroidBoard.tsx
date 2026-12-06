@@ -7,6 +7,7 @@ import type { Book } from '@/data/books';
 import { shortDate } from '@/data/readingLog';
 import { BookCover } from '@/features/book/BookCover';
 import { fonts, radii } from '@/theme';
+import { t } from '@/i18n';
 
 type PolaroidBoardProps = {
   finished: { date: string; book: Book }[];
@@ -37,9 +38,9 @@ export function PolaroidBoard({ finished }: PolaroidBoardProps) {
       <Grain width={width} height={height} />
       {width > 0 && finished.length === 0 ? (
         <View style={styles.empty}>
-          <RNText style={styles.emptyHand}>Bu ay henüz bitirilen kitap yok</RNText>
+          <RNText style={styles.emptyHand}>{t().art.boardEmpty}</RNText>
           <Text variant="small" style={styles.emptyNote}>
-            Bitirdiğin her kitap buraya bir polaroid olarak iğnelenir.
+            {t().art.boardEmptyNote}
           </Text>
         </View>
       ) : null}

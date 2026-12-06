@@ -6,6 +6,7 @@ import { MonthPainting } from '@/features/year/MonthPainting';
 import { useMonthStepper } from '@/features/year/useMonthStepper';
 import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The month's painting: a piece is set for every day read.
 export default function PaintingScreen() {
@@ -18,24 +19,24 @@ export default function PaintingScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Ayın tablosu"
+        eyebrow={t().art.monthsPainting}
         title={monthNames[month]}
         subtitle={String(year)}
         actions={
           <>
-            <IconButton plain icon="chevronLeft" label="Önceki ay" onPress={() => step(-1)} />
-            {atToday ? null : <IconButton plain icon="chevronRight" label="Sonraki ay" onPress={() => step(1)} />}
+            <IconButton plain icon="chevronLeft" label={t().art.previousMonth} onPress={() => step(-1)} />
+            {atToday ? null : <IconButton plain icon="chevronRight" label={t().art.nextMonth} onPress={() => step(1)} />}
             <IconButton
               plain
               icon="share"
-              label="Tabloyu paylaş"
+              label={t().art.share}
               onPress={() => router.push({ pathname: '/share/painting', params: { year: String(year), month: String(month) } })}
             />
           </>
         }
       />
       <MonthPainting year={year} month={month} inPage />
-      <Button variant="quiet" label="Tüm tabloları gör" onPress={() => router.push('/gallery')} />
+      <Button variant="quiet" label={t().art.allPaintings} onPress={() => router.push('/gallery')} />
     </Screen>
   );
 }

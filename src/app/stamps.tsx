@@ -8,6 +8,7 @@ import { useLibrary } from '@/features/library/libraryStore';
 import { Stamp } from '@/features/stats/Stamp';
 import { useToday } from '@/lib/today';
 import { contentColumn, spacing, themed } from '@/theme';
+import { locale, t } from '@/i18n';
 
 type Order = 'date' | 'rating' | 'pages';
 
@@ -32,32 +33,28 @@ export default function StampsScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Pul koleksiyonun"
-        title={`${finished.length} pul`}
-        subtitle={finished.length ? `Kitaplar toplam ${pages.toLocaleString('tr-TR')} sayfa` : undefined}
+        eyebrow={t().stats.collection}
+        title={t().stats.stamps(finished.length)}
+        subtitle={finished.length ? t().stats.allPages(pages.toLocaleString(locale())) : undefined}
       />
 
       {finished.length === 0 ? (
         <EmptyState
-          title="Henüz pulun yok"
-          body="Bir kitabı bitirdiğinde kapağı buraya pul olarak yapışır."
-          action={{ label: 'Rafıma dön', onPress: () => router.navigate('/') }}
+          title={t().stats.noStamps}
+          body={t().stats.noStampsBody}
+          action={{ label: t().book.backToShelf, onPress: () => router.navigate('/') }}
         />
       ) : (
         <>
           <Tabs
-            options={[
-              { value: 'date', label: 'Tarihe göre' },
-              { value: 'rating', label: 'Puana göre' },
-              { value: 'pages', label: 'Sayfaya göre' },
-            ]}
+            options={(['date', 'rating', 'pages'] as const).map((value) => ({ value, label: t().stats.orders[value] }))}
             value={order}
             onChange={setOrder}
           />
 
           {order === 'date' ? (
             byYear(finished).map(([year, stamps]) => (
-              <Section key={year} title={year} note={`${stamps.length} kitap`}>
+              <Section key={year} title={year} note={t().common.books(stamps.length)}>
                 <Sheet stamps={stamps} width={width} />
               </Section>
             ))

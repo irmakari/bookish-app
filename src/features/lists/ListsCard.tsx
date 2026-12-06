@@ -7,6 +7,7 @@ import { spacing, themed } from '@/theme';
 
 import { glass, listBooks } from './ListLedge';
 import { useLists } from './listStore';
+import { t } from '@/i18n';
 
 const SHOWN = 3;
 
@@ -16,15 +17,15 @@ export function ListsCard() {
   useLibrary();
   const { mine } = useLists();
   return (
-    <Card onPress={() => router.push('/lists')} accessibilityLabel="Listelerim">
+    <Card onPress={() => router.push('/lists')} accessibilityLabel={t().lists.mine}>
       <CardHeader
-        kicker="Kitaplarını grupla"
-        title="Listelerim"
+        kicker={t().lists.cardKicker}
+        title={t().lists.mine}
         trailing={
           <View style={styles.more}>
             {mine.length ? (
               <Text variant="caption" color="textSecondary">
-                {mine.length} liste
+                {t().lists.count(mine.length)}
               </Text>
             ) : null}
             <Icon name="chevronRight" size={18} color="textMuted" />
@@ -40,19 +41,19 @@ export function ListsCard() {
                 {list.title}
               </Text>
               <Text variant="caption" color="textMuted">
-                {listBooks(list).length} kitap
+                {t().common.books(listBooks(list).length)}
               </Text>
             </View>
           ))}
           {mine.length > SHOWN ? (
             <Text variant="caption" color="textSecondary">
-              ve {mine.length - SHOWN} liste daha
+              {t().lists.more(mine.length - SHOWN)}
             </Text>
           ) : null}
         </View>
       ) : (
         <Text variant="small" color="textSecondary">
-          “Hayatımı değiştirenler”, “Bu yaz” gibi listeler kur; her biri bir cam rafta durur.
+          {t().lists.cardEmpty}
         </Text>
       )}
     </Card>

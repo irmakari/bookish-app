@@ -14,6 +14,7 @@ import { colors, fonts, spacing, themed } from '@/theme';
 
 import { choosePainting, usePaintings } from './paintingChoice';
 import { type Painting, paintingFor, type Piece, piecesOf } from './paintings';
+import { t } from '@/i18n';
 
 // The canvas is a thing of its own, the same in every theme.
 const LINEN = '#F3EEE1';
@@ -56,18 +57,17 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
   const thisMonth = TODAY.slice(0, 7) === days[0].date.slice(0, 7);
   const readToday = thisMonth && readOn(TODAY);
 
-  const headline = complete ? painting.title : `${painted} / ${days.length} parça`;
+  const words = t().art;
+  const headline = complete ? painting.title : words.pieces(painted, days.length);
   const line = complete
-    ? `${painting.artist}, ${painting.year}. Bu ay her gün okudun.`
+    ? words.completeLine(painting.artist, painting.year)
     : !thisMonth
-      ? `${painting.title}. ${days.length - painted} parça boş kaldı.`
-      : `${painting.title}. ${
-          readToday
-            ? 'Bugünün parçası yerinde.'
-            : painted > 0
-              ? 'Bugün okursan sıradaki parça boyanır.'
-              : 'Okuduğun her gün tablonun bir parçası boyanır.'
-        }`;
+      ? words.leftEmpty(painting.title, days.length - painted)
+      : readToday
+        ? words.todayIn(painting.title)
+        : painted > 0
+          ? words.readToday(painting.title)
+          : words.everyDay(painting.title);
 
   return (
     <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -90,7 +90,7 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
           painted={painted}
           fresh={readToday}
           width={Math.min(width, MAX_WIDTH)}
-          label={`${monthNames[month]} tablosu, ${days.length} parçadan ${painted} tanesi boyandı`}
+          label={t().painting.a11y(monthNames[month], painted, days.length)}
         />
       ) : null}
 
@@ -109,7 +109,7 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
       {complete ? (
         <Button
           icon="share"
-          label="Tabloyu paylaş"
+          label={words.share}
           onPress={() => router.push({ pathname: '/share/painting', params: { year: String(year), month: String(month) } })}
         />
       ) : null}
@@ -120,7 +120,7 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
         <View style={styles.choosing}>
           <Button
             variant="quiet"
-            label={choosing ? 'Tamam' : 'Tabloyu değiştir'}
+            label={choosing ? t().common.ok : words.change}
             onPress={() => setChoosing(!choosing)}
           />
           {choosing ? <PaintingPicker year={year} month={month} /> : null}
@@ -139,7 +139,7 @@ export function PaintingPicker({ year, month }: { year: number; month: number })
   const own = paintingFor(month);
   const painting = usePaintings()(year, month);
   const groups = [
-    { title: 'Sanat eserleri', paintings: [own, ...paintings.filter((entry) => entry.id !== own.id)] },
+    { title: t().art.groups.art, paintings: [own, ...paintings.filter((entry) => entry.id !== own.id)] },
     ...specialGroups,
   ];
 
@@ -158,8 +158,8 @@ export function PaintingPicker({ year, month }: { year: number; month: number })
                   key={choice.id}
                   painting={choice}
                   title={choice.title}
-                  note={isOwn ? 'Ayın tablosu' : groupIndex === 0 ? choice.artist : undefined}
-                  label={isOwn ? `${choice.title}, ${monthNames[month]} ayının tablosu` : choice.title}
+                  note={isOwn ? t().art.monthsPainting : groupIndex === 0 ? choice.artist : undefined}
+                  label={isOwn ? t().art.ownLabel(choice.title, monthNames[month]) : choice.title}
                   days={days}
                   painted={days}
                   picked={painting.id === choice.id}

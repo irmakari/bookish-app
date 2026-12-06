@@ -8,12 +8,9 @@ import { BookCover } from '@/features/book/BookCover';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
+import { locale, t } from '@/i18n';
 
-const kinds: { value: Period['kind']; label: string }[] = [
-  { value: 'month', label: 'Ay' },
-  { value: 'year', label: 'Yıl' },
-  { value: 'all', label: 'Tüm zamanlar' },
-];
+const kinds: Period['kind'][] = ['month', 'year', 'all'];
 
 // Every book the reader gave stars to, for a month, a year or all time,
 // gathered under how many stars it got.
@@ -32,21 +29,21 @@ export default function RatingsScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Okuduklarına verdiğin"
-        title="Puanların"
+        eyebrow={t().ratingsPage.eyebrow}
+        title={t().stats.ratings}
         subtitle={
           rated.length
-            ? `${rated.length} kitap · ortalama ${average.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} yıldız`
+            ? t().ratingsPage.subtitle(rated.length, average.toLocaleString(locale(), { maximumFractionDigits: 1 }))
             : undefined
         }
       />
 
-      <Tabs options={kinds} value={period.kind} onChange={(kind) => setPeriod(currentPeriod(kind))} />
+      <Tabs options={kinds.map((kind) => ({ value: kind, label: t().stats.kinds[kind] }))} value={period.kind} onChange={(kind) => setPeriod(currentPeriod(kind))} />
 
       {period.kind === 'all' ? null : (
         <View style={styles.stepper}>
           {back ? (
-            <IconButton plain icon="chevronLeft" label="Önceki" onPress={() => setPeriod(back)} />
+            <IconButton plain icon="chevronLeft" label={t().stats.previous} onPress={() => setPeriod(back)} />
           ) : (
             <View style={styles.stepSpace} />
           )}
@@ -54,7 +51,7 @@ export default function RatingsScreen() {
             {periodLabel(period)}
           </Text>
           {forward ? (
-            <IconButton plain icon="chevronRight" label="Sonraki" onPress={() => setPeriod(forward)} />
+            <IconButton plain icon="chevronRight" label={t().stats.next} onPress={() => setPeriod(forward)} />
           ) : (
             <View style={styles.stepSpace} />
           )}
@@ -63,15 +60,15 @@ export default function RatingsScreen() {
 
       {rated.length === 0 ? (
         <EmptyState
-          title="Bu dönemde puan yok"
-          body="Bir kitaba yıldız verdiğinde, onu okuduğun ayın altında burada görünür."
+          title={t().ratingsPage.none}
+          body={t().ratingsPage.noneBody}
         />
       ) : (
         [5, 4, 3, 2, 1].map((stars) => {
           const books = rated.filter((item) => Math.round(item.rating) === stars);
           if (!books.length) return null;
           return (
-            <Section key={stars} title={`${stars} yıldız`} note={`${books.length} kitap`}>
+            <Section key={stars} title={t().common.stars(stars)} note={t().common.books(books.length)}>
               <View>
                 {books.map((item) => (
                   <ListRow

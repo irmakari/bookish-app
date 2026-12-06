@@ -17,8 +17,8 @@ import { shareCard } from '@/features/share/shareImage';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { DecorTray } from '@/features/shelf/DecorTray';
 import { arrangeShelf, removeEntry, useArrangement } from '@/features/shelf/shelfStore';
+import { t } from '@/i18n';
 import { tapFeedback } from '@/lib/haptics';
-import { genitive } from '@/lib/turkish';
 import { colors, fonts, radii, spacing } from '@/theme';
 
 // The exhibition: the reader's own shelf, big, on a dim wall under a
@@ -49,7 +49,7 @@ export default function ExhibitScreen() {
   const card = useRef<View>(null);
 
   const books = myBooks();
-  const title = profile.name ? `${genitive(profile.name)} kitaplığı` : 'Kitaplığım';
+  const title = profile.name ? t().art.nameLibrary(profile.name) : t().art.myLibrary;
   const when = `${monthNames[Number(TODAY.slice(5, 7)) - 1]} ${TODAY.slice(0, 4)}`;
   const top = insets.top + spacing.sm;
 
@@ -57,7 +57,7 @@ export default function ExhibitScreen() {
     if (sharing) return;
     setSharing(true);
     try {
-      await shareCard(card, { title, fileName: 'kitapligim', natural: true });
+      await shareCard(card, { title, fileName: t().art.libraryFile, natural: true });
     } finally {
       setSharing(false);
     }
@@ -97,7 +97,7 @@ export default function ExhibitScreen() {
         {editing ? (
           <View style={[styles.tray, { paddingBottom: insets.bottom + spacing.xl }]}>
             <Text variant="small" color="textSecondary">
-              Bir şeyi basılı tutup istediğin rafa sürükle. Süslerin köşesindeki çarpıyla kaldırabilirsin.
+              {t().art.arrangeHint}
             </Text>
             <DecorTray />
           </View>
@@ -108,14 +108,14 @@ export default function ExhibitScreen() {
         {/* Opened from a link there is nothing to go back to: go to the shelf. */}
         <Control
           icon="close"
-          label="Sergiyi kapat"
+          label={t().art.closeExhibit}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         />
         <View style={styles.barGroup}>
           <Control
             icon="lamp"
             filled={lit}
-            label={lit ? 'Işıkları kapat' : 'Işıkları aç'}
+            label={lit ? t().art.lightsOff : t().art.lightsOn}
             onPress={() => {
               tapFeedback();
               setLit(!lit);
@@ -123,13 +123,13 @@ export default function ExhibitScreen() {
           />
           <Control
             icon={editing ? 'check' : 'edit'}
-            label={editing ? 'Düzenlemeyi bitir' : 'Rafı düzenle'}
+            label={editing ? t().art.doneArranging : t().art.arrange}
             onPress={() => {
               setEditing(!editing);
               scrollRef.current?.scrollTo({ y: 0, animated: false });
             }}
           />
-          <Control icon="share" label="Rafı paylaş" onPress={share} />
+          <Control icon="share" label={t().art.shareShelf} onPress={share} />
         </View>
       </View>
     </View>

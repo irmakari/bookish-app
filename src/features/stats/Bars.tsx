@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text } from '@/components/ui';
 import type { Count } from '@/data/stats';
 import { colors, radii, spacing, themed } from '@/theme';
+import { locale, t } from '@/i18n';
 
 // Upright bars side by side: pages by day, by month, by week day, by stars.
 // The tallest is marked with its number; the rest read against it.
@@ -23,7 +24,7 @@ export function Columns({ bars, height = 96, unit = '' }: { bars: Count[]; heigh
           <View key={index} style={styles.column}>
             {index === peak && bar.count > 0 ? (
               <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.peak}>
-                {bar.count.toLocaleString('tr-TR')}
+                {bar.count.toLocaleString(locale())}
                 {unit}
               </Text>
             ) : null}
@@ -53,18 +54,19 @@ export function Columns({ bars, height = 96, unit = '' }: { bars: Count[]; heigh
 }
 
 // Named rows with a bar each, longest first: authors, publishers, decades.
-export function Rows({ rows, unit = 'kitap' }: { rows: Count[]; unit?: string }) {
+// `format` says a count with its unit: "3 kitap", "3 books".
+export function Rows({ rows, format = (n) => t().common.books(n) }: { rows: Count[]; format?: (n: number) => string }) {
   const top = Math.max(1, ...rows.map((row) => row.count));
   return (
     <View style={styles.rows}>
       {rows.map((row) => (
-        <View key={row.label} style={styles.row} accessibilityLabel={`${row.label}: ${row.count} ${unit}`}>
+        <View key={row.label} style={styles.row} accessibilityLabel={`${row.label}: ${format(row.count)}`}>
           <View style={styles.rowHead}>
             <Text variant="label" numberOfLines={1} style={styles.rowLabel}>
               {row.label}
             </Text>
             <Text variant="caption" color="textSecondary">
-              {row.count} {unit}
+              {format(row.count)}
             </Text>
           </View>
           <View style={styles.track}>

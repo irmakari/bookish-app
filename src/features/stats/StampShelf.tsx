@@ -8,6 +8,7 @@ import { useLibrary } from '@/features/library/libraryStore';
 import { radii, spacing, themed } from '@/theme';
 
 import { Stamp } from './Stamp';
+import { locale, t } from '@/i18n';
 
 const STAMP = 96;
 const GAP = spacing.md;
@@ -38,18 +39,14 @@ export function StampShelf() {
   return (
     <View style={styles.root}>
       <SectionHeader
-        title="Pul koleksiyonun"
-        subtitle={
-          finished.length
-            ? `${finished.length} kitap, toplam ${pages.toLocaleString('tr-TR')} sayfa`
-            : 'Bitirdiğin her kitap bir pul olur'
-        }
-        action={finished.length ? { label: 'Tümü', onPress: () => router.push('/stamps') } : undefined}
+        title={t().stats.collection}
+        subtitle={finished.length ? t().stats.shelfSubtitle(finished.length, pages.toLocaleString(locale())) : t().stats.shelfEmptySubtitle}
+        action={finished.length ? { label: t().common.all, onPress: () => router.push('/stamps') } : undefined}
         trailing={
           finished.length > 2 ? (
             <View style={styles.arrows}>
-              <Arrow icon="chevronLeft" label="Önceki pullar" disabled={atStart} onPress={() => page(-1)} />
-              <Arrow icon="chevronRight" label="Sonraki pullar" disabled={atEnd} onPress={() => page(1)} />
+              <Arrow icon="chevronLeft" label={t().stats.previousStamps} disabled={atStart} onPress={() => page(-1)} />
+              <Arrow icon="chevronRight" label={t().stats.nextStamps} disabled={atEnd} onPress={() => page(1)} />
             </View>
           ) : undefined
         }
@@ -74,7 +71,7 @@ export function StampShelf() {
         </ScrollView>
       ) : (
         <Text variant="small" color="textSecondary">
-          İlk kitabını bitirdiğinde kapağı buraya pul olarak yapışır.
+          {t().stats.shelfEmpty}
         </Text>
       )}
     </View>

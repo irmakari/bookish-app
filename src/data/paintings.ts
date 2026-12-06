@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 // The year's diamond paintings: twelve famous pictures, each drawn by hand
 // on the same small canvas, one for every month.
 
@@ -563,3 +565,16 @@ export const paintings: Painting[] = [
   tortoiseTrainer,
   greatWave,
 ];
+
+// A painting's name, and its series if `series` is given, in the reader's
+// language: the Turkish ones are written above; another language lists its
+// own in its dictionary.
+export function translatePaintings(list: Painting[], series?: () => string) {
+  for (const painting of list) {
+    const title = painting.title;
+    Object.defineProperty(painting, 'title', { enumerable: true, get: () => t().art.titles[painting.id] ?? title });
+    if (series) Object.defineProperty(painting, 'year', { enumerable: true, get: series });
+  }
+}
+
+translatePaintings(paintings);

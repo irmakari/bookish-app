@@ -12,6 +12,7 @@ import { useMonthStepper } from '@/features/year/useMonthStepper';
 import { todayIso } from '@/lib/dates';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
+import { locale, t } from '@/i18n';
 
 // The month day by day: what was read on each, and the month's numbers.
 // Its painting and its board have pages of their own.
@@ -39,13 +40,13 @@ export default function CalendarScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Okuma takvimi"
+        eyebrow={t().year.calendar}
         title={monthNames[month]}
         subtitle={String(year)}
         actions={
           <>
-            <IconButton plain icon="chevronLeft" label="Önceki ay" onPress={() => move(-1)} />
-            {atToday ? null : <IconButton plain icon="chevronRight" label="Sonraki ay" onPress={() => move(1)} />}
+            <IconButton plain icon="chevronLeft" label={t().year.previousMonth} onPress={() => move(-1)} />
+            {atToday ? null : <IconButton plain icon="chevronRight" label={t().year.nextMonth} onPress={() => move(1)} />}
           </>
         }
       />
@@ -54,20 +55,20 @@ export default function CalendarScreen() {
       <View style={styles.legend}>
         <View style={styles.flame} />
         <Text variant="caption" color="textSecondary">
-          okuduğun gün · pul: bitirdiğin kitap
+          {t().year.legend}
         </Text>
       </View>
       {day ? <DayNote day={day} /> : null}
 
       {/* The whole month's numbers, apart from the day picked above. */}
-      <Section title={`${monthNames[month]} ayında`}>
+      <Section title={t().year.inMonth(monthNames[month])}>
         <View style={styles.stats}>
-          <StatTile value={String(stats.finished.length)} label="kitap bitirdin" />
-          <StatTile value={stats.pages.toLocaleString('tr-TR')} label="sayfa okudun" />
+          <StatTile value={String(stats.finished.length)} label={t().stats.booksFinished(stats.finished.length)} />
+          <StatTile value={stats.pages.toLocaleString(locale())} label={t().stats.pagesRead(stats.pages)} />
         </View>
         <View style={styles.stats}>
-          <StatTile value={String(stats.readingDays)} label="gün okudun" />
-          <StatTile value={`${stats.longestRun} gün`} label="en uzun seri" />
+          <StatTile value={String(stats.readingDays)} label={t().stats.daysRead(stats.readingDays)} />
+          <StatTile value={t().common.days(stats.longestRun)} label={t().year.longestStreak} />
         </View>
       </Section>
     </Screen>
@@ -91,11 +92,11 @@ function DayNote({ day }: { day: Day }) {
   return (
     <View style={styles.note}>
       <Text variant="subheading">
-        {shortDate(day.date)} {weekdayNames[weekday(day.date)]}
+        {t().year.dayHeading(shortDate(day.date), weekdayNames[weekday(day.date)])}
       </Text>
       {books.size === 0 && finishedOnly.length === 0 ? (
         <Text variant="small" color="textSecondary">
-          {isToday ? 'Bugün henüz okumadın.' : 'Bu gün okuma yok.'}
+          {isToday ? t().year.notToday : t().year.noReading}
         </Text>
       ) : null}
       {[...books.values()].map(({ book, pages, minutes }) => (
@@ -106,7 +107,7 @@ function DayNote({ day }: { day: Day }) {
               {book.title}
             </Text>
             <Text variant="small" color="textSecondary">
-              {[pages ? `${pages} sayfa` : '', minutes ? `${minutes} dk` : '', done.has(book.id) ? 'bitirdin' : '']
+              {[pages ? t().common.pages(pages) : '', minutes ? t().timeline.minutes(minutes) : '', done.has(book.id) ? t().year.finished : '']
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
@@ -121,10 +122,10 @@ function DayNote({ day }: { day: Day }) {
               {book.title}
             </Text>
             <Text variant="small" color="textSecondary">
-              bitirdin
+              {t().year.finished}
             </Text>
           </View>
-          <Button variant="quiet" size="sm" label="Sayfa ekle" onPress={() => setAdding(book)} />
+          <Button variant="quiet" size="sm" label={t().year.addPages} onPress={() => setAdding(book)} />
         </View>
       ))}
       <PagesThatDaySheet book={adding} date={day.date} onClose={() => setAdding(null)} />

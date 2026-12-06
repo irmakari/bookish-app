@@ -18,6 +18,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { removeFromWishlist, useWishlist } from '@/features/wishlist/wishlistStore';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Folds Turkish letters and case so "cicek" finds "Çiçek".
 const fold = (text: string) =>
@@ -47,20 +48,20 @@ export default function WishlistScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Bir gün okumak istediklerin"
-        title="İstek listen"
-        subtitle={books.length ? `${books.length} kitap` : undefined}
+        eyebrow={t().wishlist.eyebrow}
+        title={t().wishlist.title}
+        subtitle={books.length ? t().common.books(books.length) : undefined}
       />
 
       {books.length === 0 ? (
         <EmptyState
-          title="İstek listen boş"
-          body="Bir kitabın sayfasında “İstek listeme ekle”ye dokununca burada birikir."
-          action={{ label: 'Kitaplara göz at', onPress: () => router.navigate('/feed') }}
+          title={t().wishlist.empty}
+          body={t().wishlist.emptyBody}
+          action={{ label: t().wishlist.browse, onPress: () => router.navigate('/feed') }}
         />
       ) : (
         <>
-          <SearchField value={query} onChangeText={setQuery} placeholder="Listende ara" />
+          <SearchField value={query} onChangeText={setQuery} placeholder={t().wishlist.search} />
 
           <View>
             {shown.map((book) => (
@@ -76,10 +77,10 @@ export default function WishlistScreen() {
                     plain
                     icon="heart"
                     filled
-                    label={`${book.title} istek listesinden çıkar`}
+                    label={t().wishlist.remove(book.title)}
                     onPress={() => {
                       removeFromWishlist(book.id);
-                      showToast('İstek listesinden çıkarıldı');
+                      showToast(t().wishlist.removed);
                     }}
                   />
                 }
@@ -88,11 +89,11 @@ export default function WishlistScreen() {
           </View>
 
           {shown.length === 0 ? (
-            <EmptyState title="Bulunamadı" body={`“${query.trim()}” listende yok.`} />
+            <EmptyState title={t().wishlist.notFound} body={t().wishlist.notOnList(query.trim())} />
           ) : null}
 
           {books.length + waiting >= 2 ? (
-            <Button variant="secondary" icon="sparkle" label="Kararsız mısın? Çarkı çevir" onPress={() => router.push('/wheel')} />
+            <Button variant="secondary" icon="sparkle" label={t().wishlist.spinWheel} onPress={() => router.push('/wheel')} />
           ) : null}
         </>
       )}

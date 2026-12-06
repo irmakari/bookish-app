@@ -9,12 +9,9 @@ import type { LibraryVisibility } from '@/features/profile/profileStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
-const visibilities: { value: LibraryVisibility; label: string; detail: string }[] = [
-  { value: 'private', label: 'Yalnızca ben', detail: 'Listeyi kimse görmez' },
-  { value: 'friends', label: 'Arkadaşlarım', detail: 'Karşılıklı takipleştiğin kişiler görür' },
-  { value: 'public', label: 'Herkes', detail: 'Bookish’te giriş yapan herkes görür' },
-];
+const visibilities: LibraryVisibility[] = ['private', 'friends', 'public'];
 
 // Starts a reading list, or changes one (`?id=`): its name, a few words,
 // the tint of its glass and who can see it.
@@ -34,9 +31,9 @@ export default function ListFormScreen() {
     color !== (existing?.color ?? 'oak') ||
     visibility !== (existing?.visibility ?? 'private');
   const allowLeave = useConfirmLeave(changed && title.trim().length > 0, {
-    title: existing ? 'Değişiklikler kaydedilmedi' : 'Liste kurulmadı',
-    message: 'Yazdıkların silinecek.',
-    confirmLabel: 'Çık',
+    title: existing ? t().confirm.leaveTitle : t().lists.notMade,
+    message: t().lists.willBeLost,
+    confirmLabel: t().confirm.leave,
   });
 
   const save = async () => {
@@ -55,41 +52,41 @@ export default function ListFormScreen() {
         router.replace({ pathname: '/list/[id]', params: { id: made } });
       }
     } catch {
-      showToast('Liste kaydedilemedi. İnternetini kontrol et.');
+      showToast(t().lists.saveFailed);
       setSaving(false);
     }
   };
 
   const remove = async () => {
     if (!existing) return;
-    if (!(await confirm('Liste silinsin mi?', 'Liste ve içindeki notlar silinir. Kitaplar rafında kalır.', 'Sil'))) return;
+    if (!(await confirm(t().lists.deleteTitle, t().lists.deleteMessage, t().common.delete))) return;
     try {
       allowLeave();
       await deleteList(existing.id);
       router.dismissTo('/lists');
     } catch {
-      showToast('Silinemedi. İnternetini kontrol et.');
+      showToast(t().lists.deleteFailed);
     }
   };
 
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow="Okuma listesi" title={existing ? 'Listeyi düzenle' : 'Yeni liste'} />
+      <PageHeader style={styles.header} eyebrow={t().lists.readingList} title={existing ? t().lists.edit : t().lists.newList} />
 
-      <TextField label="Adı" value={title} onChangeText={setTitle} placeholder="Hayatımı değiştirenler" maxLength={60} />
+      <TextField label={t().lists.name} value={title} onChangeText={setTitle} placeholder={t().lists.namePlaceholder} maxLength={60} />
       <TextField
-        label="Birkaç söz (isteğe bağlı)"
+        label={t().lists.about}
         value={about}
         onChangeText={setAbout}
-        placeholder="Neden bu kitaplar?"
+        placeholder={t().lists.aboutPlaceholder}
         maxLength={200}
         multiline
       />
 
       <View style={styles.section}>
         <Text variant="label" color="textSecondary">
-          Raf rengi
+          {t().lists.colour}
         </Text>
         <View style={styles.swatches}>
           {listColors.map((each) => (
@@ -115,24 +112,24 @@ export default function ListFormScreen() {
 
       <View style={styles.section}>
         <Text variant="label" color="textSecondary">
-          Kimler görebilir
+          {t().lists.whoCanSee}
         </Text>
         <ListGroup>
           {visibilities.map((each) => (
             <ListRow
-              key={each.value}
-              leading={visibilityIcon[each.value]}
-              title={each.label}
-              subtitle={each.detail}
-              selected={visibility === each.value}
-              onPress={() => setVisibility(each.value)}
+              key={each}
+              leading={visibilityIcon[each]}
+              title={t().lists.who[each].label}
+              subtitle={t().lists.who[each].detail}
+              selected={visibility === each}
+              onPress={() => setVisibility(each)}
             />
           ))}
         </ListGroup>
       </View>
 
-      <Button label={existing ? 'Kaydet' : 'Listeyi kur'} onPress={save} loading={saving} disabled={!title.trim() || saving} />
-      {existing ? <Button variant="quiet" label="Listeyi sil" onPress={remove} /> : null}
+      <Button label={existing ? t().common.save : t().lists.make} onPress={save} loading={saving} disabled={!title.trim() || saving} />
+      {existing ? <Button variant="quiet" label={t().lists.delete} onPress={remove} /> : null}
     </Screen>
   );
 }

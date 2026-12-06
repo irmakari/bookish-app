@@ -10,6 +10,7 @@ import { useProfile } from '@/features/profile/profileStore';
 import { daysBetween } from '@/lib/dates';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The year's goal, opened from the profile: how far the reader has got,
 // where their pace takes them, and every book they finished this year with
@@ -28,7 +29,7 @@ export default function GoalScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow={`${YEAR} hedefin`} title={`${count} / ${goal} kitap`} />
+      <PageHeader style={styles.header} eyebrow={t().year.goalEyebrow(YEAR)} title={t().year.goalTitle(count, goal)} />
 
       <Card style={styles.card}>
         <View style={styles.track}>
@@ -39,11 +40,11 @@ export default function GoalScreen() {
         </Text>
         <MonthShelf finished={finished} />
         {profile.monthlyGoal ? <MonthlyLine goal={profile.monthlyGoal} /> : null}
-        <Button variant="quiet" size="sm" label="Hedefi değiştir" onPress={() => router.push('/settings')} />
+        <Button variant="quiet" size="sm" label={t().year.changeGoal} onPress={() => router.push('/settings')} />
       </Card>
 
       {count ? (
-        <Section title="Bitirdiklerin" note={`${count} kitap`}>
+        <Section title={t().year.finishedBooks} note={t().common.books(count)}>
           {byMonth(finished).map(({ month, books }) => (
             <View key={month} style={styles.month}>
               <Text variant="eyebrow" color="textSecondary">
@@ -53,7 +54,7 @@ export default function GoalScreen() {
                 <Pressable
                   key={`${finish.book.id}-${finish.date}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${finish.book.title}, ${dayLabel(finish.date)} günü bitirdin, yılın ${place}. kitabı`}
+                  accessibilityLabel={t().year.finishedRow(finish.book.title, dayLabel(finish.date), place)}
                   onPress={() => router.push({ pathname: '/book/[id]', params: { id: finish.book.id } })}
                   style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 >
@@ -66,7 +67,7 @@ export default function GoalScreen() {
                       {finish.book.author}
                     </Text>
                     <Text variant="caption" color="textSecondary">
-                      {dayLabel(finish.date)} günü bitirdin
+                      {t().year.finishedDay(dayLabel(finish.date))}
                     </Text>
                   </View>
                   <View style={[styles.place, place === goal && styles.placeGoal]}>
@@ -81,8 +82,8 @@ export default function GoalScreen() {
         </Section>
       ) : (
         <EmptyState
-          title="Bu yıl henüz kitap bitirmedin"
-          body="Bir kitabı okudum diye işaretlediğinde bitirdiğin günle birlikte burada sıralanır."
+          title={t().year.noneYet}
+          body={t().year.noneYetBody}
         />
       )}
     </Screen>
@@ -95,26 +96,26 @@ function paceLine(finished: Finish[], goal: number): string {
   if (count >= goal) {
     const reached = finished[goal - 1];
     return count > goal
-      ? `Hedefini ${dayLabel(reached.date)} günü tamamladın. O günden beri ${count - goal} kitap daha: armağan.`
-      : `Hedefini ${dayLabel(reached.date)} günü tamamladın. Bundan sonrası armağan.`;
+      ? t().year.reachedMore(dayLabel(reached.date), count - goal)
+      : t().year.reached(dayLabel(reached.date));
   }
   const start = `${YEAR}-01-01`;
   const end = `${YEAR}-12-31`;
   const daysInYear = daysBetween(start, end) + 1;
   const daysSoFar = Math.min(daysInYear, daysBetween(start, TODAY) + 1);
   const daysLeft = daysInYear - daysSoFar;
-  const left = `${goal - count} kitap kaldı${daysLeft > 0 ? `, yılın bitmesine ${daysLeft} gün var` : ''}.`;
+  const left = t().year.left(goal - count, daysLeft);
   // A pace means something only after a few books.
-  if (count < 3) return count ? `${left} Acele yok.` : `Yıl bitmeden ${goal} kitap. Bitirdiklerin burada sıralanır.`;
+  if (count < 3) return count ? t().year.noHurry(left) : t().year.fresh(goal);
 
   // Books a day so far, carried forward.
   const rate = count / daysSoFar;
   const reachDay = Math.ceil(goal / rate);
   if (reachDay <= daysInYear) {
     const date = new Date(Date.UTC(YEAR, 0, reachDay)).toISOString().slice(0, 10);
-    return `${left} Bu hızla hedefine ${dayLabel(date)} civarında ulaşırsın.`;
+    return t().year.reachBy(left, dayLabel(date));
   }
-  return `${left} Bu hızla yıl sonunda ${Math.floor(rate * daysInYear)} kitap olur; acele yok.`;
+  return t().year.yearEnd(left, Math.floor(rate * daysInYear));
 }
 
 // Finished books by month, newest month first, each book with its place
@@ -138,7 +139,7 @@ function MonthShelf({ finished }: { finished: Finish[] }) {
   const months = monthNames.map((_, month) => finished.filter((finish) => Number(finish.date.slice(5, 7)) - 1 === month));
   const tallest = Math.max(3, ...months.map((books) => books.length));
   return (
-    <View style={styles.shelf} accessibilityLabel={`Aylara göre: ${months.map((b, m) => `${monthNames[m]} ${b.length}`).join(', ')}`}>
+    <View style={styles.shelf} accessibilityLabel={t().year.byMonth(months.map((b, m) => `${monthNames[m]} ${b.length}`).join(', '))}>
       {months.map((books, month) => (
         <View key={month} style={[styles.shelfColumn, month > now && styles.future]}>
           <View style={[styles.shelfStack, { height: tallest * 10 }]}>
@@ -162,8 +163,7 @@ function MonthlyLine({ goal }: { goal: number }) {
   const finished = monthStats(YEAR, month).finished.length;
   return (
     <Text variant="small" color="textSecondary">
-      {monthNames[month]} hedefi: {finished} / {goal} kitap
-      {finished >= goal ? ' · tamam' : ` · ${goal - finished} kitap daha`}
+      {t().year.monthly(monthNames[month], finished, goal)}
     </Text>
   );
 }

@@ -20,8 +20,8 @@ import {
 } from '@/features/lists/listStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
-import { genitive } from '@/lib/turkish';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 const PER_ROW = 3;
 
@@ -50,9 +50,9 @@ export default function ListScreen() {
       <Screen>
         <BackButton />
         <EmptyState
-          title={state.loaded ? 'Bu liste bulunamadı' : 'Yükleniyor'}
-          body={state.loaded ? 'Silinmiş ya da artık sana açık olmayabilir.' : undefined}
-          action={state.loaded ? { label: 'Geri dön', onPress: () => goBack() } : undefined}
+          title={state.loaded ? t().lists.notFound : t().lists.loading}
+          body={state.loaded ? t().lists.notFoundBody : undefined}
+          action={state.loaded ? { label: t().lists.goBack, onPress: () => goBack() } : undefined}
         />
       </Screen>
     );
@@ -83,14 +83,14 @@ export default function ListScreen() {
   };
 
   const pickAll = async () => {
-    if (!(await confirm('Hepsi seçilsin mi?', `${addable.length} kitabın hepsi Okuyacağım’a eklenecek. İstemediklerini sonra kaldırabilirsin.`, 'Hepsini seç'))) return;
+    if (!(await confirm(t().lists.pickAllTitle, t().lists.pickAllMessage(addable.length), t().lists.pickAll))) return;
     setPicked(addable.map((book) => book.id));
   };
 
   const addPicked = () => {
     for (const bookId of picked) setStatus(bookId, 'tbr');
     successFeedback();
-    showToast(`${picked.length} kitap Okuyacağım’a eklendi`);
+    showToast(t().lists.added(picked.length));
     setPicked([]);
     setPicking(false);
   };
@@ -101,39 +101,39 @@ export default function ListScreen() {
         <BackButton />
         <PageHeader
           style={styles.header}
-          eyebrow={owner ? `${genitive(owner.name)} listesi` : 'Okuma listesi'}
+          eyebrow={owner ? t().lists.ownerList(owner.name) : t().lists.readingList}
           title={list.title}
           subtitle={list.about || undefined}
         />
         <View style={styles.meta}>
           <Icon name={visibilityIcon[list.visibility]} size={14} color="textMuted" />
           <Text variant="caption" color="textMuted">
-            {visibilityLabel[list.visibility]} · {books.length} kitap
+            {visibilityLabel[list.visibility]} · {t().common.books(books.length)}
           </Text>
         </View>
 
         {mine ? (
           <View style={styles.actions}>
-            <Button icon="plus" label="Kitap ekle" onPress={() => setAdding(true)} style={styles.flex} />
+            <Button icon="plus" label={t().lists.addBook} onPress={() => setAdding(true)} style={styles.flex} />
             <Button
               variant="secondary"
-              label="Düzenle"
+              label={t().lists.editShort}
               onPress={() => router.push({ pathname: '/list/new', params: { id: list.id } })}
             />
           </View>
         ) : addable.length ? (
           picking ? (
             <View style={styles.actions}>
-              <Button variant="secondary" label="Vazgeç" onPress={() => { setPicking(false); setPicked([]); }} />
-              <Button variant="quiet" label="Hepsini seç" onPress={pickAll} />
+              <Button variant="secondary" label={t().common.cancel} onPress={() => { setPicking(false); setPicked([]); }} />
+              <Button variant="quiet" label={t().lists.pickAll} onPress={pickAll} />
             </View>
           ) : (
-            <Button variant="secondary" icon="bookmark" label="Okuyacağım’a ekle" onPress={() => setPicking(true)} />
+            <Button variant="secondary" icon="bookmark" label={t().lists.addToTbr} onPress={() => setPicking(true)} />
           )
         ) : null}
         {picking ? (
           <Text variant="small" color="textSecondary">
-            Eklemek istediğin kitaplara dokun. Rafında olanlar seçilemez.
+            {t().lists.pickHint}
           </Text>
         ) : null}
 
@@ -167,7 +167,7 @@ export default function ListScreen() {
           ))
         ) : (
           <Text color="textSecondary">
-            {mine ? 'Henüz kitap yok. “Kitap ekle” ile rafından ya da aramadan ekle.' : 'Bu listede henüz kitap yok.'}
+            {mine ? t().lists.emptyMine : t().lists.emptyTheirs}
           </Text>
         )}
 
@@ -190,7 +190,7 @@ export default function ListScreen() {
 
       {picking && picked.length ? (
         <View style={styles.bar}>
-          <Button label={`Okuyacağım’a ekle (${picked.length})`} onPress={addPicked} />
+          <Button label={t().lists.addToTbrCount(picked.length)} onPress={addPicked} />
         </View>
       ) : null}
 
@@ -224,24 +224,24 @@ function AddSheet({ visible, listId, onClose }: { visible: boolean; listId: stri
       await addToList(listId, chosen, note);
       successFeedback();
     } catch {
-      showToast('Kitap eklenemedi. İnternetini kontrol et.');
+      showToast(t().lists.addFailed);
     }
   };
   return (
-    <Sheet visible={visible} onClose={close} title="Kitap ekle" subtitle="Rafından seç ya da ara">
+    <Sheet visible={visible} onClose={close} title={t().lists.addBook} subtitle={t().lists.pickOrSearch}>
       <View style={styles.sheet}>
         <BookPicker picked={book} onPick={setBook} />
         {book ? (
           <>
             <TextField
-              label="Neden bu listede? (isteğe bağlı)"
+              label={t().lists.whyOptional}
               value={note}
               onChangeText={setNote}
-              placeholder="Bir cümle yeter"
+              placeholder={t().lists.oneSentence}
               maxLength={280}
               multiline
             />
-            <Button label="Listeye ekle" onPress={add} />
+            <Button label={t().lists.addToList} onPress={add} />
           </>
         ) : null}
       </View>
@@ -257,39 +257,39 @@ function BookSheet({ listId, book, note, onClose }: { listId: string; book: Book
     try {
       await setListNote(listId, book.id, text);
     } catch {
-      showToast('Not kaydedilemedi. İnternetini kontrol et.');
+      showToast(t().lists.noteFailed);
     }
   };
   const remove = async () => {
     onClose();
     try {
       await removeFromList(listId, book.id);
-      showToast('Listeden çıkarıldı');
+      showToast(t().lists.removed);
     } catch {
-      showToast('Çıkarılamadı. İnternetini kontrol et.');
+      showToast(t().lists.removeFailed);
     }
   };
   return (
     <Sheet visible onClose={onClose} title={book.title} subtitle={book.author}>
       <View style={styles.sheet}>
         <TextField
-          label="Neden bu listede?"
+          label={t().lists.why}
           value={text}
           onChangeText={setText}
-          placeholder="Bir cümle yeter"
+          placeholder={t().lists.oneSentence}
           maxLength={280}
           multiline
         />
-        <Button label="Notu kaydet" onPress={save} disabled={text.trim() === note} />
+        <Button label={t().lists.saveNote} onPress={save} disabled={text.trim() === note} />
         <Button
           variant="secondary"
-          label="Kitabı aç"
+          label={t().lists.openBook}
           onPress={() => {
             onClose();
             router.push({ pathname: '/book/[id]', params: { id: book.id } });
           }}
         />
-        <Button variant="quiet" label="Listeden çıkar" onPress={remove} />
+        <Button variant="quiet" label={t().lists.remove} onPress={remove} />
       </View>
     </Sheet>
   );

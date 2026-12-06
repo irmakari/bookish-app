@@ -7,6 +7,7 @@ import { monthNames } from '@/data/readingLog';
 import { largerCover } from '@/features/book/BigCover';
 import { BookCover } from '@/features/book/BookCover';
 import { colors } from '@/theme';
+import { t } from '@/i18n';
 
 const NOTCH = 3.2;
 const MARGIN = 7;
@@ -48,7 +49,7 @@ export function Stamp({ finish, width }: { finish: Finished; width: number }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${finish.book.title}, ${day} ${month} tarihinde bitirildi${stars ? `, ${stars} yıldız` : ''}`}
+      accessibilityLabel={`${t().stats.finishedOn(finish.book.title, day, month)}${stars ? `, ${t().common.stars(stars)}` : ''}`}
       // Opened shut, cover up, as a stamp shows it.
       onPress={() => router.push({ pathname: '/book/[id]', params: { id: finish.book.id, closed: '1' } })}
       style={({ pressed }) => [styles.stamp, { width, height }, pressed && styles.pressed]}

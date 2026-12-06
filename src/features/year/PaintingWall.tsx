@@ -8,6 +8,7 @@ import { colors, spacing, themed } from '@/theme';
 
 import { PaintingCanvas, smallPaintingHeight } from './MonthPainting';
 import { usePaintings } from './paintingChoice';
+import { t } from '@/i18n';
 
 const COLUMNS = 3;
 const GAP = spacing.md;
@@ -60,7 +61,7 @@ export function PaintingWall({ year, months, onOpen }: PaintingWallProps) {
           <Pressable
             key={entry.month}
             accessibilityRole="button"
-            accessibilityLabel={`${name} tablosu, ${entry.days} parçadan ${entry.painted} tanesi boyandı`}
+            accessibilityLabel={t().painting.a11y(name, entry.painted, entry.days)}
             onPress={() => {
               tapFeedback();
               onOpen(entry.month);

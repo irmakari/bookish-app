@@ -4,6 +4,7 @@ import { daysBetween } from '@/lib/dates';
 import { type Book, bookById } from './books';
 import { countMoods } from './readingMoods';
 import { allFinishes, allSessions, iso, longestRun, monthNames, type Session, TODAY, weekday, weekdayInitials } from './readingLog';
+import { t } from '@/i18n';
 
 // The reader's reading in numbers, for a month, a year or all of it. Every
 // figure comes from two things they already keep: the reading sessions they
@@ -22,7 +23,7 @@ const prefix = (period: Period) =>
       : `${period.year}-${String(period.month + 1).padStart(2, '0')}-`;
 
 export function periodLabel(period: Period): string {
-  if (period.kind === 'all') return 'Tüm zamanlar';
+  if (period.kind === 'all') return t().stats.allTime;
   if (period.kind === 'year') return String(period.year);
   return `${monthNames[period.month]} ${period.year}`;
 }
@@ -56,11 +57,9 @@ function firstDate(): string {
   return dates.sort()[0];
 }
 
-// "1940'lar", "1950'ler": the plural follows how the number is said.
+// "1940'lar", "1940s".
 function decadeLabel(year: number): string {
-  const decade = Math.floor(year / 10) * 10;
-  const back = [10, 30, 40, 60, 90].includes(decade % 100);
-  return `${decade}'${back ? 'lar' : 'ler'}`;
+  return t().stats.decade(Math.floor(year / 10) * 10);
 }
 
 export type Rated = { book: Book; rating: number; date: string };
@@ -121,7 +120,7 @@ function pagesOverTime(period: Period, sessions: Session[]): { title: string; ba
   if (period.kind === 'month') {
     const days = new Date(Date.UTC(period.year, period.month + 1, 0)).getUTCDate();
     return {
-      title: 'Günlere göre sayfa',
+      title: t().stats.pagesByDay,
       bars: Array.from({ length: days }, (_, index) => {
         const date = iso(new Date(Date.UTC(period.year, period.month, index + 1)));
         const day = index + 1;
@@ -131,7 +130,7 @@ function pagesOverTime(period: Period, sessions: Session[]): { title: string; ba
   }
   if (period.kind === 'year') {
     return {
-      title: 'Aylara göre sayfa',
+      title: t().stats.pagesByMonth,
       bars: monthNames.map((name, month) => ({
         label: name.slice(0, 1),
         count: sum((session) => Number(session.date.slice(5, 7)) === month + 1),
@@ -140,7 +139,7 @@ function pagesOverTime(period: Period, sessions: Session[]): { title: string; ba
   }
   const years = [...new Set(sessions.map((session) => session.date.slice(0, 4)))].sort();
   return {
-    title: 'Yıllara göre sayfa',
+    title: t().stats.pagesByYear,
     bars: years.map((year) => ({ label: year, count: sum((session) => session.date.startsWith(year)) })),
   };
 }
@@ -191,9 +190,9 @@ export function statsFor(period: Period) {
       5,
     ),
     lengths: [
-      { label: '200 sayfadan kısa', count: finished.filter((finish) => finish.book.pages < 200).length },
-      { label: '200–400 sayfa', count: finished.filter((finish) => finish.book.pages >= 200 && finish.book.pages <= 400).length },
-      { label: '400 sayfadan uzun', count: finished.filter((finish) => finish.book.pages > 400).length },
+      { label: t().stats.lengthShort, count: finished.filter((finish) => finish.book.pages < 200).length },
+      { label: t().stats.lengthMiddle, count: finished.filter((finish) => finish.book.pages >= 200 && finish.book.pages <= 400).length },
+      { label: t().stats.lengthLong, count: finished.filter((finish) => finish.book.pages > 400).length },
     ],
     shortest: byLength[0]?.book ?? null,
     longest: byLength.length > 1 ? byLength[byLength.length - 1].book : null,

@@ -1,4 +1,6 @@
-import { type Painting, paintings } from './paintings';
+import { t } from '@/i18n';
+
+import { type Painting, paintings, translatePaintings } from './paintings';
 
 // Special paintings a reader can pick for a month instead of that month's
 // own: cats, small creatures, flowers and things from home, drawn for the
@@ -1374,24 +1376,34 @@ const turkishCoffee: Painting = {
 // As they are set out for picking, a row to each kind.
 export const specialGroups: { title: string; paintings: Painting[] }[] = [
   {
-    title: 'Kediler',
+    get title() {
+      return t().art.groups.cats;
+    },
     paintings: [whiteCat, tabbyCat, gingerCat, blackCat, tuxedoCat, calicoCat, siameseCat, greyCat, vanCat],
   },
   {
-    title: 'Hayvanlar',
+    get title() {
+      return t().art.groups.animals;
+    },
     paintings: [butterfly, ladybug, bee, penguin, duckling, giraffe, fox],
   },
   {
-    title: 'Çiçekler',
+    get title() {
+      return t().art.groups.flowers;
+    },
     paintings: [tulip, sunflower, daisy, rose, poppy, lily, lotus, crocus, cornflower, forgetMeNot, lavender, cherryTree, bouquet],
   },
   {
-    title: 'Evden',
+    get title() {
+      return t().art.groups.home;
+    },
     paintings: [nazar, turkishCoffee],
   },
 ];
 
 export const specialPaintings: Painting[] = specialGroups.flatMap((group) => group.paintings);
+
+translatePaintings(specialPaintings, () => t().art.specialSeries);
 
 // Any painting, a month's own or a special one, by its id.
 export function paintingById(id: string): Painting | undefined {

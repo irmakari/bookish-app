@@ -19,6 +19,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { tapFeedback } from '@/lib/haptics';
 import { useToday } from '@/lib/today';
 import { colors, fonts, radii, spacing } from '@/theme';
+import { locale, t } from '@/i18n';
 
 // How long each card stays before the next, unless tapped on.
 const CARD_MS = 6000;
@@ -98,8 +99,8 @@ export default function WrappedScreen() {
 
       {/* Tap the left third to go back, anywhere else to go on. */}
       <View style={[StyleSheet.absoluteFill, styles.taps]} pointerEvents="box-none">
-        <Pressable accessibilityLabel="Önceki" style={styles.tapBack} onPress={() => go(-1)} />
-        <Pressable accessibilityLabel="Sonraki" style={styles.tapNext} onPress={() => go(1)} />
+        <Pressable accessibilityLabel={t().stats.previous} style={styles.tapBack} onPress={() => go(-1)} />
+        <Pressable accessibilityLabel={t().stats.next} style={styles.tapNext} onPress={() => go(1)} />
       </View>
       <View style={{ height: insets.bottom + spacing.lg }} />
     </View>
@@ -116,6 +117,8 @@ const INK = '#1F2422';
 
 function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[] {
   const cards: Card[] = [];
+  const words = t().wrapped;
+  const number = (value: number) => value.toLocaleString(locale());
 
   // Nothing finished yet: one gentle card instead of a story of zeros.
   if (year.finished.length === 0) {
@@ -126,10 +129,10 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
         soft: colors.brandSoft,
         body: (
           <View style={styles.center}>
-            <UpperText style={[styles.eyebrow, { color: colors.brandSoft }]}>Okuma yılın</UpperText>
+            <UpperText style={[styles.eyebrow, { color: colors.brandSoft }]}>{words.eyebrow}</UpperText>
             <Text style={[styles.giant, { color: CREAM }]}>{shown}</Text>
             <Text style={[styles.lead, { color: colors.brandSoft, textAlign: 'center' }]}>
-              İlk kitabını bitirdiğinde yılın özeti burada birikmeye başlar.
+              {words.empty}
             </Text>
           </View>
         ),
@@ -143,10 +146,10 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
     soft: colors.brandSoft,
     body: (
       <View style={styles.center}>
-        <UpperText style={[styles.eyebrow, { color: colors.brandSoft }]}>Okuma yılın</UpperText>
+        <UpperText style={[styles.eyebrow, { color: colors.brandSoft }]}>{words.eyebrow}</UpperText>
         <Text style={[styles.giant, { color: CREAM }]}>{shown}</Text>
         <Text style={[styles.lead, { color: colors.brandSoft }]}>
-          Bir yıl, {year.finished.length} kitap ve sayısız sayfa. Hadi birlikte bakalım.
+          {words.intro(year.finished.length)}
         </Text>
         <Spines books={year.palette} board="#3A281E" />
       </View>
@@ -159,25 +162,25 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
     soft: colors.brand,
     body: (
       <View style={styles.stack}>
-        <UpperText style={[styles.eyebrow, { color: colors.brand }]}>Bu yıl bitirdiğin</UpperText>
+        <UpperText style={[styles.eyebrow, { color: colors.brand }]}>{words.finishedThisYear}</UpperText>
         <Text style={[styles.huge, { color: INK }]}>{year.finished.length}</Text>
-        <Text style={[styles.headline, { color: INK }]}>kitap</Text>
+        <Text style={[styles.headline, { color: INK }]}>{words.bookWord(year.finished.length)}</Text>
         {/* Only what was logged: a reader who never timed a session is not
             told they read for 0 hours. */}
         {year.pages || year.hours || year.readingDays ? (
           <View style={styles.rows}>
             {year.pages ? (
-              <Fact ink={INK} soft={colors.brand} value={year.pages.toLocaleString('tr-TR')} label="sayfa çevirdin" />
+              <Fact ink={INK} soft={colors.brand} value={number(year.pages)} label={words.pagesTurned} />
             ) : null}
-            {year.hours ? <Fact ink={INK} soft={colors.brand} value={`${year.hours} saat`} label="okumaya ayırdın" /> : null}
+            {year.hours ? <Fact ink={INK} soft={colors.brand} value={words.hours(year.hours)} label={words.spentReading} /> : null}
             {year.readingDays ? (
-              <Fact ink={INK} soft={colors.brand} value={`${year.readingDays} gün`} label="elinde bir kitap vardı" />
+              <Fact ink={INK} soft={colors.brand} value={t().common.days(year.readingDays)} label={words.withABook} />
             ) : null}
           </View>
         ) : null}
         {year.hours >= 2 ? (
           <Text style={[styles.small, { color: colors.brand }]}>
-            {year.hours} saat, aşağı yukarı {Math.round(year.hours / 2)} film eder. Sen kitapları seçtin.
+            {words.films(year.hours, Math.round(year.hours / 2))}
           </Text>
         ) : null}
       </View>
@@ -190,8 +193,8 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
     soft: colors.brandMuted,
     body: (
       <View style={styles.stack}>
-        <UpperText style={[styles.eyebrow, { color: colors.brandMuted }]}>Rafının renkleri</UpperText>
-        <Text style={[styles.headline, { color: CREAM }]}>Bu yıl rafına bunlar dizildi</Text>
+        <UpperText style={[styles.eyebrow, { color: colors.brandMuted }]}>{words.colours}</UpperText>
+        <Text style={[styles.headline, { color: CREAM }]}>{words.coloursTitle}</Text>
         <View style={styles.spacer} />
         <Spines books={year.palette} board="#1A120D" tall />
         <View style={styles.swatches}>
@@ -199,7 +202,7 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
             <View key={book.id} style={[styles.swatch, { backgroundColor: book.spine }]} />
           ))}
         </View>
-        <Text style={[styles.small, { color: colors.brandMuted }]}>Bitirdiğin her kitabın sırtı, bitirdiğin sırayla.</Text>
+        <Text style={[styles.small, { color: colors.brandMuted }]}>{words.coloursNote}</Text>
       </View>
     ),
   });
@@ -212,10 +215,10 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
     soft: colors.brand,
     body: (
       <View style={styles.stack}>
-        <UpperText style={[styles.eyebrow, { color: colors.brand }]}>En çok okuduğun ay</UpperText>
+        <UpperText style={[styles.eyebrow, { color: colors.brand }]}>{words.topMonth}</UpperText>
         <Text style={[styles.headline, { color: INK }]}>{monthNames[topMonth]}</Text>
         <Text style={[styles.lead, { color: colors.brand }]}>
-          {year.byMonth[topMonth].toLocaleString('tr-TR')} sayfa. Yılın en yoğun ayı.
+          {words.topMonthLine(number(year.byMonth[topMonth]))}
         </Text>
         <View style={styles.spacer} />
         <View style={styles.chart}>
@@ -246,9 +249,9 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
     soft: '#DCE5D0',
     body: (
       <View style={styles.stack}>
-        <UpperText style={[styles.eyebrow, { color: '#DCE5D0' }]}>Okuma ritmin</UpperText>
-        <Text style={[styles.headline, { color: CREAM }]}>{weekdayNames[topWeekday]} günleri senindi</Text>
-        <Text style={[styles.lead, { color: '#DCE5D0' }]}>Haftanın en çok sayfa çevirdiğin günü.</Text>
+        <UpperText style={[styles.eyebrow, { color: '#DCE5D0' }]}>{words.rhythm}</UpperText>
+        <Text style={[styles.headline, { color: CREAM }]}>{words.weekdayYours(weekdayNames[topWeekday])}</Text>
+        <Text style={[styles.lead, { color: '#DCE5D0' }]}>{words.rhythmLine}</Text>
         <View style={styles.spacer} />
         <View style={styles.week}>
           {year.byWeekday.map((pages, day) => {
@@ -282,15 +285,15 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
       soft: colors.brand,
       body: (
         <View style={styles.stack}>
-          <UpperText style={[styles.eyebrow, { color: colors.brand }]}>Uçlar</UpperText>
-          <Text style={[styles.headline, { color: INK }]}>En kalını ve en incesi</Text>
+          <UpperText style={[styles.eyebrow, { color: colors.brand }]}>{words.extremes}</UpperText>
+          <Text style={[styles.headline, { color: INK }]}>{words.extremesTitle}</Text>
           <View style={styles.spacer} />
           <View style={styles.pair}>
-            <Extreme book={year.longest} label="En uzun" />
-            <Extreme book={year.shortest} label="En kısa" />
+            <Extreme book={year.longest} label={words.longest} />
+            <Extreme book={year.shortest} label={words.shortest} />
           </View>
           <Text style={[styles.small, { color: colors.brand }]}>
-            Arada tam {year.longest.pages - year.shortest.pages} sayfa var.
+            {words.apart(year.longest.pages - year.shortest.pages)}
           </Text>
         </View>
       ),
@@ -307,10 +310,10 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
       soft: '#F3D9C2',
       body: (
         <View style={styles.center}>
-          <UpperText style={[styles.eyebrow, { color: '#F3D9C2' }]}>Yılın yazarı</UpperText>
+          <UpperText style={[styles.eyebrow, { color: '#F3D9C2' }]}>{words.author}</UpperText>
           <Text style={[styles.name, { color: CREAM }]}>{topAuthor.name}</Text>
           <Text style={[styles.lead, { color: '#F3D9C2' }]}>
-            {topAuthor.count} kitabını bitirdin. Bir yazara bu kadar sadakat az görülür.
+            {words.authorLine(topAuthor.count)}
           </Text>
         </View>
       ),
@@ -324,8 +327,8 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
       soft: colors.brand,
       body: (
         <View style={styles.stack}>
-          <UpperText style={[styles.eyebrow, { color: colors.brand }]}>Beş yıldız verdiklerin</UpperText>
-          <Text style={[styles.headline, { color: INK }]}>Kalbinde yer edenler</Text>
+          <UpperText style={[styles.eyebrow, { color: colors.brand }]}>{words.fiveStars}</UpperText>
+          <Text style={[styles.headline, { color: INK }]}>{words.fiveStarsTitle}</Text>
           <View style={styles.spacer} />
           <View style={styles.polaroids}>
             {year.fiveStars.slice(0, 4).map((book, position) => (
@@ -351,7 +354,7 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
     soft: colors.brandSoft,
     body: (
       <View style={styles.stack}>
-        <UpperText style={[styles.eyebrow, { color: colors.brandSoft }]}>Özetin</UpperText>
+        <UpperText style={[styles.eyebrow, { color: colors.brandSoft }]}>{words.summary}</UpperText>
         <View style={styles.summary}>
           <View style={styles.summaryCovers}>
             {year.palette.slice(0, 8).map((book) => (
@@ -360,10 +363,10 @@ function buildCards(year: ReturnType<typeof yearInBooks>, shown: number): Card[]
           </View>
           <View style={styles.summaryGrid}>
             {[
-              { value: String(year.finished.length), label: 'kitap' },
-              ...(year.pages ? [{ value: year.pages.toLocaleString('tr-TR'), label: 'sayfa' }] : []),
-              ...(topMonth !== null ? [{ value: monthNames[topMonth], label: 'en yoğun ay' }] : []),
-              ...(topAuthor ? [{ value: topAuthor.name, label: 'yılın yazarı', wide: true }] : []),
+              { value: String(year.finished.length), label: words.bookWord(year.finished.length) },
+              ...(year.pages ? [{ value: number(year.pages), label: words.pageWord(year.pages) }] : []),
+              ...(topMonth !== null ? [{ value: monthNames[topMonth], label: words.busiestMonth }] : []),
+              ...(topAuthor ? [{ value: topAuthor.name, label: words.authorOfYear, wide: true }] : []),
             ].map((fact) => (
               <View key={fact.label} style={'wide' in fact ? styles.whole : styles.half}>
                 <Fact ink={INK} soft="#5F6862" value={fact.value} label={fact.label} />
@@ -400,7 +403,7 @@ function Extreme({ book, label }: { book: Book; label: string }) {
       <Text style={styles.extremeTitle} numberOfLines={2}>
         {book.title}
       </Text>
-      <Text style={styles.factLabel}>{book.pages} sayfa</Text>
+      <Text style={styles.factLabel}>{t().common.pages(book.pages)}</Text>
     </View>
   );
 }

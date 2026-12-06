@@ -8,6 +8,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { outline } from '@/features/stats/Stamp';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
+import { t } from '@/i18n';
 
 const GAP = 6;
 export const FLAME = '#E09B2D';
@@ -90,9 +91,9 @@ function DayCell({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${number}. gün${
-        book ? `, ${book.title}, ${day.finished ? 'bitirdin' : `yüzde ${Math.round(progress * 100)}`}` : ''
-      }${others > 0 ? `, ${others} kitap daha` : ''}${read ? ', okudun' : day.finished ? ', okuma kaydı yok' : ''}`}
+      accessibilityLabel={`${t().art.dayLabel(number)}${
+        book ? `, ${book.title}${day.finished ? t().art.dayFinished : t().art.dayPercent(Math.round(progress * 100))}` : ''
+      }${others > 0 ? t().art.dayMore(others) : ''}${read ? t().art.dayRead : day.finished ? t().art.dayNoLog : ''}`}
       disabled={future}
       onPress={onPress}
       style={[

@@ -6,6 +6,7 @@ import { MonthPainting } from '@/features/year/MonthPainting';
 import { PaintingWall, type WallMonth } from '@/features/year/PaintingWall';
 import { useToday } from '@/lib/today';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Every month's painting for a year on one wall, as far as each was painted.
 export default function GalleryScreen() {
@@ -36,21 +37,19 @@ export default function GalleryScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Tablo koleksiyonu"
+        eyebrow={t().art.collection}
         title={String(year)}
         subtitle={
-          finished > 0
-            ? `${months.length} tablodan ${finished} tanesi tamamlandı.`
-            : 'Bir ayı her gün okursan tablosu tamamlanır.'
+          finished > 0 ? t().art.completed(finished, months.length) : t().art.howToComplete
         }
         actions={
           firstYear < YEAR ? (
             <>
               {year > firstYear ? (
-                <IconButton plain icon="chevronLeft" label="Önceki yıl" onPress={() => setYear(year - 1)} />
+                <IconButton plain icon="chevronLeft" label={t().art.previousYear} onPress={() => setYear(year - 1)} />
               ) : null}
               {year < YEAR ? (
-                <IconButton plain icon="chevronRight" label="Sonraki yıl" onPress={() => setYear(year + 1)} />
+                <IconButton plain icon="chevronRight" label={t().art.nextYear} onPress={() => setYear(year + 1)} />
               ) : null}
             </>
           ) : null

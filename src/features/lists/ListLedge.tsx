@@ -8,6 +8,7 @@ import type { LibraryVisibility } from '@/features/profile/profileStore';
 import { colors, spacing, themed } from '@/theme';
 
 import type { ListColor, ReadingList } from './listStore';
+import { localized, t } from '@/i18n';
 
 export const LIST_COVER = 92;
 
@@ -21,11 +22,7 @@ export const glass: Record<ListColor, { face: string; edge: string }> = {
 };
 
 export const visibilityIcon: Record<LibraryVisibility, IconName> = { public: 'sparkle', friends: 'friends', private: 'lock' };
-export const visibilityLabel: Record<LibraryVisibility, string> = {
-  public: 'Herkes',
-  friends: 'Arkadaşlar',
-  private: 'Yalnızca ben',
-};
+export const visibilityLabel: Record<LibraryVisibility, string> = localized((strings) => strings.lists.visibility);
 
 export function listBooks(list: ReadingList): Book[] {
   return list.items.map((item) => bookById(item.bookId)).filter((book): book is Book => !!book);
@@ -62,7 +59,7 @@ export function ListLedge({ list, showVisibility = true }: { list: ReadingList; 
           {showVisibility ? <Icon name={visibilityIcon[list.visibility]} size={14} color="textMuted" /> : null}
           <Text variant="caption" color="textMuted">
             {showVisibility ? `${visibilityLabel[list.visibility]} · ` : ''}
-            {books.length} kitap
+            {t().common.books(books.length)}
           </Text>
           <Icon name="chevronRight" size={16} color="textMuted" />
         </View>
@@ -85,7 +82,7 @@ export function ListLedge({ list, showVisibility = true }: { list: ReadingList; 
           ) : (
             <Pressable accessibilityRole="button" onPress={open} style={styles.empty}>
               <Text variant="small" color="textMuted">
-                Henüz kitap yok
+                {t().lists.noBooks}
               </Text>
             </Pressable>
           )}

@@ -5,6 +5,7 @@ import { Text } from '@/components/ui';
 import { readingCandle, thisWeek, weekdayInitials } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { colors, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // This week as seven small candles: lit on days with reading, out on days
 // without, and only drawn in outline for days still to come.
@@ -15,25 +16,25 @@ export function WeekCandles() {
 
   const headline =
     today && streak > 1
-      ? `${streak} gündür yanıyor`
+      ? t().art.litDays(streak)
       : today
-        ? 'Bugün yandı'
+        ? t().art.litToday
         : streak > 0
-          ? `${streak} günlük mumun bekliyor`
-          : 'Mum söndü';
+          ? t().art.waiting(streak)
+          : t().art.out;
   const line = today
     ? best > streak
-      ? `En uzun serin ${best} gün.`
-      : 'Bu senin en uzun serin.'
+      ? t().art.best(best)
+      : t().art.yourBest
     : streak > 0
-      ? 'Bugün bir sayfa okursan sönmez.'
-      : 'Ceza yok; bir sayfa okuyunca yeniden yanar.';
+      ? t().art.keepLit
+      : t().art.noPenalty;
 
   return (
     <View style={styles.root}>
       <View style={styles.head}>
         <Text variant="eyebrow" color="textSecondary">
-          Okuma mumu
+          {t().art.candle}
         </Text>
         <Text variant="heading">{headline}</Text>
         <Text variant="small" color="textSecondary">

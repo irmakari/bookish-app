@@ -12,6 +12,7 @@ import { myBooks, setStatus, useLibrary } from '@/features/library/libraryStore'
 import { removeFromWishlist, useWishlist } from '@/features/wishlist/wishlistStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, fonts, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // More slices than this and the titles no longer fit.
 const MAX_SLICES = 10;
@@ -91,7 +92,7 @@ export default function WheelScreen() {
   const start = (book: Book) => {
     setStatus(book.id, 'reading');
     removeFromWishlist(book.id);
-    showToast('İyi okumalar');
+    showToast(t().wheel.happyReading);
     router.replace({ pathname: '/book/[id]', params: { id: book.id } });
   };
 
@@ -101,11 +102,11 @@ export default function WheelScreen() {
         <BackButton />
         <PageHeader
           style={styles.header}
-          eyebrow="Kararsızlar için"
-          title="Çark için en az iki kitap lazım"
-          subtitle="Kitap sayfalarında kalbe dokunarak istek listene ekle ya da rafına okuyacağın kitaplar koy. Çark ikisinden birden döner."
+          eyebrow={t().wheel.eyebrow}
+          title={t().wheel.needTwo}
+          subtitle={t().wheel.needTwoHint}
         />
-        <Button label="Kitap keşfet" onPress={() => router.replace('/feed')} />
+        <Button label={t().wheel.discover} onPress={() => router.replace('/feed')} />
       </Screen>
     );
   }
@@ -115,9 +116,9 @@ export default function WheelScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Kararsızlar için"
-        title="Sıradaki kitabını çark seçsin"
-        subtitle={`İstek listen ve okuyacakların arasından ${count} kitap.`}
+        eyebrow={t().wheel.eyebrow}
+        title={t().wheel.title}
+        subtitle={t().wheel.subtitle(count)}
       />
 
       <View style={[styles.stage, { height: size + 24 }]}>
@@ -147,14 +148,14 @@ export default function WheelScreen() {
         </Animated.View>
       </View>
 
-      <Button label={spinning ? 'Dönüyor…' : winner ? 'Tekrar çevir' : 'Çevir'} onPress={spin} disabled={spinning} />
+      <Button label={spinning ? t().wheel.spinning : winner ? t().wheel.again : t().wheel.spin} onPress={spin} disabled={spinning} />
 
       {winner ? (
         <Card style={styles.result}>
           <BookCover book={winner} width={72} />
           <View style={styles.resultText}>
             <Text variant="eyebrow" color="textSecondary">
-              Çark bunu seçti
+              {t().wheel.picked}
             </Text>
             <Text variant="bookTitleSmall" numberOfLines={2}>
               {winner.title}
@@ -163,7 +164,7 @@ export default function WheelScreen() {
               {winner.author}
             </Text>
             <View style={styles.resultActions}>
-              <Button label="Okumaya başla" onPress={() => start(winner)} style={styles.flex} />
+              <Button label={t().book.startReading} onPress={() => start(winner)} style={styles.flex} />
             </View>
           </View>
         </Card>
@@ -172,7 +173,7 @@ export default function WheelScreen() {
       {winner ? (
         <Button
           variant="quiet"
-          label="Başka kitaplarla karıştır"
+          label={t().wheel.shuffle}
           onPress={() => {
             setWinner(null);
             setBooks(candidates(wishlist));

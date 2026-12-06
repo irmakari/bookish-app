@@ -8,15 +8,10 @@ import { BookCover } from '@/features/book/BookCover';
 import { type Pick, pickFor, type PickMood } from '@/features/picks/picks';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
-const moods: { value: PickMood; label: string }[] = [
-  { value: 'huzunlu', label: moodLabel.huzunlu },
-  { value: 'merak', label: moodLabel.merak },
-  { value: 'hafif', label: moodLabel.hafif },
-  { value: 'yogun', label: moodLabel.yogun },
-  { value: 'komik', label: moodLabel.komik },
-  { value: 'kisa', label: 'Kısa' },
-];
+const moods: PickMood[] = ['huzunlu', 'merak', 'hafif', 'yogun', 'komik', 'kisa'];
+const pickLabel = (mood: PickMood) => (mood === 'kisa' ? t().picks.short : moodLabel[mood]);
 
 // "What do you feel like reading?" The reader picks a mood and gets one
 // book for it, drawn at random from the editors' picks; another tap draws
@@ -45,15 +40,15 @@ export default function PicksScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Kararsız kaldıysan"
-        title="Ne okumak istersin?"
-        subtitle="Bir ruh hali seç, editörlerin seçtiklerinden sana bir kitap çekelim."
+        eyebrow={t().picks.eyebrow}
+        title={t().picks.title}
+        subtitle={t().picks.subtitle}
       />
 
-      <Section title="Ruh hali">
+      <Section title={t().picks.mood}>
         <View style={styles.moods}>
           {moods.map((option) => (
-            <Chip key={option.value} label={option.label} selected={mood === option.value} onPress={() => draw(option.value)} />
+            <Chip key={option} label={pickLabel(option)} selected={mood === option} onPress={() => draw(option)} />
           ))}
         </View>
       </Section>
@@ -61,12 +56,12 @@ export default function PicksScreen() {
       {state === 'loading' ? (
         <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
       ) : state === 'none' ? (
-        <EmptyState title="Bu ruh haline kitap kalmadı" body="Uygun kitapların hepsi zaten rafında. Başka bir ruh hali dene." />
+        <EmptyState title={t().picks.noneLeft} body={t().picks.noneLeftBody} />
       ) : state === 'failed' ? (
         <EmptyState
-          title="Öneriler yüklenemedi"
-          body="İnternetini kontrol edip yeniden dene."
-          action={mood ? { label: 'Yeniden dene', onPress: () => draw(mood) } : undefined}
+          title={t().picks.failed}
+          body={t().picks.failedBody}
+          action={mood ? { label: t().picks.retry, onPress: () => draw(mood) } : undefined}
         />
       ) : pick && mood ? (
         <Card style={styles.pick}>
@@ -85,12 +80,12 @@ export default function PicksScreen() {
             ) : null}
           </View>
           <View style={styles.actions}>
-            <Button label="Kitaba bak" onPress={() => router.push({ pathname: '/book/[id]', params: { id: pick.book.id } })} />
-            <Button variant="quiet" label="Başka bir tane" onPress={() => draw(mood, pick.book.id)} />
+            <Button label={t().picks.seeBook} onPress={() => router.push({ pathname: '/book/[id]', params: { id: pick.book.id } })} />
+            <Button variant="quiet" label={t().picks.another} onPress={() => draw(mood, pick.book.id)} />
           </View>
         </Card>
       ) : (
-        <EmptyState title="Önce bir ruh hali seç" body="Hüzünlü mü, hafif mi? Seçtiğin an bir kitap çıkar." />
+        <EmptyState title={t().picks.pickFirst} body={t().picks.pickFirstBody} />
       )}
     </Screen>
   );

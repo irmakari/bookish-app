@@ -13,6 +13,7 @@ import { useFinishedPaintings } from '@/features/year/finishedPaintings';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Everything the reader has gathered, in one place: what stands on their
 // shelf right now, the ornaments (all of them free, to put on the shelf
@@ -34,22 +35,22 @@ export default function InventoryScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader eyebrow="Envanterin" title="Biriktirdiklerin" subtitle="Rafında duranlar, süslerin, tabloların ve pulların." />
+      <PageHeader eyebrow={t().inventory.eyebrow} title={t().inventory.title} subtitle={t().inventory.subtitle} />
 
-      <Section title="Rafında şimdi">
+      <Section title={t().inventory.onShelfNow}>
         <View style={styles.tiles}>
-          <StatTile value={String(booksOnShelf)} label="kitap" />
-          <StatTile value={String(decorOnShelf.length)} label="süs" />
-          <StatTile value={String(paintingsOnShelf.size)} label="tablo" />
+          <StatTile value={String(booksOnShelf)} label={t().inventory.books(booksOnShelf)} />
+          <StatTile value={String(decorOnShelf.length)} label={t().inventory.decorations(decorOnShelf.length)} />
+          <StatTile value={String(paintingsOnShelf.size)} label={t().inventory.paintings(paintingsOnShelf.size)} />
         </View>
       </Section>
 
-      <Section title="Süsler" note={`${decorKinds.length} süs, hepsi senin`}>
+      <Section title={t().inventory.decor} note={t().inventory.decorNote(decorKinds.length)}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.row}>
           {decorKinds.map((kind) => {
             const count = decorOnShelf.filter((placed) => placed === kind).length;
             return (
-              <View key={kind} style={styles.item} accessible accessibilityLabel={`${decorLabel[kind]}${count ? ', rafında' : ''}`}>
+              <View key={kind} style={styles.item} accessible accessibilityLabel={`${decorLabel[kind]}${count ? t().inventory.onShelfSuffix : ''}`}>
                 <View style={styles.art}>
                   <Decor kind={kind} lit edge={false} />
                 </View>
@@ -57,18 +58,18 @@ export default function InventoryScreen() {
                   {decorLabel[kind]}
                 </Text>
                 <Text variant="caption" color={count ? 'accent' : 'textMuted'}>
-                  {count ? (count > 1 ? `Rafında ×${count}` : 'Rafında') : 'Kutuda'}
+                  {count ? (count > 1 ? t().inventory.onShelfTimes(count) : t().inventory.onShelf) : t().inventory.inBox}
                 </Text>
               </View>
             );
           })}
         </ScrollView>
         <Text variant="small" color="textSecondary">
-          Rafını düzenlerken istediğini koyup kaldırabilirsin.
+          {t().inventory.arrangeHint}
         </Text>
       </Section>
 
-      <Section title="Tablolar" note={paintings.length ? `${paintings.length} tamamlandı` : undefined}>
+      <Section title={t().inventory.paintingsTitle} note={paintings.length ? t().inventory.complete(paintings.length) : undefined}>
         {paintings.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.row}>
             {paintings.map(({ painting, year, month }) => (
@@ -80,7 +81,7 @@ export default function InventoryScreen() {
                   {monthNames[month]} {year}
                 </Text>
                 <Text variant="caption" color={paintingsOnShelf.has(painting.id) ? 'accent' : 'textMuted'}>
-                  {paintingsOnShelf.has(painting.id) ? 'Rafında' : 'Kutuda'}
+                  {paintingsOnShelf.has(painting.id) ? t().inventory.onShelf : t().inventory.inBox}
                 </Text>
               </View>
             ))}
@@ -88,18 +89,18 @@ export default function InventoryScreen() {
         ) : (
           <Card>
             <Text variant="small" color="textSecondary">
-              Bir ayı her gün okuyunca o ayın tablosu tamamlanır ve buraya gelir.
+              {t().inventory.noPaintings}
             </Text>
           </Card>
         )}
       </Section>
 
       <ListGroup>
-        <ListRow leading="photo" title="Tablo koleksiyonu" subtitle="Her ayın tablosu, yıl yıl" onPress={() => router.push('/gallery')} />
+        <ListRow leading="photo" title={t().art.collection} subtitle={t().inventory.galleryHint} onPress={() => router.push('/gallery')} />
         <ListRow
           leading="star"
-          title="Pul koleksiyonu"
-          subtitle={stamps.length ? `${stamps.length} pul, bitirdiğin her kitaptan bir tane` : 'Bir kitabı bitirince ilk pulun gelir'}
+          title={t().inventory.stamps}
+          subtitle={stamps.length ? t().inventory.stampsHint(stamps.length) : t().inventory.firstStamp}
           onPress={() => router.push('/stamps')}
         />
       </ListGroup>

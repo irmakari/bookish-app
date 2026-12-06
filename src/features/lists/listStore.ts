@@ -4,6 +4,7 @@ import type { Book } from '@/data/books';
 import { fetchUnknownBooks, newId, saveToCatalogue } from '@/features/library/libraryStore';
 import type { LibraryVisibility } from '@/features/profile/profileStore';
 import { supabase } from '@/lib/supabase';
+import { localized } from '@/i18n';
 
 // Reading lists: named runs of books a reader keeps, each shown as a glass
 // ledge of covers, with an optional note on why a book is there. Who sees
@@ -34,12 +35,7 @@ type State = {
 const empty: State = { userId: null, loaded: false, mine: [], others: {} };
 
 export const listColors: ListColor[] = ['oak', 'forest', 'brass', 'ink'];
-export const listColorLabel: Record<ListColor, string> = {
-  oak: 'Meşe',
-  forest: 'Adaçayı',
-  brass: 'Pirinç',
-  ink: 'Gece',
-};
+export const listColorLabel: Record<ListColor, string> = localized((strings) => strings.lists.colours);
 
 const cacheKey = (userId: string) => `bookish.lists.${userId}`;
 const listeners = new Set<() => void>();
