@@ -8,6 +8,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { type ClubPreview, joinClub, previewClub } from '@/features/club/clubStore';
 import { successFeedback } from '@/lib/haptics';
 import { colors, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Opened from an invite link (bookish://club/join?code=…) or from the
 // clubs list, where the code is typed in.
@@ -50,11 +51,11 @@ export default function JoinClubScreen() {
     try {
       const id = await joinClub(clean);
       successFeedback();
-      showToast(`${club.name} kulübüne katıldın`);
+      showToast(t().club.joined(club.name));
       router.replace({ pathname: '/club/[id]', params: { id } });
     } catch (error) {
       const message = (error as Error).message;
-      showToast(message.includes('full') ? 'Bu kulüp dolu (en çok 30 okur).' : 'Katılamadın. İnternetini kontrol et.');
+      showToast(message.includes('full') ? t().club.full : t().club.joinFailed);
       setJoining(false);
     }
   };
@@ -62,13 +63,13 @@ export default function JoinClubScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow="Kitap kulübü" title="Davet koduyla katıl" />
+      <PageHeader style={styles.header} eyebrow={t().club.eyebrow} title={t().clubs.join} />
 
       <TextField
-        label="Davet kodu"
+        label={t().club.code}
         value={code}
         onChangeText={(value) => setCode(value.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}
-        placeholder="8 karakter, ör. 4F7A1C2E"
+        placeholder={t().club.codePlaceholder}
         autoCapitalize="characters"
         autoCorrect={false}
         autoFocus={!params.code}
@@ -77,12 +78,12 @@ export default function JoinClubScreen() {
       {looking ? <ActivityIndicator color={colors.textSecondary} /> : null}
       {failed ? (
         <Text variant="small" color="textSecondary">
-          Kulübe ulaşılamadı. İnternetini kontrol et.
+          {t().club.unreachable}
         </Text>
       ) : null}
       {shown && !club ? (
         <Text variant="small" color="textSecondary">
-          Bu kodla bir kulüp yok. Kodu bir daha kontrol et.
+          {t().club.noSuchClub}
         </Text>
       ) : null}
 
@@ -93,14 +94,14 @@ export default function JoinClubScreen() {
             <Text variant="heading">{club.name}</Text>
             {club.about ? <Text color="textSecondary">{club.about}</Text> : null}
             <Text variant="small" color="textSecondary">
-              {club.members} okur
+              {t().clubs.readers(club.members)}
             </Text>
             {book ? (
               <View style={styles.book}>
                 <BookCover book={book} width={44} />
                 <View style={styles.bookText}>
                   <Text variant="eyebrow" color="textSecondary">
-                    Şu an okunan
+                    {t().club.nowReading}
                   </Text>
                   <Text variant="bookTitleSmall" numberOfLines={2}>
                     {book.title}
@@ -112,10 +113,10 @@ export default function JoinClubScreen() {
               </View>
             ) : null}
           </View>
-          <Button label={club.joined ? 'Kulübe git' : 'Kulübe katıl'} onPress={join} loading={joining} />
+          <Button label={club.joined ? t().club.goToClub : t().club.joinClub} onPress={join} loading={joining} />
           {!club.joined && book ? (
             <Text variant="caption" color="textMuted" align="center">
-              Kitap rafına “okunuyor” olarak eklenir.
+              {t().club.addsToShelf}
             </Text>
           ) : null}
         </Card>

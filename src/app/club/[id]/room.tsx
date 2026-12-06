@@ -33,6 +33,7 @@ import { completeRoomReading, setPage, setStatus } from '@/features/library/libr
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { spacing } from '@/theme';
+import { t } from '@/i18n';
 
 // The club's reading room: the book café with the club's readers at its
 // tables. Who sits where comes from the server, live (see roomStore), so
@@ -68,15 +69,14 @@ const AWAY_WORTH_A_NOTE = 30_000;
 // "42 dk", "1 sa 5 dk": a length of time without seconds, so the reading
 // screen changes once a minute at most.
 function readable(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} dk`;
-  return `${Math.floor(minutes / 60)} sa ${minutes % 60} dk`;
+  return t().room.time(Math.floor(seconds / 60));
 }
 
 // "Ada", "Ada ve Can", "Ada, Can ve 2 kişi".
 function names(list: string[]) {
-  if (list.length <= 2) return list.join(' ve ');
-  return `${list[0]}, ${list[1]} ve ${list.length - 2} kişi`;
+  if (list.length === 1) return list[0];
+  if (list.length === 2) return t().room.two(list[0], list[1]);
+  return t().room.many(list[0], list[1], list.length - 2);
 }
 
 type Reader = RoomReader & { minutes: number; page: number };
@@ -247,8 +247,8 @@ export default function ClubRoomScreen() {
       // Sitting down counts as a touch: the reading screen comes a moment later.
       setDimmed(false);
       setTouchedAt((at) => at + 1);
-      if (result === 'taken') showToast('Boş sandalye kalmadı');
-      else if (result === 'failed') showToast('Oturamadın. Bağlantını kontrol edip tekrar dene.');
+      if (result === 'taken') showToast(t().room.noSeat);
+      else if (result === 'failed') showToast(t().room.sitFailed);
     });
   };
 
@@ -258,12 +258,12 @@ export default function ClubRoomScreen() {
     const sitting = session;
     const startPage = book?.page ?? 0;
     const minutes = await leaveRoom();
-    if (minutes === null) showToast('Kalkamadın. Bağlantını kontrol edip tekrar dene.');
+    if (minutes === null) showToast(t().room.leaveFailed);
     // Time was written for the book: ask where the reader got to.
     else if (minutes >= 1 && sitting?.bookId && book) {
       setMood(null);
       setEnded({ id: sitting.id, minutes, startPage });
-    } else showToast(minutes ? `${minutes} dakika okudun` : 'Kalktın');
+    } else showToast(minutes ? t().room.readMinutes(minutes) : t().room.stoodUp);
   };
 
   const savePage = (pageValue: number) => {
@@ -276,7 +276,7 @@ export default function ClubRoomScreen() {
     successFeedback();
     setEnded(null);
     if (pageValue >= book.pages) setFinishing(true);
-    else showToast(pages ? `${ended.minutes} dk, ${pages} sayfa okudun` : `${ended.minutes} dakika okudun`);
+    else showToast(pages ? t().room.readPages(ended.minutes, pages) : t().room.readMinutes(ended.minutes));
   };
 
   const togglePause = () => {
@@ -288,10 +288,10 @@ export default function ClubRoomScreen() {
   const company = readers.filter((reader) => !reader.mine);
   const companyLine =
     company.length === 0
-      ? 'Kafede tek başınasın'
+      ? t().room.alone
       : company.length === 1
-        ? `${company[0].name.split(' ')[0]} seninle okuyor`
-        : `${company[0].name.split(' ')[0]} ve ${company.length - 1} kişi seninle okuyor`;
+        ? t().room.withOne(company[0].name.split(' ')[0])
+        : t().room.withMany(company[0].name.split(' ')[0], company.length - 1);
 
   return (
     <View style={styles.root} onTouchStart={reading && !dimmed ? () => setTouchedAt(Date.now()) : undefined}>
@@ -308,12 +308,12 @@ export default function ClubRoomScreen() {
         onPressSeat={(seatId) => {
           if (taken.has(seatId)) return;
           if (fitsMe(seatId)) sit(seatId);
-          else showToast('Taburelere şimdilik yalnız kadın avatarlar oturabiliyor');
+          else showToast(t().room.stoolsOnly);
         }}
       />
 
       <View pointerEvents="box-none" style={[styles.bar, { top: insets.top + spacing.sm }, dimmed && styles.away]}>
-        <Control icon="chevronLeft" label="Odadan çık" onPress={() => goBack(`/club/${id}`)} />
+        <Control icon="chevronLeft" label={t().room.leaveRoom} onPress={() => goBack(`/club/${id}`)} />
         <View style={styles.title}>
           {session ? (
             <>
@@ -322,23 +322,23 @@ export default function ClubRoomScreen() {
                 {clock}
               </Text>
               <Text variant="small" numberOfLines={1} style={[styles.inkSoft, styles.grow]}>
-                {session.pausedAt ? 'moladasın' : (book?.title ?? 'okuyorsun')}
+                {session.pausedAt ? t().room.onBreak : (book?.title ?? t().room.reading)}
               </Text>
             </>
           ) : (
             <View style={styles.titleText}>
               <Text variant="label" numberOfLines={1} style={styles.ink}>
-                {club?.name ?? 'Okuma odası'}
+                {club?.name ?? t().club.room}
               </Text>
               <Text variant="caption" numberOfLines={1} style={styles.inkSoft}>
-                {readers.length ? `${readers.length} kişi okuyor` : 'Oda şimdilik boş'}
+                {readers.length ? t().room.readersIn(readers.length) : t().room.empty}
               </Text>
             </View>
           )}
         </View>
         <Control
           icon={evening ? 'sun' : 'moon'}
-          label={evening ? 'Gündüze al' : 'Akşama al'}
+          label={evening ? t().room.toDay : t().room.toEvening}
           onPress={() => {
             tapFeedback();
             setEvening(!evening);
@@ -349,7 +349,7 @@ export default function ClubRoomScreen() {
       <View pointerEvents="box-none" style={[styles.footer, { bottom: insets.bottom + spacing.lg }, dimmed && styles.away]}>
         {session ? null : (
           <Text variant="caption" align="center" style={styles.inkSoft}>
-            {readers.length ? 'ya da boş bir sandalyeye dokun' : 'İlk oturan sen ol; kulübe haber gider'}
+            {readers.length ? t().room.orTapSeat : t().room.sitFirst}
           </Text>
         )}
         <View style={styles.actions}>
@@ -358,7 +358,7 @@ export default function ClubRoomScreen() {
             <Control
               icon="locate"
               size={ACTION}
-              label="Beni bul"
+              label={t().room.findMe}
               onPress={() => {
                 tapFeedback();
                 lookAt(mySeatId);
@@ -381,7 +381,7 @@ export default function ClubRoomScreen() {
                   </View>
                 )}
                 <Text variant="bodyStrong" style={styles.dark}>
-                  {session.pausedAt ? 'Devam et' : 'Mola ver'}
+                  {session.pausedAt ? t().room.resume : t().room.pause}
                 </Text>
               </Pressable>
               <Pressable
@@ -390,7 +390,7 @@ export default function ClubRoomScreen() {
                 style={({ pressed }) => [styles.secondary, pressed && styles.controlPressed]}
               >
                 <Text variant="bodyStrong" style={styles.ink}>
-                  Bitir
+                  {t().room.finish}
                 </Text>
               </Pressable>
             </>
@@ -401,13 +401,13 @@ export default function ClubRoomScreen() {
               onPress={() => {
                 const seat = freeSeatFor(new Set());
                 if (seat) sit(seat.id);
-                else showToast('Boş sandalye kalmadı');
+                else showToast(t().room.noSeat);
               }}
               style={({ pressed }) => [styles.primary, (pressed || busy) && styles.pressed]}
             >
               <Icon name="book" size={18} tint="#2A1D12" />
               <Text variant="bodyStrong" style={styles.dark}>
-                Otur ve oku
+                {t().room.sitAndRead}
               </Text>
             </Pressable>
           )}
@@ -421,13 +421,13 @@ export default function ClubRoomScreen() {
         <Animated.View entering={FadeIn.duration(900)} exiting={FadeOut.duration(250)} style={styles.readingMode}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Kafeye dön"
+            accessibilityLabel={t().room.backToCafe}
             onPress={wake}
             style={styles.readingBody}
           >
             <Icon name="lamp" size={28} tint={BRASS} filled />
             <Text variant="display" style={styles.readingClock}>
-              {elapsed < 60 ? 'Başladın' : readable(elapsed)}
+              {elapsed < 60 ? t().room.started : readable(elapsed)}
             </Text>
             {book ? (
               <Text variant="bookTitleSmall" align="center" numberOfLines={2} style={styles.readingSoft}>
@@ -438,33 +438,30 @@ export default function ClubRoomScreen() {
               {companyLine}
             </Text>
             <Text variant="caption" align="center" style={[styles.readingFaint, styles.readingHint]}>
-              Kafeye dönmek için dokun
+              {t().room.tapToCafe}
             </Text>
           </Pressable>
         </Animated.View>
       ) : null}
 
-      <Sheet visible={!!welcome} onClose={() => setWelcome(null)} title="Tekrar hoş geldin">
+      <Sheet visible={!!welcome} onClose={() => setWelcome(null)} title={t().room.welcomeBack}>
         {welcome ? (
           <View style={styles.card}>
             <Text>
-              Okuma süren: {readable(elapsed)}
+              {t().room.yourTime(readable(elapsed))}
               {book ? ` · ${book.title}` : ''}
             </Text>
             {welcome.came.length || welcome.left.length ? (
               <Text color="textSecondary">
-                Sen okurken
-                {welcome.came.length ? ` ${names(welcome.came)} geldi` : ''}
-                {welcome.came.length && welcome.left.length ? ',' : ''}
-                {welcome.left.length ? ` ${names(welcome.left)} kalktı` : ''}.
+                {t().room.whileAway(welcome.came.length ? names(welcome.came) : '', welcome.left.length ? names(welcome.left) : '')}
               </Text>
             ) : null}
             <View style={styles.welcomeActions}>
-              <Button label="Okumaya devam" onPress={() => setWelcome(null)} />
+              <Button label={t().room.keepReading} onPress={() => setWelcome(null)} />
               {book ? (
                 <Button
                   variant="secondary"
-                  label="Sayfamı gir"
+                  label={t().room.enterPage}
                   onPress={() => {
                     setWelcome(null);
                     router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } });
@@ -476,21 +473,20 @@ export default function ClubRoomScreen() {
         ) : null}
       </Sheet>
 
-      <Sheet visible={asking && !welcome} onClose={() => stillReading()} title="Hâlâ okuyor musun?">
+      <Sheet visible={asking && !welcome} onClose={() => stillReading()} title={t().room.stillTitle}>
         <View style={styles.card}>
           <Text color="textSecondary">
-            {readable(elapsed)} oldu. Yarım saat içinde cevap gelmezse odadan kalkmış sayılırsın; o ana kadar okuduğun
-            kaydedilir.
+            {t().room.stillBody(readable(elapsed))}
           </Text>
           <View style={styles.welcomeActions}>
             <Button
-              label="Okuyorum"
+              label={t().room.stillYes}
               onPress={() => {
                 setTouchedAt(Date.now());
                 stillReading();
               }}
             />
-            <Button variant="secondary" label="Bitir" onPress={finish} />
+            <Button variant="secondary" label={t().room.finish} onPress={finish} />
           </View>
         </View>
       </Sheet>
@@ -498,8 +494,8 @@ export default function ClubRoomScreen() {
       <Sheet
         visible={!!ended}
         onClose={() => setEnded(null)}
-        title="Nereye geldin?"
-        subtitle={ended ? `${ended.minutes} dakika okudun` : undefined}
+        title={t().progress.whereTitle}
+        subtitle={ended ? t().room.readMinutes(ended.minutes) : undefined}
       >
         {ended && book ? (
           <EndForm book={book} startPage={ended.startPage} mood={mood} onMood={setMood} onSave={savePage} />
@@ -514,22 +510,22 @@ export default function ClubRoomScreen() {
             {book ? (
               <Text color="textSecondary">
                 {book.title}
-                {open.page ? ` · s. ${open.page}` : ''}
+                {open.page ? ` · ${t().common.page(open.page)}` : ''}
               </Text>
             ) : null}
             <Text color="textSecondary">
               {open.status === 'break'
-                ? 'Kısa bir molada'
+                ? t().room.shortBreak
                 : open.mine
                   ? open.minutes
-                    ? `${open.minutes} dakikadır okuyorsun`
-                    : 'Yeni oturdun'
-                  : `${open.minutes} dakikadır okuyor`}
+                    ? t().room.youFor(open.minutes)
+                    : t().room.justSat
+                  : t().room.theyFor(open.minutes)}
             </Text>
             {open.mine ? (
               <Button
                 variant="secondary"
-                label={savedAvatar ? 'Avatarını düzenle' : 'Avatarını oluştur'}
+                label={savedAvatar ? t().room.editAvatar : t().room.makeAvatar}
                 style={styles.cardAction}
                 onPress={() => {
                   setOpenId(null);

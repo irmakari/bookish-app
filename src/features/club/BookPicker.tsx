@@ -9,6 +9,7 @@ import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { searchBooks } from '@/lib/bookSearch';
 import { localIso } from '@/lib/dates';
 import { colors, spacing, themed } from '@/theme';
+import { type Strings, t } from '@/i18n';
 
 const sameBook = (a: Book, b: Book) =>
   a.title.toLocaleLowerCase('tr-TR') === b.title.toLocaleLowerCase('tr-TR') &&
@@ -53,12 +54,12 @@ export function BookPicker({
             {picked.title}
           </Text>
           <Text variant="small" color="textSecondary" numberOfLines={1}>
-            {picked.author} · {picked.pages} sayfa
+            {picked.author} · {t().common.pages(picked.pages)}
           </Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => onPick(null)} hitSlop={spacing.sm}>
           <Text variant="label" color="accent">
-            Değiştir
+            {t().club.change}
           </Text>
         </Pressable>
       </Card>
@@ -78,9 +79,15 @@ export function BookPicker({
 
   return (
     <View style={styles.root}>
-      <TextField value={query} onChangeText={setQuery} placeholder="Kitap adı ya da yazar" autoCorrect={false} returnKeyType="search" />
+      <TextField value={query} onChangeText={setQuery} placeholder={t().search.placeholder} autoCorrect={false} returnKeyType="search" />
       <Text variant="label" color="textSecondary">
-        {trimmed ? (list.length ? `${list.length} sonuç` : searching ? 'Aranıyor…' : 'Sonuç yok') : 'Rafından'}
+        {trimmed
+          ? list.length
+            ? t().search.results(list.length)
+            : searching
+              ? t().search.searching
+              : t().search.noResults
+          : t().club.fromShelf}
       </Text>
       <View style={styles.list}>
         {list.slice(0, 10).map((book) => (
@@ -89,7 +96,7 @@ export function BookPicker({
             bare
             leading={<BookCover book={book} width={36} />}
             title={book.title}
-            subtitle={[book.author, book.pages ? `${book.pages} sayfa` : ''].filter(Boolean).join(' · ')}
+            subtitle={[book.author, book.pages ? t().common.pages(book.pages) : ''].filter(Boolean).join(' · ')}
             onPress={() => onPick(book)}
           />
         ))}
@@ -99,12 +106,12 @@ export function BookPicker({
   );
 }
 
-const deadlines: { label: string; days: number | null }[] = [
-  { label: 'Tarih yok', days: null },
-  { label: '2 hafta', days: 14 },
-  { label: '1 ay', days: 30 },
-  { label: '6 hafta', days: 42 },
-  { label: '2 ay', days: 60 },
+const deadlines: { key: keyof Strings['club']['deadlines']; days: number | null }[] = [
+  { key: 'none', days: null },
+  { key: 'twoWeeks', days: 14 },
+  { key: 'month', days: 30 },
+  { key: 'sixWeeks', days: 42 },
+  { key: 'twoMonths', days: 60 },
 ];
 
 export function deadlineFrom(days: number | null): string | undefined {
@@ -119,7 +126,7 @@ export function DeadlinePicker({ days, onChange }: { days: number | null; onChan
   return (
     <View style={styles.chips}>
       {deadlines.map((option) => (
-        <Chip key={option.label} label={option.label} selected={days === option.days} onPress={() => onChange(option.days)} />
+        <Chip key={option.key} label={t().club.deadlines[option.key]} selected={days === option.days} onPress={() => onChange(option.days)} />
       ))}
     </View>
   );

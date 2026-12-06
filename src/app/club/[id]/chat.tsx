@@ -40,8 +40,9 @@ import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
+import { locale, t } from '@/i18n';
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 // A member's shelf and profile, from their face in the chat.
 function openProfile(userId: string) {
@@ -54,9 +55,9 @@ function dayLabel(iso: string): string {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
-  if (day.toDateString() === today.toDateString()) return 'Bugün';
-  if (day.toDateString() === yesterday.toDateString()) return 'Dün';
-  return day.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  if (day.toDateString() === today.toDateString()) return t().timeline.today;
+  if (day.toDateString() === yesterday.toDateString()) return t().timeline.yesterday;
+  return day.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 }
 
 // Past this long a pause, the next message starts a new run with a face.
@@ -99,7 +100,7 @@ function Quote({ message, mine, hidden }: { message?: ClubChatMessage; mine: boo
   return (
     <View style={[styles.quote, mine ? styles.quoteMine : styles.quoteTheirs]}>
       <Text variant="label" color={mine ? 'textOnAccent' : 'accent'} numberOfLines={1}>
-        {message ? message.friend.name : 'Mesaj'}
+        {message ? message.friend.name : t().chat.message}
       </Text>
       <Text
         variant="small"
@@ -107,7 +108,7 @@ function Quote({ message, mine, hidden }: { message?: ClubChatMessage; mine: boo
         numberOfLines={2}
         style={mine && styles.quoteMineText}
       >
-        {!message ? 'Bu mesaj silindi' : hidden ? `s. ${message.page} · senden ileride` : message.text}
+        {!message ? t().chat.deleted : hidden ? t().club.ahead(message.page) : message.text}
       </Text>
     </View>
   );
@@ -171,7 +172,7 @@ export default function ClubChatScreen() {
     return (
       <View style={[styles.root, styles.gone, { paddingTop: insets.top + spacing.lg }]}>
         <BackButton />
-        <EmptyState title="Bu kulübü göremiyorsun" />
+        <EmptyState title={t().club.cantSee} />
       </View>
     );
   }
@@ -189,12 +190,12 @@ export default function ClubChatScreen() {
       <TopBar
         style={[styles.top, { paddingTop: insets.top + spacing.sm }]}
         title={club.name}
-        subtitle={book ? `${book.title} · sen s. ${myPage}` : `${club.members.length} okur`}
+        subtitle={book ? t().club.youAt(book.title, myPage) : t().clubs.readers(club.members.length)}
         right={
           book ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${book.title}, kitabın sayfasını aç`}
+              accessibilityLabel={t().chat.openBook(book.title)}
               onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
               hitSlop={spacing.sm}
               style={({ pressed }) => pressed && styles.coverPressed}
@@ -216,8 +217,7 @@ export default function ClubChatScreen() {
           <View style={styles.empty}>
             <Icon name="comment" size={28} color="textMuted" />
             <Text color="textSecondary" align="center">
-              Sohbeti sen başlat. Her mesaj bulunduğun sayfayı taşır; senden geride olanlar spoiler&apos;a karşı
-              uyarılır.
+              {t().chat.empty}
             </Text>
           </View>
         ) : null}
@@ -251,7 +251,7 @@ export default function ClubChatScreen() {
                       {firstOfRun ? (
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel={`${message.friend.name} profilini aç`}
+                          accessibilityLabel={t().chat.openProfile(message.friend.name)}
                           hitSlop={6}
                           onPress={() => openProfile(message.userId)}
                         >
@@ -263,7 +263,7 @@ export default function ClubChatScreen() {
                   {sealed ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Sayfa ${message.page}, senden ileride yazılmış mesaj. Göstermek için dokun.`}
+                      accessibilityLabel={t().chat.sealedLabel(message.page)}
                       onPress={() => setShown(new Set(shown).add(message.id))}
                       onLongPress={() => setMenuFor(message.id)}
                       style={[styles.bubble, styles.sealed, firstOfRun && styles.tailTheirs]}
@@ -280,7 +280,7 @@ export default function ClubChatScreen() {
                         </Text>
                       </View>
                       <Text variant="caption" color="accent">
-                        Göstermek için dokun
+                        {t().chat.tapToShow}
                       </Text>
                     </Pressable>
                   ) : (
@@ -289,7 +289,7 @@ export default function ClubChatScreen() {
                         tapFeedback();
                         setMenuFor(message.id);
                       }}
-                      accessibilityHint="Yanıtlamak için basılı tut ya da sağa kaydır"
+                      accessibilityHint={t().chat.replyHint}
                       style={[
                         styles.bubble,
                         mine ? styles.bubbleMine : styles.bubbleTheirs,
@@ -327,13 +327,13 @@ export default function ClubChatScreen() {
             <View style={styles.replyMark} />
             <View style={styles.replyText}>
               <Text variant="label" color="accent">
-                {replying.userId === state.userId ? 'Kendine yanıt' : `${replying.friend.name} adlı okura yanıt`}
+                {replying.userId === state.userId ? t().chat.replyToSelf : t().chat.replyTo(replying.friend.name)}
               </Text>
               <Text variant="small" color="textSecondary" numberOfLines={1}>
-                {isAhead(replying) ? `s. ${replying.page} · senden ileride` : replying.text}
+                {isAhead(replying) ? t().club.ahead(replying.page) : replying.text}
               </Text>
             </View>
-            <IconButton plain icon="close" label="Yanıtı iptal et" onPress={() => setReplyTo(null)} />
+            <IconButton plain icon="close" label={t().chat.cancelReply} onPress={() => setReplyTo(null)} />
           </View>
         ) : null}
         <View style={styles.composerRow}>
@@ -341,7 +341,7 @@ export default function ClubChatScreen() {
             ref={inputRef}
             value={text}
             onChangeText={onChangeText}
-            placeholder={book ? `Mesaj yaz (s. ${myPage})` : 'Mesaj yaz'}
+            placeholder={book ? t().chat.placeholderAt(myPage) : t().chat.placeholder}
             placeholderTextColor={colors.placeholder}
             style={styles.input}
             multiline
@@ -350,11 +350,11 @@ export default function ClubChatScreen() {
             onKeyPress={(event) => sendOnEnter(event, send)}
             submitBehavior="submit"
             returnKeyType="send"
-            accessibilityLabel="Mesaj"
+            accessibilityLabel={t().chat.message}
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Gönder"
+            accessibilityLabel={t().club.send}
             disabled={!text.trim()}
             onPress={send}
             style={[styles.send, !text.trim() && styles.sendOff]}
@@ -376,7 +376,7 @@ export default function ClubChatScreen() {
           <ListGroup>
             <ListRow
               leading="comment"
-              title="Yanıtla"
+              title={t().chat.reply}
               chevron={false}
               onPress={() => {
                 setMenuFor(null);
@@ -386,11 +386,11 @@ export default function ClubChatScreen() {
             {menuMessage.userId === state.userId ? (
               <ListRow
                 leading="close"
-                title="Mesajı sil"
+                title={t().chat.deleteMessage}
                 danger
                 onPress={async () => {
                   setMenuFor(null);
-                  if (await confirm('Mesaj silinsin mi?', menuMessage.text, 'Sil'))
+                  if (await confirm(t().chat.deleteTitle, menuMessage.text, t().common.delete))
                     deleteClubMessage(club.id, menuMessage.id);
                 }}
               />
@@ -398,7 +398,7 @@ export default function ClubChatScreen() {
               <>
                 <ListRow
                   leading="flag"
-                  title="Mesajı şikâyet et"
+                  title={t().chat.report}
                   chevron={false}
                   onPress={() => {
                     setReportNext({ kind: 'club_message', id: menuMessage.id, person: menuMessage.friend });
@@ -407,7 +407,7 @@ export default function ClubChatScreen() {
                 />
                 <ListRow
                   leading="block"
-                  title={`${menuMessage.friend.name} kişisini engelle`}
+                  title={t().chat.block(menuMessage.friend.name)}
                   danger
                   chevron={false}
                   onPress={() => {

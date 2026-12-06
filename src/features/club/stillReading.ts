@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { ASK_AFTER, useMySitting } from './roomStore';
+import { t } from '@/i18n';
 
 // A reader who sat down in a reading room and put the phone away may have
 // stopped reading long ago. Two hours after they last said they were
@@ -30,8 +31,8 @@ export function useStillReadingReminder() {
       await Notifications.scheduleNotificationAsync({
         identifier: STILL_READING_ID,
         content: {
-          title: 'Hâlâ okuyor musun?',
-          body: 'İki saattir okuma odasındasın. Okuyorsan dokun; yarım saat içinde dönmezsen kalkmış sayılırsın.',
+          title: t().room.stillTitle,
+          body: t().room.stillNotice,
           sound: 'default',
           data: { path: `/club/${clubId}/room` },
         },

@@ -8,6 +8,7 @@ import { daysBetween, todayIso } from '@/lib/dates';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { type Club, type ClubBook, clubPerson, pageOf, useClubs } from './clubStore';
+import { t } from '@/i18n';
 
 // The page the club should be on today, if it read evenly to its end date.
 export function pageDueToday(clubBook: ClubBook, book: Book): number | null {
@@ -37,7 +38,7 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
           <Pressable
             key={row.userId}
             accessibilityRole="button"
-            accessibilityLabel={`${mine ? 'Sen' : row.friend.name}, sayfa ${row.page} / ${book.pages}`}
+            accessibilityLabel={t().club.memberLabel(mine ? t().common.you : row.friend.name, row.page, book.pages)}
             onPress={() =>
               mine
                 ? router.push({ pathname: '/book/[id]', params: { id: book.id } })
@@ -49,11 +50,11 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
             <View style={styles.body}>
               <View style={styles.head}>
                 <Text variant="label" numberOfLines={1} style={styles.name}>
-                  {mine ? 'Sen' : row.friend.name}
-                  {row.role === 'owner' ? <Text variant="caption" color="textMuted">{'  '}kurucu</Text> : null}
+                  {mine ? t().common.you : row.friend.name}
+                  {row.role === 'owner' ? <Text variant="caption" color="textMuted">{'  '}{t().club.founder}</Text> : null}
                 </Text>
                 <Text variant="hand" color="textSecondary">
-                  {share >= 1 ? 'bitirdi' : `s. ${row.page}`}
+                  {share >= 1 ? t().club.finished : t().common.page(row.page)}
                 </Text>
               </View>
               <View style={styles.track}>
@@ -73,7 +74,7 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
         <View style={styles.legend}>
           <View style={styles.legendMark} />
           <Text variant="caption" color="textMuted">
-            Bitişe yetişmek için bugün s. {due}
+            {t().club.due(due)}
           </Text>
         </View>
       ) : null}

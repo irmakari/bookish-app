@@ -19,6 +19,7 @@ import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
+import { t } from '@/i18n';
 
 // The club's talk about its book, page by page. A note written further on
 // than the reader is stays sealed until they reach that page.
@@ -48,7 +49,7 @@ export default function ClubNotesScreen() {
     return (
       <View style={[styles.root, styles.gone, { paddingTop: insets.top + spacing.lg }]}>
         <BackButton />
-        <EmptyState title="Kulübün şu an okuduğu bir kitap yok" />
+        <EmptyState title={t().club.noBook} />
       </View>
     );
   }
@@ -73,29 +74,29 @@ export default function ClubNotesScreen() {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <BackButton />
-        <PageHeader style={styles.header} eyebrow={`${club.name} · sen s. ${myPage}`} title={book.title} />
+        <PageHeader style={styles.header} eyebrow={t().club.youAt(club.name, myPage)} title={book.title} />
 
         {notes.length === 0 ? (
-          <Text color="textSecondary">İlk notu sen bırak. Bulunduğun sayfaya iğnelenir; geride kalanlar oraya gelince okur.</Text>
+          <Text color="textSecondary">{t().club.firstNote}</Text>
         ) : null}
 
         {notes.map((note) => {
           const mine = note.userId === state.userId;
           if (!mine && note.page > myPage) {
             return (
-              <View key={note.id} style={[styles.note, styles.sealed]} accessibilityLabel={`Sayfa ${note.page}, mühürlü not`}>
+              <View key={note.id} style={[styles.note, styles.sealed]} accessibilityLabel={t().club.sealedNote(note.page)}>
                 <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
                 <View style={styles.noteBody}>
                   <View style={styles.noteHead}>
                     <Text variant="label">{note.friend.name}</Text>
                     <Text variant="hand" color="textSecondary">
-                      s. {note.page}
+                      {t().common.page(note.page)}
                     </Text>
                   </View>
                   <View style={styles.lockLine}>
                     <Icon name="lock" size={14} color="textMuted" />
                     <Text variant="small" color="textMuted">
-                      {note.page - myPage} sayfa sonra açılacak
+                      {t().club.opensIn(note.page - myPage)}
                     </Text>
                   </View>
                 </View>
@@ -103,21 +104,21 @@ export default function ClubNotesScreen() {
             );
           }
           const remove = async () => {
-            if (await confirm('Not silinsin mi?', note.text, 'Sil')) deleteClubNote(clubBook.id, note.id);
+            if (await confirm(t().editors.deleteNoteTitle, note.text, t().common.delete)) deleteClubNote(clubBook.id, note.id);
           };
           return (
             <Pressable
               key={note.id}
-              accessibilityHint={mine ? 'Basılı tutarak sil' : undefined}
+              accessibilityHint={mine ? t().club.holdToDelete : undefined}
               onLongPress={mine ? remove : undefined}
               style={styles.note}
             >
               <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
               <View style={styles.noteBody}>
                 <View style={styles.noteHead}>
-                  <Text variant="label">{mine ? 'Sen' : note.friend.name}</Text>
+                  <Text variant="label">{mine ? t().common.you : note.friend.name}</Text>
                   <Text variant="hand" color="textSecondary">
-                    s. {note.page}
+                    {t().common.page(note.page)}
                   </Text>
                 </View>
                 <Text>{note.text}</Text>
@@ -128,7 +129,7 @@ export default function ClubNotesScreen() {
                   {mine ? (
                     <Pressable accessibilityRole="button" onPress={remove} hitSlop={6}>
                       <Text variant="caption" color="textMuted">
-                        Sil
+                        {t().common.delete}
                       </Text>
                     </Pressable>
                   ) : null}
@@ -142,13 +143,13 @@ export default function ClubNotesScreen() {
       <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
         <View style={styles.pageField}>
           <Text variant="caption" color="textMuted">
-            s.
+            {t().club.pageShort}
           </Text>
           <TextInput
             value={page ?? String(myPage)}
             onChangeText={(value) => setPage(value.replace(/\D/g, '').slice(0, 5))}
             keyboardType="number-pad"
-            accessibilityLabel="Notun sayfası"
+            accessibilityLabel={t().club.notePage}
             style={styles.pageInput}
           />
         </View>
@@ -156,7 +157,7 @@ export default function ClubNotesScreen() {
           ref={inputRef}
           value={text}
           onChangeText={onChangeText}
-          placeholder="Bu sayfada aklına gelen…"
+          placeholder={t().club.notePlaceholder}
           placeholderTextColor={colors.placeholder}
           style={styles.input}
           multiline
@@ -168,7 +169,7 @@ export default function ClubNotesScreen() {
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Gönder"
+          accessibilityLabel={t().club.send}
           disabled={!text.trim()}
           onPress={send}
           style={[styles.send, !text.trim() && styles.sendOff]}

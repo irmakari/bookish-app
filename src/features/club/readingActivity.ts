@@ -5,6 +5,7 @@ import { bookById } from '@/data/books';
 
 import { clubById, useClubs } from './clubStore';
 import { useRoomState } from './roomStore';
+import { t } from '@/i18n';
 
 // The reading room on the lock screen and in the Dynamic Island (iOS Live
 // Activity) while the reader sits in a room. The time read ticks there on
@@ -34,7 +35,7 @@ export function useReadingActivity() {
   const company = mine ? (room.rooms[mine.clubId] ?? []).filter((s) => s.userId !== mine.userId).length : 0;
   const club = mine ? clubById(mine.clubId, clubs) : undefined;
   const bookTitle = mine?.bookId ? (bookById(mine.bookId)?.title ?? '') : '';
-  const clubName = club?.name ?? 'Okuma odası';
+  const clubName = club?.name ?? t().club.room;
 
   const sitting = mine?.id ?? null;
   const clubId = mine?.clubId ?? null;

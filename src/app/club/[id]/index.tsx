@@ -45,19 +45,20 @@ import { useMySitting, useRoom } from '@/features/club/roomStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { goBack } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 async function invite(club: Club) {
   const link = Linking.createURL('/club/join', { queryParams: { code: club.inviteCode } });
-  const message = `“${club.name}” kitap kulübüne gel, birlikte okuyalım: ${link}\nDavet kodu: ${club.inviteCode}`;
+  const message = t().club.inviteMessage(club.name, link, club.inviteCode);
   try {
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.share) {
       await navigator.clipboard.writeText(message);
-      showToast('Davet kopyalandı');
+      showToast(t().club.inviteCopied);
       return;
     }
     await Share.share({ message });
   } catch {
-    showToast(`Davet kodu: ${club.inviteCode}`);
+    showToast(t().club.inviteCodeIs(club.inviteCode));
   }
 }
 
@@ -86,8 +87,8 @@ export default function ClubScreen() {
       <Screen contentStyle={styles.content}>
         <BackButton />
         <EmptyState
-          title={state.loaded ? 'Bu kulübü göremiyorsun' : 'Kulüp yükleniyor…'}
-          body={state.loaded ? 'Kulüpten ayrılmış olabilirsin ya da kulüp kapatılmış olabilir.' : undefined}
+          title={state.loaded ? t().club.cantSee : t().club.loading}
+          body={state.loaded ? t().club.cantSeeBody : undefined}
         />
       </Screen>
     );
@@ -116,7 +117,7 @@ export default function ClubScreen() {
       <BackButton />
       <PageHeader
         style={styles.header}
-        eyebrow="Kitap kulübü"
+        eyebrow={t().club.eyebrow}
         title={club.name}
         subtitle={
           <View style={styles.headerMore}>
@@ -133,25 +134,25 @@ export default function ClubScreen() {
                 })}
               </View>
               <Text variant="small" color="textSecondary">
-                {club.members.length} okur
+                {t().clubs.readers(club.members.length)}
               </Text>
             </View>
           </View>
         }
-        actions={<IconButton plain icon="share" label="Arkadaşlarını çağır" onPress={() => setInviting(true)} />}
+        actions={<IconButton plain icon="share" label={t().club.invite} onPress={() => setInviting(true)} />}
       />
 
       {/* The club's reading room, and who is in it now. */}
       <ListGroup>
         <ListRow
           leading="lamp"
-          title="Okuma odası"
+          title={t().club.room}
           subtitle={
             mySitting?.clubId === club.id
-              ? 'Odadasın · okumaya dön'
+              ? t().club.youreIn
               : inRoom.length
-                ? `Şu an ${inRoom.length} kişi okuyor`
-                : 'Kulübün kitap kafesi · şimdilik boş'
+                ? t().club.readingNow(inRoom.length)
+                : t().club.roomEmpty
           }
           // The first time, the reader makes their avatar on the way in.
           onPress={() =>
@@ -167,8 +168,8 @@ export default function ClubScreen() {
         <ListGroup>
           <ListRow
             leading="addFriend"
-            title="Arkadaşlarını çağır"
-            subtitle="Kodla ya da linkle davet et"
+            title={t().club.invite}
+            subtitle={t().club.inviteDetail}
             onPress={() => setInviting(true)}
           />
         </ListGroup>
@@ -177,31 +178,31 @@ export default function ClubScreen() {
       <Sheet
         visible={inviting}
         onClose={() => setInviting(false)}
-        title="Arkadaşlarını çağır"
-        subtitle="Kodu söyle ya da linki gönder. Kulüp › Davet koduyla katıl’dan girerler."
+        title={t().club.invite}
+        subtitle={t().club.inviteBody}
       >
         <View style={styles.ticket}>
           <Text variant="eyebrow" color="textSecondary">
-            Davet kodu
+            {t().club.code}
           </Text>
           <Text variant="display" selectable style={styles.code}>
             {club.inviteCode}
           </Text>
           <Text variant="caption" color="textMuted">
-            Basılı tutup kopyalayabilirsin
+            {t().club.holdToCopy}
           </Text>
         </View>
-        <Button label="Davet linkini paylaş" onPress={() => invite(club)} />
+        <Button label={t().club.shareLink} onPress={() => invite(club)} />
       </Sheet>
 
       <View style={styles.rule} />
 
       {clubBook && book ? (
-        <Section title="Şu an okuyoruz" note={left || undefined}>
+        <Section title={t().club.reading} note={left || undefined}>
           <Card outline padded={false} style={styles.bookCard}>
             <Pressable
               accessibilityRole="button"
-              accessibilityHint="Kitabın sayfasını açar"
+              accessibilityHint={t().search.opensPage}
               onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
               style={({ pressed }) => [styles.book, pressed && styles.pressed]}
             >
@@ -214,7 +215,7 @@ export default function ClubScreen() {
                   {book.author}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  {book.pages} sayfa
+                  {t().common.pages(book.pages)}
                 </Text>
               </View>
               <Icon name="chevronRight" size={18} color="textMuted" />
@@ -230,37 +231,37 @@ export default function ClubScreen() {
           {needsShelving ? (
             <View style={styles.shelve}>
               <Text variant="small" color="textSecondary">
-                Bu kitap rafında okunuyor olarak yok, ilerlemen burada görünmez.
+                {t().club.notShelved}
               </Text>
               <Button
                 variant="secondary"
-                label="Rafıma ekle"
+                label={t().book.addToShelf}
                 onPress={() => {
                   setStatus(book.id, 'reading');
-                  showToast('Rafına eklendi');
+                  showToast(t().book.added);
                 }}
               />
             </View>
           ) : null}
         </Section>
       ) : (
-        <Section title="Şu an okuyoruz">
-          <Text color="textSecondary">Kulübün şu an okuduğu bir kitap yok.</Text>
+        <Section title={t().club.reading}>
+          <Text color="textSecondary">{t().club.noBook}.</Text>
         </Section>
       )}
 
       <View style={styles.rule} />
 
-      <Section title="Sohbet" action={{ label: unread ? `${unread} yeni mesaj` : 'Sohbete git', onPress: openChat }}>
+      <Section title={t().club.chat} action={{ label: unread ? t().club.newMessages(unread) : t().club.goToChat, onPress: openChat }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Sohbet${unread ? `, ${unread} yeni mesaj` : ''}`}
+          accessibilityLabel={t().club.chatLabel(unread)}
           onPress={openChat}
           style={({ pressed }) => [styles.chat, pressed && styles.pressed]}
         >
           {chat.length === 0 ? (
             <Text variant="small" color="textSecondary">
-              Henüz kimse yazmadı. İlk mesajı sen at.
+              {t().club.chatEmpty}
             </Text>
           ) : (
             chat.map((message) => {
@@ -270,9 +271,9 @@ export default function ClubScreen() {
                 <View key={message.id} style={styles.chatLine}>
                   <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={32} />
                   <View style={styles.chatBody}>
-                    <Text variant="label">{mine ? 'Sen' : message.friend.name}</Text>
+                    <Text variant="label">{mine ? t().common.you : message.friend.name}</Text>
                     <Text variant="small" color={ahead ? 'textMuted' : 'textSecondary'} numberOfLines={2}>
-                      {ahead ? `s. ${message.page} · senden ileride` : message.text}
+                      {ahead ? t().club.ahead(message.page) : message.text}
                     </Text>
                   </View>
                 </View>
@@ -286,9 +287,9 @@ export default function ClubScreen() {
         <>
           <View style={styles.rule} />
           <Section
-            title="Sayfa notları"
+            title={t().club.pageNotes}
             action={{
-              label: notes.length ? 'Tümü ve yaz' : 'Not yaz',
+              label: notes.length ? t().club.allAndWrite : t().club.writeNote,
               onPress: () => router.push({ pathname: '/club/[id]/notes', params: { id: club.id } }),
             }}
           >
@@ -297,9 +298,9 @@ export default function ClubScreen() {
                 <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
                 <View style={styles.noteBody}>
                   <View style={styles.noteHead}>
-                    <Text variant="label">{note.userId === state.userId ? 'Sen' : note.friend.name}</Text>
+                    <Text variant="label">{note.userId === state.userId ? t().common.you : note.friend.name}</Text>
                     <Text variant="hand" color="textSecondary">
-                      s. {note.page}
+                      {t().common.page(note.page)}
                     </Text>
                   </View>
                   <Text variant="small" numberOfLines={3}>
@@ -310,14 +311,14 @@ export default function ClubScreen() {
             ))}
             {notes.length === 0 ? (
               <Text variant="small" color="textSecondary">
-                Henüz not yok. Okurken aklına geleni bulunduğun sayfaya iğnele.
+                {t().club.notesEmpty}
               </Text>
             ) : null}
             {sealed > 0 ? (
               <View style={styles.sealed}>
                 <Icon name="lock" size={16} color="textSecondary" />
                 <Text variant="small" color="textSecondary" style={styles.sealedText}>
-                  {sealed} not ileride seni bekliyor, o sayfaya gelince açılacak.
+                  {t().club.sealed(sealed)}
                 </Text>
               </View>
             ) : null}
@@ -328,7 +329,7 @@ export default function ClubScreen() {
       {club.past.length ? (
         <>
           <View style={styles.rule} />
-          <Section title="Birlikte okuduklarımız" note={`${club.past.length} kitap`}>
+          <Section title={t().club.past} note={t().common.books(club.past.length)}>
             <View style={styles.past}>
               {club.past.map((past) => {
                 const pastBook = bookById(past.bookId);
@@ -355,23 +356,23 @@ export default function ClubScreen() {
         {owner ? (
           <Button
             variant="secondary"
-            label={clubBook ? 'Bitirdik, sıradaki kitap' : 'Sıradaki kitabı seç'}
+            label={clubBook ? t().club.doneNext : t().club.pickNext}
             onPress={() => router.push({ pathname: '/club/[id]/next', params: { id: club.id } })}
           />
         ) : null}
         <Button
           variant="quiet"
-          label={owner ? 'Kulübü kapat' : 'Kulüpten ayrıl'}
+          label={owner ? t().club.close : t().club.leave}
           onPress={async () => {
             const ok = owner
-              ? await confirm('Kulüp kapatılsın mı?', 'Kulüp, üyelikler ve tüm notlar herkes için silinir. Geri alınamaz.', 'Kapat')
-              : await confirm('Kulüpten ayrılsın mı?', 'Yeniden katılmak için davet kodu gerekir.', 'Ayrıl');
+              ? await confirm(t().club.closeTitle, t().club.closeBody, t().club.closeConfirm)
+              : await confirm(t().club.leaveTitle, t().club.leaveBody, t().club.leaveConfirm);
             if (!ok) return;
             try {
               await (owner ? deleteClub(club.id) : leaveClub(club.id));
               goBack('/clubs');
             } catch {
-              showToast('Olmadı. İnternetini kontrol et.');
+              showToast(t().club.failed);
             }
           }}
         />

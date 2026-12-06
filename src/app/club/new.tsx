@@ -9,6 +9,7 @@ import { createClub } from '@/features/club/clubStore';
 import { successFeedback } from '@/lib/haptics';
 import { useConfirmLeave } from '@/lib/navigation';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 export default function NewClubScreen() {
   const [name, setName] = useState('');
@@ -19,9 +20,9 @@ export default function NewClubScreen() {
   const ready = name.trim().length > 0 && !!book;
   const dirty = name.trim().length > 0 || about.trim().length > 0 || !!book;
   const allowLeave = useConfirmLeave(dirty, {
-    title: 'Kulüp kurulmadı',
-    message: 'Yazdıkların silinecek.',
-    confirmLabel: 'Çık',
+    title: t().club.newLeaveTitle,
+    message: t().club.newLeaveBody,
+    confirmLabel: t().manual.leave,
   });
 
   const save = async () => {
@@ -34,7 +35,7 @@ export default function NewClubScreen() {
       router.replace({ pathname: '/club/[id]', params: { id } });
     } catch (error) {
       console.warn('Club not made', (error as Error).message);
-      showToast('Kulüp kurulamadı. İnternetini kontrol et.');
+      showToast(t().club.createFailed);
       setSaving(false);
     }
   };
@@ -42,35 +43,35 @@ export default function NewClubScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow="Birlikte okuyun" title="Kulüp kur" />
+      <PageHeader style={styles.header} eyebrow={t().clubs.eyebrow} title={t().clubs.create} />
 
-      <TextField label="Kulübün adı" value={name} onChangeText={setName} placeholder="Pazar Okurları" maxLength={40} />
+      <TextField label={t().club.name} value={name} onChangeText={setName} placeholder={t().club.namePlaceholder} maxLength={40} />
       <TextField
-        label="Birkaç söz (isteğe bağlı)"
+        label={t().club.about}
         value={about}
         onChangeText={setAbout}
-        placeholder="Ayda bir kitap, sonunda kahve."
+        placeholder={t().club.aboutPlaceholder}
         maxLength={200}
         multiline
       />
 
       <View style={styles.section}>
         <Text variant="label" color="textSecondary">
-          İlk kitap
+          {t().club.firstBook}
         </Text>
         <BookPicker picked={book} onPick={setBook} />
       </View>
 
       <View style={styles.section}>
         <Text variant="label" color="textSecondary">
-          Ne zamana kadar bitirelim?
+          {t().club.deadline}
         </Text>
         <DeadlinePicker days={days} onChange={setDays} />
       </View>
 
-      <Button label="Kulübü kur" onPress={save} loading={saving} disabled={!ready || saving} />
+      <Button label={t().club.create} onPress={save} loading={saving} disabled={!ready || saving} />
       <Text variant="small" color="textSecondary" align="center">
-        Kurduktan sonra bir davet linki paylaşırsın. Kulübü sadece katılanlar görür.
+        {t().club.createNote}
       </Text>
     </Screen>
   );

@@ -8,6 +8,7 @@ import { fetchUnknownBooks, libraryState, newId, saveToCatalogue, setStatus } fr
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/i18n';
 
 // Book clubs the reader is in: who else is in them, the book each is on,
 // how far everyone has got and what they said about it. Read on sign-in and
@@ -100,7 +101,7 @@ export function isClubOwner(club: Club): boolean {
 
 export function clubPerson(id: string, current: State = state): Friend {
   if (id === current.userId) return me();
-  return current.people[id] ?? { id, name: 'Bir okur', handle: '' };
+  return current.people[id] ?? { id, name: t().common.someone, handle: '' };
 }
 
 // Where a member is in a book. The reader's own page comes straight from
@@ -382,7 +383,7 @@ export function addClubNote(clubBookId: string, page: number, text: string) {
     .then(({ error }) => {
       if (!error) return;
       console.warn('Not saved: club note', error.message);
-      showToast('Not kaydedilemedi. İnternetini kontrol et.');
+      showToast(t().club.noteFailed);
       refreshNotes(clubBookId);
     });
 }
@@ -520,7 +521,7 @@ export function sendClubMessage(club: Club, text: string, replyTo?: string) {
         return;
       }
       console.warn('Not sent: club message', error.message);
-      showToast('Mesaj gönderilemedi. İnternetini kontrol et.');
+      showToast(t().club.messageFailed);
       commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });
     });
 }

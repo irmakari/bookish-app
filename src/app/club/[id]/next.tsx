@@ -8,6 +8,7 @@ import { BookPicker, deadlineFrom, DeadlinePicker } from '@/features/club/BookPi
 import { clubById, isClubOwner, startNextBook, useClubs } from '@/features/club/clubStore';
 import { successFeedback } from '@/lib/haptics';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The owner moves the club on: the book being read counts as read together,
 // and the new one starts today.
@@ -23,7 +24,7 @@ export default function NextClubBookScreen() {
     return (
       <Screen contentStyle={styles.content}>
         <BackButton />
-        <EmptyState title="Kitabı sadece kulübü kuran seçer" />
+        <EmptyState title={t().club.ownerPicks} />
       </Screen>
     );
   }
@@ -34,11 +35,11 @@ export default function NextClubBookScreen() {
     try {
       await startNextBook(club.id, book, deadlineFrom(days));
       successFeedback();
-      showToast('Yeni kitap başladı');
+      showToast(t().club.newBookStarted);
       router.back();
     } catch (error) {
       console.warn('Next book not started', (error as Error).message);
-      showToast('Kaydedilemedi. İnternetini kontrol et.');
+      showToast(t().club.saveFailed);
       setSaving(false);
     }
   };
@@ -49,20 +50,20 @@ export default function NextClubBookScreen() {
       <PageHeader
         style={styles.header}
         eyebrow={club.name}
-        title="Sıradaki kitap"
-        subtitle={before ? `“${before.title}” birlikte okunanlara geçer, notları orada kalır.` : undefined}
+        title={t().club.nextBook}
+        subtitle={before ? t().club.movesToPast(before.title) : undefined}
       />
 
       <BookPicker picked={book} onPick={setBook} exclude={club.current?.bookId} />
 
       <View style={styles.section}>
         <Text variant="label" color="textSecondary">
-          Ne zamana kadar bitirelim?
+          {t().club.deadline}
         </Text>
         <DeadlinePicker days={days} onChange={setDays} />
       </View>
 
-      <Button label="Başlayalım" onPress={save} loading={saving} disabled={!book || saving} />
+      <Button label={t().club.letsStart} onPress={save} loading={saving} disabled={!book || saving} />
     </Screen>
   );
 }
