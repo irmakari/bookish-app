@@ -346,6 +346,10 @@ function update(id: string, change: (entry: Entry) => Entry, sync = true) {
   if (sync) saveEntry(id);
 }
 
+// Where the bookmark was in a book marked read while the app has been open,
+// so taking the finish back returns to it rather than to the first page.
+const finishedFrom: Record<string, number> = {};
+
 // Puts a book on the shelf with a status, or changes the status of one
 // already there. Moving to "read" fills the pages and dates the finish:
 // the day the reader gave, `null` when they do not remember (the book then
@@ -367,10 +371,22 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
     next.finishedAt = undefined;
     // Set aside for later, the bookmark stays where it was: the pages up to
     // it were counted when read, and are not counted again when the reader
-    // goes on from there. A finished book goes back to the start, as
-    // reading it again is new reading.
-    if (status === 'tbr' && base.status === 'read') next.page = 0;
+    // goes on from there.
+    if (base.status === 'read' && status !== 'dnf') {
+      const page = finishedFrom[id];
+      if (page !== undefined) {
+        // Finished a moment ago and taken back: the bookmark goes back to
+        // where it was, as no pages were counted for the finish.
+        next.page = page;
+      } else {
+        // Read again: a new reading from the first page, begun now.
+        next.page = 0;
+        next.startedAt = status === 'reading' ? now : undefined;
+      }
+    }
   }
+  delete finishedFrom[id];
+  if (status === 'read' && base.status !== 'read') finishedFrom[id] = base.page;
   // A book found online is kept with the reader's own books from now on.
   const custom = baseBook(id) || state.custom[id] ? state.custom : { ...state.custom, [id]: book };
   commit({ ...state, custom, entries: { ...state.entries, [id]: next } });
