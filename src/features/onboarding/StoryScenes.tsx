@@ -24,6 +24,7 @@ import { spineWidth } from '@/features/shelf/layout';
 import { Stamp } from '@/features/stats/Stamp';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { paintingFor } from '@/features/year/paintings';
+import { t } from '@/i18n';
 import { colors, radii, spacing, themed } from '@/theme';
 
 // The pictures of the welcome story. Still on purpose: the story moves from
@@ -100,7 +101,7 @@ export function PaintingScene() {
       <PaintingCanvas painting={painting} days={DAYS} painted={painted} width={230} small label={painting.title} />
       <View style={styles.pill}>
         <Text variant="label">
-          {painted} / {DAYS} gün{painted === DAYS ? ' · tamamlandı' : ''}
+          {t().story.paintingDays(painted, DAYS)}
         </Text>
       </View>
     </View>
@@ -116,7 +117,7 @@ export function FeedScene() {
     <View style={styles.feed}>
       <Animated.View entering={appear(0)}>
         <Card style={styles.post}>
-          <PostHead name="Irmak" what="bir kitabı bitirdi" />
+          <PostHead name="Irmak" what={t().story.finishedABook} />
           <View style={styles.postBook}>
             <BookCover book={review} width={36} />
             <View style={styles.postText}>
@@ -126,32 +127,32 @@ export function FeedScene() {
               <StarRating value={5} size={12} />
             </View>
           </View>
-          <Text variant="small">Raif Efendi’yi uzun süre unutamayacağım.</Text>
+          <Text variant="small">{t().story.review}</Text>
         </Card>
       </Animated.View>
 
       <Animated.View entering={appear(1)}>
         <Card style={styles.post}>
-          <PostHead name="Eren" what="okuduğu kitaptan yazdı" />
+          <PostHead name="Eren" what={t().story.wroteFromBook} />
           <View style={styles.postBook}>
             <BookCover book={note} width={36} />
             <View style={styles.postText}>
               <Text variant="small" color="textSecondary">
-                {note.title} · s. 312 / 724
+                {note.title} · {t().common.pageOf(312, 724)}
               </Text>
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${(312 / 724) * 100}%` }]} />
               </View>
             </View>
           </View>
-          <Text variant="small">Turgut’un mektubuna geldim, biraz durmam lazım.</Text>
+          <Text variant="small">{t().story.note}</Text>
         </Card>
       </Animated.View>
 
       <Animated.View entering={appear(2)}>
         <View style={[styles.quote, { backgroundColor: quote.spine }]}>
           <Text variant="quote" style={{ color: quote.ink }}>
-            “İnsan ancak yüreğiyle baktığında doğruyu görebilir.”
+            {t().story.quote}
           </Text>
           <Text variant="label" style={{ color: quote.ink, opacity: 0.85 }}>
             Ece · {quote.title}
@@ -176,13 +177,13 @@ function PostHead({ name, what }: { name: string; what: string }) {
 // Two readers in the same book, and a line from further on kept sealed.
 export function ClubScene() {
   const members = [
-    { name: 'Sen', page: 96 },
+    { name: t().story.you, page: 96 },
     { name: 'Eren', page: 214 },
   ];
   return (
     <Card style={styles.clubCard}>
       <Text variant="eyebrow" color="textSecondary">
-        Şu an okuyoruz · 320 sayfa
+        {t().story.readingNow(320)}
       </Text>
       {members.map((member) => (
         <View key={member.name} style={styles.member}>
@@ -191,7 +192,7 @@ export function ClubScene() {
             <View style={styles.memberHead}>
               <Text variant="label">{member.name}</Text>
               <Text variant="hand" color="textSecondary">
-                s. {member.page}
+                {t().common.page(member.page)}
               </Text>
             </View>
             <View style={styles.track}>
@@ -203,7 +204,7 @@ export function ClubScene() {
       <View style={styles.sealed}>
         <Icon name="lock" size={14} color="textMuted" />
         <Text variant="small" color="textSecondary">
-          Eren · s. 214 · senden ileride
+          {t().story.aheadOfYou('Eren', 214)}
         </Text>
       </View>
     </Card>
@@ -215,7 +216,7 @@ export function ClubScene() {
 export function ChallengeScene() {
   const rows = [
     { name: 'Ece', pages: 412 },
-    { name: 'Sen', pages: 374 },
+    { name: t().story.you, pages: 374 },
     { name: 'Kerem', pages: 251 },
   ];
   const lead = rows[0].pages;
@@ -224,9 +225,9 @@ export function ChallengeScene() {
     <Card style={styles.clubCard}>
       <View style={styles.challengeHead}>
         <Text variant="eyebrow" color="textSecondary">
-          Meydan okuma · 9 gün kaldı
+          {t().story.challengeEyebrow(9)}
         </Text>
-        <Text variant="subheading">Ayın sayfa yarışı</Text>
+        <Text variant="subheading">{t().story.challengeTitle}</Text>
       </View>
       {rows.map((row, order) => (
         <Animated.View key={row.name} entering={appear(order)} style={styles.member}>
@@ -238,7 +239,7 @@ export function ChallengeScene() {
                 {order === 0 ? <Icon name="star" size={12} color="accent" filled /> : null}
               </View>
               <Text variant="hand" color="textSecondary">
-                {row.pages} sayfa
+                {t().story.challengePages(row.pages)}
               </Text>
             </View>
             <View style={styles.track}>
@@ -249,7 +250,7 @@ export function ChallengeScene() {
       ))}
       <Animated.View entering={appear(rows.length)} style={styles.sealed}>
         <Text variant="small" color="textSecondary">
-          Ece’ye {rows[0].pages - rows[1].pages} sayfa kaldı
+          {t().story.challengeGap('Ece', rows[0].pages - rows[1].pages)}
         </Text>
       </Animated.View>
     </Card>
@@ -290,7 +291,7 @@ export function ReadingRoomScene() {
       <View style={styles.roomPill}>
         <View style={styles.liveDot} />
         <Text variant="label" style={styles.roomPillText}>
-          {ROOM_READERS.length} kişi okuyor
+          {t().story.roomReading(ROOM_READERS.length)}
         </Text>
       </View>
     </View>

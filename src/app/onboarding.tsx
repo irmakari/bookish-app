@@ -25,6 +25,7 @@ import {
   ShelfScene,
   StampScene,
 } from '@/features/onboarding/StoryScenes';
+import { t } from '@/i18n';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
@@ -38,56 +39,20 @@ const HOLD_MS = 220;
 
 type Page = { eyebrow: string; title: string; body: string; scene: () => ReactNode };
 
-const pages: Page[] = [
-  {
-    eyebrow: 'Rafın',
-    title: 'Okuduğun her kitap rafında bir sırt olur',
-    body: 'Rengi kapağından, kalınlığı sayfa sayısından gelir.',
-    scene: () => <ShelfScene />,
-  },
-  {
-    eyebrow: 'Senin köşen',
-    title: 'Rafını istediğin gibi düzenle',
-    body: 'Kedi, bitki, mum… Kitapları basılı tutup istediğin rafa taşı.',
-    scene: () => <DecorScene />,
-  },
-  {
-    eyebrow: 'Ayın tablosu',
-    title: 'Okuduğun her gün tablonun bir parçası boyanır',
-    body: 'Ayı her gün okuyarak bitirirsen tablo tamamlanır, rafına asarsın.',
-    scene: () => <PaintingScene />,
-  },
-  {
-    eyebrow: 'Akış',
-    title: 'Arkadaşların ne okuyor, gör',
-    body: 'Değerlendirmeler, okurken düşülen notlar ve alıntılar.',
-    scene: () => <FeedScene />,
-  },
-  {
-    eyebrow: 'Meydan okuma',
-    title: 'Arkadaşlarına meydan oku',
-    body: 'Bu ay en çok sayfayı kim okuyacak? Bir hafta hiç ara vermeden okuyabilecek misin?',
-    scene: () => <ChallengeScene />,
-  },
-  {
-    eyebrow: 'Kitap kulübü',
-    title: 'Aynı kitabı birlikte oku',
-    body: 'Kim hangi sayfada, görün. Senden ileride yazılanlar mühürlü kalır.',
-    scene: () => <ClubScene />,
-  },
-  {
-    eyebrow: 'Okuma odası',
-    title: 'Kulübünle aynı kafede oku',
-    body: 'Bir masaya otur, kitabını aç. Kim okuyor görürsün; kalkınca süren rafına işlenir.',
-    scene: () => <ReadingRoomScene />,
-  },
-  {
-    eyebrow: 'Koleksiyonun',
-    title: 'Bitirdiğin her kitap bir pul olur',
-    body: 'Puanların, istatistiklerin ve yıl sonunda Wrapped’in hazır.',
-    scene: () => <StampScene />,
-  },
+// The scenes, in the order of the story's pages; the words come from the
+// dictionary (story.pages), in the same order.
+const scenes: (() => ReactNode)[] = [
+  () => <ShelfScene />,
+  () => <DecorScene />,
+  () => <PaintingScene />,
+  () => <FeedScene />,
+  () => <ChallengeScene />,
+  () => <ClubScene />,
+  () => <ReadingRoomScene />,
+  () => <StampScene />,
 ];
+
+const storyPages = (): Page[] => t().story.pages.map((copy, i) => ({ ...copy, scene: scenes[i] }));
 
 // The welcome story: a few pages that play on their own, like a story on a
 // social app. Tap the right side for the next page, the left for the one
@@ -97,11 +62,11 @@ export default function OnboardingScreen() {
   const { width } = useWindowDimensions();
   // `?page=3` opens on a given page, for checking one without waiting.
   const { page } = useLocalSearchParams<{ page?: string }>();
-  const [index, setIndex] = useState(() => Math.min(pages.length, Math.max(0, Number(page) || 0)));
+  const [index, setIndex] = useState(() => Math.min(scenes.length, Math.max(0, Number(page) || 0)));
   const progress = useSharedValue(0);
   const pressedAt = useRef(0);
   const pressedX = useRef(0);
-  const last = index === pages.length;
+  const last = index === scenes.length;
 
   const finish = useCallback((then?: Href) => {
     markOnboardingSeen();
@@ -111,7 +76,7 @@ export default function OnboardingScreen() {
   }, []);
 
   const go = useCallback((by: 1 | -1) => {
-    setIndex((current) => Math.max(0, Math.min(pages.length, current + by)));
+    setIndex((current) => Math.max(0, Math.min(scenes.length, current + by)));
   }, []);
 
   const play = useCallback(
@@ -153,6 +118,7 @@ export default function OnboardingScreen() {
     go(pressedX.current < width / 3 ? -1 : 1);
   };
 
+  const pages = storyPages();
   const current = pages[index];
 
   return (
@@ -169,7 +135,7 @@ export default function OnboardingScreen() {
         {last ? null : (
           <Pressable accessibilityRole="button" onPress={() => finish()} hitSlop={spacing.md}>
             <Text variant="label" color="textSecondary">
-              Geç
+              {t().story.skip}
             </Text>
           </Pressable>
         )}
@@ -186,21 +152,21 @@ export default function OnboardingScreen() {
               tapFeedback();
               go(-1);
             }}
-            accessibilityLabel="Önceki sayfa için sola dokun"
+            accessibilityLabel={t().story.tapBack}
           >
             <ShelveScene />
           </Pressable>
           <Animated.View entering={GENTLE} style={styles.copy}>
             <Text variant="eyebrow" color="accent">
-              Başlayalım
+              {t().story.startEyebrow}
             </Text>
-            <Text variant="title">İlk kitabını rafına koy</Text>
-            <Text color="textSecondary">Adıyla ara ya da arka kapaktaki barkodu okut.</Text>
+            <Text variant="title">{t().story.startTitle}</Text>
+            <Text color="textSecondary">{t().story.startBody}</Text>
           </Animated.View>
           <View style={styles.actions}>
-            <Button icon="search" label="Kitap ara" onPress={() => finish('/add/search')} />
-            <Button variant="secondary" icon="barcode" label="Barkod okut" onPress={() => finish('/add/scan')} />
-            <Button variant="quiet" label="Sonra eklerim" onPress={() => finish()} />
+            <Button icon="search" label={t().story.searchBook} onPress={() => finish('/add/search')} />
+            <Button variant="secondary" icon="barcode" label={t().story.scanBarcode} onPress={() => finish('/add/scan')} />
+            <Button variant="quiet" label={t().story.later} onPress={() => finish()} />
           </View>
         </View>
       ) : (
@@ -209,7 +175,7 @@ export default function OnboardingScreen() {
           onPressIn={onPressIn}
           onPressOut={onPressOut}
           accessibilityRole="button"
-          accessibilityLabel={`${current.title}. Sonraki sayfa için dokun.`}
+          accessibilityLabel={t().story.tapNext(current.title)}
         >
           {/* Keyed by page, so each new page fades in. */}
           <Animated.View key={index} entering={GENTLE} style={styles.scene}>

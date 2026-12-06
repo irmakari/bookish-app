@@ -38,6 +38,7 @@ import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { useInbox } from '@/features/notifications/inboxStore';
+import { locale, t } from '@/i18n';
 import { WishlistCard } from '@/features/wishlist/WishlistCard';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { usePaintings } from '@/features/year/paintingChoice';
@@ -75,7 +76,7 @@ export default function ProfileScreen() {
           <IconButton
             plain
             icon="bell"
-            label={unread ? `Bildirimler, ${unread} yeni` : 'Bildirimler'}
+            label={unread ? t().profile.notificationsNew(unread) : t().profile.notifications}
             onPress={() => router.push('/notifications')}
           />
           {unread ? <View pointerEvents="none" style={styles.unreadDot} /> : null}
@@ -91,7 +92,7 @@ export default function ProfileScreen() {
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Profili düzenle"
+              accessibilityLabel={t().profile.edit}
               hitSlop={spacing.md}
               onPress={() => router.push('/settings/profile')}
               style={({ pressed }) => pressed && styles.pressed}
@@ -106,12 +107,12 @@ export default function ProfileScreen() {
           <View style={styles.counts}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'followers' } })}>
               <Text variant="label">
-                {social.followers.length} <Text variant="label" color="textSecondary">takipçi</Text>
+                {social.followers.length} <Text variant="label" color="textSecondary">{t().profile.followers(social.followers.length)}</Text>
               </Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })}>
               <Text variant="label">
-                {social.following.length} <Text variant="label" color="textSecondary">takip</Text>
+                {social.following.length} <Text variant="label" color="textSecondary">{t().profile.following}</Text>
               </Text>
             </Pressable>
           </View>
@@ -121,9 +122,9 @@ export default function ProfileScreen() {
 
       <Tabs
         options={[
-          { value: 'summary', label: 'Özet' },
-          { value: 'collection', label: 'Koleksiyon' },
-          { value: 'lists', label: 'Listeler' },
+          { value: 'summary', label: t().profile.tabSummary },
+          { value: 'collection', label: t().profile.tabCollection },
+          { value: 'lists', label: t().profile.tabLists },
         ]}
         value={tab}
         onChange={setTab}
@@ -135,11 +136,11 @@ export default function ProfileScreen() {
 
           <Card onPress={() => router.push('/goal')}>
             <CardHeader
-              kicker={`${YEAR} hedefin`}
-              title={`${year.finished.length} / ${GOAL} kitap`}
+              kicker={t().year.goalEyebrow(YEAR)}
+              title={t().year.goalTitle(year.finished.length, GOAL)}
               trailing={
                 <Text variant="subheading" color="textSecondary">
-                  %{Math.round(done * 100)}
+                  {t().profile.percent(Math.round(done * 100))}
                 </Text>
               }
             />
@@ -147,16 +148,16 @@ export default function ProfileScreen() {
               <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
             </View>
             <Text variant="small" color="textSecondary">
-              {year.pages ? `${year.pages.toLocaleString('tr-TR')} sayfa okudun. ` : ''}
+              {year.pages ? t().profile.pagesRead(year.pages.toLocaleString(locale())) : ''}
               {year.finished.length >= GOAL
-                ? 'Hedefini tamamladın. Bundan sonrası armağan.'
-                : `Yıl bitmeden ${GOAL - year.finished.length} kitap daha. Acele yok.`}
+                ? t().profile.goalReached
+                : t().profile.goalLeft(GOAL - year.finished.length)}
             </Text>
             {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
             {year.finished.length ? (
               <View style={styles.goalMore}>
                 <Text variant="label" color="accent">
-                  Bitirdiğin kitaplar
+                  {t().profile.finishedBooks}
                 </Text>
                 <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
               </View>
@@ -167,7 +168,7 @@ export default function ProfileScreen() {
 
           <Card onPress={() => router.push('/calendar')}>
             <CardHeader
-              kicker="Okuma takvimi"
+              kicker={t().year.calendar}
               title={monthNames[Number(TODAY.slice(5, 7)) - 1]}
               trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
             />
@@ -175,7 +176,7 @@ export default function ProfileScreen() {
           </Card>
 
           <ListGroup>
-            <ListRow title="Tüm istatistikler" onPress={() => router.push('/stats')} />
+            <ListRow title={t().profile.allStats} onPress={() => router.push('/stats')} />
           </ListGroup>
           {/* The year's story, while it is the season for it. */}
           {wrappedSeason ? (
@@ -199,7 +200,7 @@ export default function ProfileScreen() {
                 ))}
               </View>
               <Text variant="eyebrow" color="heroActionText" style={styles.dim}>
-                {story.finished.length ? 'Yılın özeti hazır' : 'Yılın özeti'}
+                {story.finished.length ? t().profile.wrappedReady : t().profile.wrapped}
               </Text>
               <Text variant="bookTitle" color="heroActionText">
                 {storyYear} Wrapped
@@ -207,8 +208,8 @@ export default function ProfileScreen() {
               <View style={styles.wrappedRow}>
                 <Text variant="small" color="heroActionText" style={styles.dim}>
                   {story.finished.length
-                    ? `${story.finished.length} kitap${story.hours ? `, ${story.hours} saat` : ''}, bir yıl`
-                    : 'İlk kitabını bitirince dolmaya başlar'}
+                    ? t().profile.wrappedYear(story.finished.length, story.hours)
+                    : t().profile.wrappedEmpty}
                 </Text>
                 <View style={styles.wrappedGo}>
                   <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
@@ -233,14 +234,14 @@ export default function ProfileScreen() {
 
           <ListGroup>
             <ListRow
-              title="Envanterin"
-              subtitle="Rafında duranlar, süslerin, tabloların ve pulların bir arada"
+              title={t().profile.inventory}
+              subtitle={t().profile.inventoryBody}
               onPress={() => router.push('/inventory')}
             />
             {wrappedSeason ? null : (
               <ListRow
                 title={`${storyYear} Wrapped`}
-                subtitle={story.finished.length ? `${story.finished.length} kitap, bir yıl` : 'İlk kitabını bitirince dolmaya başlar'}
+                subtitle={story.finished.length ? t().profile.wrappedYear(story.finished.length, 0) : t().profile.wrappedEmpty}
                 onPress={() => router.push('/wrapped')}
               />
             )}
@@ -255,13 +256,13 @@ export default function ProfileScreen() {
           <ListsCard />
 
           <Card>
-            <CardHeader kicker="Son alıntıların" title="Altını çizdiklerin" />
+            <CardHeader kicker={t().profile.quotesEyebrow} title={t().profile.quotesTitle} />
             {quotes.length === 0 ? (
               <View style={styles.noQuotes}>
                 <Text variant="small" color="textSecondary">
-                  Henüz alıntı eklemedin. Okurken altını çizdiğin satırlar burada birikir.
+                  {t().profile.noQuotes}
                 </Text>
-                <Button variant="secondary" label="Alıntı ekle" onPress={() => router.push('/add/quote')} />
+                <Button variant="secondary" label={t().profile.addQuote} onPress={() => router.push('/add/quote')} />
               </View>
             ) : (
               quotes.map((quote) => {
@@ -279,7 +280,7 @@ export default function ProfileScreen() {
                     </Text>
                     <Text variant="caption" color="textSecondary">
                       {book.title}
-                      {quote.page ? ` · s. ${quote.page}` : ''}
+                      {quote.page ? ` · ${t().common.page(quote.page)}` : ''}
                     </Text>
                   </Pressable>
                 );
@@ -306,10 +307,10 @@ function MonthlyGoal({ goal }: { goal: number }) {
     <View style={styles.monthly}>
       <View style={styles.monthlyHead}>
         <Text variant="label">
-          {monthNames[month]}: {finished} / {goal} kitap
+          {t().profile.monthly(monthNames[month], finished, goal)}
         </Text>
         <Text variant="caption" color="textSecondary">
-          {finished >= goal ? 'Bu ayın hedefi tamam' : `${goal - finished} kitap daha`}
+          {finished >= goal ? t().profile.monthlyDone : t().profile.monthlyLeft(goal - finished)}
         </Text>
       </View>
       <View style={styles.goalTrack}>
@@ -325,12 +326,12 @@ function RatingsCard() {
   return (
     <Card onPress={() => router.push('/ratings')}>
       <CardHeader
-        kicker="Puanların"
-        title={rated.length ? `${rated.length} kitap` : 'Henüz puan yok'}
+        kicker={t().profile.ratings}
+        title={rated.length ? t().common.books(rated.length) : t().profile.noRatings}
         subtitle={
           rated.length
-            ? `ortalama ${average.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} yıldız`
-            : 'Bir kitaba yıldız verince burada toplanır'
+            ? t().profile.ratingsAverage(average.toLocaleString(locale(), { maximumFractionDigits: 1 }))
+            : t().profile.ratingsEmpty
         }
         trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
       />
@@ -356,7 +357,7 @@ function PaintingCard() {
   const painted = paintedDays(thisYear(), thisMonth());
   return (
     <Card onPress={() => router.push('/painting')} style={styles.half}>
-      <CardHeader kicker="Ayın tablosu" title={`${painted} / ${days.length}`} />
+      <CardHeader kicker={t().profile.painting} title={`${painted} / ${days.length}`} />
       <View style={styles.preview} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {width > 0 ? (
           <PaintingCanvas painting={painting} days={days.length} painted={painted} width={width} small label={painting.title} />
@@ -371,7 +372,7 @@ function BoardCard() {
   const { finished } = monthStats(thisYear(), thisMonth());
   return (
     <Card onPress={() => router.push('/board')} style={styles.half}>
-      <CardHeader kicker="Okuma panosu" title={`${finished.length} kitap`} />
+      <CardHeader kicker={t().profile.board} title={t().common.books(finished.length)} />
       <View style={styles.preview}>
         {finished.length ? (
           <View style={styles.fan}>

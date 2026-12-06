@@ -50,19 +50,14 @@ Taslak `docs/taslak/dil.sql`, testi `supabase/tests/language.test.sql`. Yerel te
 
 ## Kalanlar
 
-Bunlar hâlâ yalnızca Türkçe. İngilizce seçilince bu ekranlar Türkçe görünür ama ay adları İngilizce olur. Sırayla:
+Okurun gördüğü ekranların hepsi iki dilde; profil sekmeleri, tanıtım hikâyesi ve bildirimler de çevrildi. Kalanlar:
 
-1. **Başka oturumun açık işleri.** Commit ve merge edildikten sonra çevrilmeli:
-   - `src/app/(tabs)/profile.tsx`: profil sekmesinin tamamı (Özet / Koleksiyon / Listeler, hedef, takvim, puanlar, envanter, son alıntılar). Okurun gördüğü en büyük Türkçe kalan yer bu.
-   - `src/app/onboarding.tsx` ve `src/features/onboarding/StoryScenes.tsx`.
-   - `src/app/notifications.tsx` ve `src/features/notifications/inboxStore.ts`.
-2. **`toLocaleString('tr-TR')`:** yalnızca başka oturumun `profile.tsx` dosyasında kaldı (`admin.tsx` Türkçe kalıyor). Çevrilirken `locale()` ile değiştirilmeli. Kalan `toLocaleLowerCase('tr-TR')` çağrıları arama eşleştirmesi için, bilerek duruyor.
-3. **Native (sonraki native build ile):**
+1. **Native (sonraki native build ile):**
    - `app.json` izin metinleri (kamera, fotoğraflar).
    - iOS'ta `CFBundleLocalizations` ya da `expo.locales`.
    - Widget ve canlı etkinlik metinleri (`targets/widget/*.swift`).
    - İstenirse `expo-localization`.
-4. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
+2. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
 
 Not: yönetim ve geliştirici ekranları (`admin.tsx`, `styleguide.tsx`, `TabPlaceholder`) okura görünmediği için Türkçe kalıyor.
 

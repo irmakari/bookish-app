@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { BackButton, EmptyState, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Text } from '@/components/ui';
 import { type InboxItem, markInboxRead, type NotificationKind, refreshInbox, useInbox } from '@/features/notifications/inboxStore';
+import { t } from '@/i18n';
 import { timeAgo } from '@/lib/dates';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
@@ -55,18 +56,18 @@ export default function NotificationsScreen() {
   return (
     <Screen scroll onRefresh={refreshInbox} contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} title="Bildirimler" />
+      <PageHeader style={styles.header} title={t().inbox.title} />
       {!items.length ? (
         loaded ? (
           <EmptyState
-            title="Henüz bildirim yok"
-            body="Biri seni takip edince, meydan okumaya çağırınca ya da post-it bırakınca burada görürsün."
+            title={t().inbox.emptyTitle}
+            body={t().inbox.emptyBody}
           />
         ) : null
       ) : (
         <>
-          {recent.length ? <ListGroup title="Yeni">{recent.map(row)}</ListGroup> : null}
-          {earlier.length ? <ListGroup title="Daha önce">{earlier.map(row)}</ListGroup> : null}
+          {recent.length ? <ListGroup title={t().inbox.fresh}>{recent.map(row)}</ListGroup> : null}
+          {earlier.length ? <ListGroup title={t().inbox.earlier}>{earlier.map(row)}</ListGroup> : null}
         </>
       )}
     </Screen>
