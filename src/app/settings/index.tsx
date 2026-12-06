@@ -5,6 +5,7 @@ import { Pressable, Switch, View } from 'react-native';
 
 import { BackButton, confirm, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Sheet, showToast, Text } from '@/components/ui';
 import { deleteAccount, signOut } from '@/features/auth/authApi';
+import { STYLES } from '@/features/bookplate/bookplate';
 import { GoodreadsImport } from '@/features/library/GoodreadsImport';
 import { useFeedState } from '@/features/feed/feedStore';
 import { type LibraryVisibility, updateProfile, useProfile } from '@/features/profile/profileStore';
@@ -27,6 +28,7 @@ export default function SettingsScreen() {
   const [importing, setImporting] = useState(false);
   const [choosingVisibility, setChoosingVisibility] = useState(false);
   const visibility = visibilityChoices.find((choice) => choice.value === profile.libraryVisibility) ?? visibilityChoices[2];
+  const bookplateLabel = STYLES.find((style) => style.value === profile.bookplate.style)?.label;
   const [deleting, setDeleting] = useState(false);
 
   // For good: the account and everything under it. Once gone, the sign-in
@@ -75,6 +77,12 @@ export default function SettingsScreen() {
         <Row icon="profile" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
         <Row icon="friends" label="Takip ettiklerin" detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
         <Row icon="lock" label="Rafımı kimler görebilir" detail={visibility.label} onPress={() => setChoosingVisibility(true)} />
+        <Row
+          icon="block"
+          label="Engellediklerin"
+          detail={social.blocked.length ? String(social.blocked.length) : undefined}
+          onPress={() => router.push('/settings/blocked')}
+        />
       </ListGroup>
 
       <ListGroup title="Okuma">
@@ -150,6 +158,7 @@ export default function SettingsScreen() {
             );
           })}
         </View>
+        <Row icon="book" label="Ex libris etiketi" detail={bookplateLabel} onPress={() => router.push('/settings/bookplate')} />
       </ListGroup>
 
       {/* Only the reminder, which the phone sets itself. Notes and friends'

@@ -38,6 +38,13 @@ type State = {
   // Locked notes by book, asked for when a book's notes are shown.
   locked: Record<string, Locked[]>;
   reading: Reading[];
+  // People the reader blocked. Their posts, comments, post-its, notes and
+  // shelf are kept out of everything here, and the database keeps them out
+  // too (docs/taslak/engelleme_ve_sikayet.sql).
+  blocked: string[];
+  // When each post and post-it in the feed was written, to keep the feed in
+  // order as older posts are added under it.
+  times: Record<string, string>;
 };
 
 const empty: State = {
@@ -54,6 +61,8 @@ const empty: State = {
   notes: [],
   locked: {},
   reading: [],
+  blocked: [],
+  times: {},
 };
 
 const cacheKey = (userId: string) => `bookish.social.${userId}`;
@@ -280,7 +289,7 @@ export function publish(draft: Draft): string {
       : draft.kind === 'review'
         ? { ...base, kind: 'finished', book: draft.book, rating: draft.rating, review: draft.review }
         : { ...base, kind: 'update', book: draft.book, page: draft.page, text: draft.text };
-  commit({ ...state, posts: [item, ...state.posts] });
+  commit({ ...state, posts: [item, ...state.posts], times: { ...state.times, [item.id]: new Date().toISOString() } });
   if (owner) {
     const row = {
       id,
@@ -373,6 +382,53 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
 }
 
 // Post-its the reader left on this friend's shelf.
+// --- Blocking -------------------------------------------------------------
+
+export function isBlocked(id: string, current: State = state): boolean {
+  return current.blocked.includes(id);
+}
+
+// Blocks someone: their posts, comments, post-its, notes and shelf go from
+// the reader's screens at once, and following ends both ways (the database
+// removes it as well, and keeps them from following again).
+export function blockPerson(id: string) {
+  const owner = state.userId;
+  if (!owner || id === owner || isBlocked(id)) return;
+  const comments: Record<string, Comment[]> = {};
+  for (const [postId, list] of Object.entries(state.comments)) comments[postId] = list.filter((c) => c.friend.id !== id);
+  commit({
+    ...state,
+    blocked: [...state.blocked, id],
+    following: state.following.filter((other) => other !== id),
+    followers: state.followers.filter((other) => other !== id),
+    posts: state.posts.filter((item) => item.friend.id !== id),
+    comments,
+    postits: state.postits.filter((p) => p.from !== id && p.to !== id),
+    notes: state.notes.filter((n) => n.userId !== id),
+    reading: state.reading.filter((r) => r.userId !== id),
+  });
+  write('block', supabase.from('blocks').insert({ blocker: owner, blocked: id }));
+}
+
+export function unblockPerson(id: string) {
+  const owner = state.userId;
+  if (!owner || !isBlocked(id)) return;
+  commit({ ...state, blocked: state.blocked.filter((other) => other !== id) });
+  write(
+    'unblock',
+    supabase
+      .from('blocks')
+      .delete()
+      .eq('blocker', owner)
+      .eq('blocked', id)
+      .then((result) => {
+        // Their posts and the rest come back with the next read.
+        if (!result.error) setTimeout(refreshSocial);
+        return result;
+      }),
+  );
+}
+
 export function postitsLeftFor(friendId: string, current: State = state): PostIt[] {
   return current.postits.filter((p) => p.from === current.userId && p.to === friendId);
 }
@@ -569,22 +625,34 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
 // --- Loading ---------------------------------------------------------------
 
 async function fetchSocial(userId: string): Promise<State> {
-  const [followingRes, followersRes, hiddenRes, postitsRes] = await Promise.all([
+  const [followingRes, followersRes, hiddenRes, postitsRes, blockedRes] = await Promise.all([
     supabase.from('follows').select('followee').eq('follower', userId),
     supabase.from('follows').select('follower').eq('followee', userId),
     supabase.from('hidden_posts').select('post_id').eq('user_id', userId),
     supabase.from('postits').select('*').order('created_at'),
+    supabase.from('blocks').select('blocked').eq('blocker', userId),
   ]);
   const failed = [followingRes, followersRes, hiddenRes, postitsRes].find((r) => r.error);
   if (failed?.error) throw failed.error;
 
-  const following = (followingRes.data ?? []).map((r) => r.followee as string);
-  const followers = (followersRes.data ?? []).map((r) => r.follower as string);
+  // Until the blocks table is in the database the list is simply empty.
+  const blocked = blockedRes.error ? [] : (blockedRes.data ?? []).map((r) => r.blocked as string);
+  const away = (id: string) => blocked.includes(id);
+  const following = (followingRes.data ?? []).map((r) => r.followee as string).filter((id) => !away(id));
+  const followers = (followersRes.data ?? []).map((r) => r.follower as string).filter((id) => !away(id));
   const friends = following.filter((id) => followers.includes(id));
 
-  const [postsRes, notesRes] = await Promise.all([
+  const [everyoneRes, followedRes, notesRes] = await Promise.all([
     // Everyone's latest posts; the feed can narrow them to who the reader follows.
-    supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(100),
+    supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(PAGE),
+    // And the latest of the people followed (and the reader's own), so the
+    // "Takip" filter is never starved by everyone else's newer posts.
+    supabase
+      .from('posts')
+      .select('*')
+      .in('user_id', [userId, ...following])
+      .order('created_at', { ascending: false })
+      .limit(PAGE),
     // Notes friends chose to share, every one of them, a page at a time.
     friends.length
       ? everyRow((from, to, count) =>
@@ -598,10 +666,12 @@ async function fetchSocial(userId: string): Promise<State> {
         )
       : Promise.resolve({ data: [], error: null }),
   ]);
-  const failedToo = [postsRes, notesRes].find((r) => r.error);
+  const failedToo = [everyoneRes, followedRes, notesRes].find((r) => r.error);
   if (failedToo?.error) throw failedToo.error;
 
-  const posts = (postsRes.data ?? []) as PostRow[];
+  const byId = new Map<string, PostRow>();
+  for (const row of [...((everyoneRes.data ?? []) as PostRow[]), ...((followedRes.data ?? []) as PostRow[])]) byId.set(row.id, row);
+  const posts = [...byId.values()].filter((p) => !away(p.user_id));
   const postIds = posts.map((p) => p.id);
   // What the people followed, and everyone in the feed, are reading now.
   const readers = [...new Set([...following, ...posts.map((p) => p.user_id)])].filter((id) => id !== userId);
@@ -618,7 +688,7 @@ async function fetchSocial(userId: string): Promise<State> {
   ]);
   if (readingRes.error) throw readingRes.error;
 
-  const postits: PostIt[] = (postitsRes.data ?? []).map((row) => ({
+  const postits: PostIt[] = (postitsRes.data ?? []).filter((row) => !away(row.from_user) && !away(row.to_user)).map((row) => ({
     id: row.id,
     from: row.from_user,
     to: row.to_user,
@@ -627,7 +697,7 @@ async function fetchSocial(userId: string): Promise<State> {
     color: row.color,
     createdAt: row.created_at,
   }));
-  const notes: NoteRow[] = (notesRes.data ?? []).map((row) => ({
+  const notes: NoteRow[] = (notesRes.data ?? []).filter((row) => !away(row.user_id)).map((row) => ({
     id: row.id,
     userId: row.user_id,
     bookId: row.book_id,
@@ -675,6 +745,7 @@ async function fetchSocial(userId: string): Promise<State> {
   }
   const comments: Record<string, Comment[]> = {};
   for (const row of commentsRes.data ?? []) {
+    if (away(row.user_id)) continue;
     (comments[row.post_id] ??= []).push({ id: row.id, friend: who(row.user_id), text: row.body, when: timeAgo(row.created_at) });
   }
 
@@ -708,8 +779,84 @@ async function fetchSocial(userId: string): Promise<State> {
     postits,
     notes,
     locked: state.userId === userId ? state.locked : {},
-    reading,
+    reading: reading.filter((row) => !away(row.userId)),
+    blocked,
+    times: Object.fromEntries(order),
   };
+}
+
+// --- Older posts -------------------------------------------------------------
+
+// Posts read at a time, at the start and each time older ones are asked for.
+const PAGE = 60;
+
+export type FeedScope = 'all' | 'following' | 'mine';
+
+// The next older posts for one of the feed's filters, added under the ones
+// already shown. How many came back: none means there are no older ones.
+export async function loadOlderPosts(scope: FeedScope): Promise<number> {
+  const owner = state.userId;
+  if (!owner) return 0;
+  const inScope = (item: FeedItem) =>
+    item.kind !== 'postit' &&
+    (scope === 'all' || (scope === 'mine' ? item.friend.id === owner : state.following.includes(item.friend.id)));
+  const oldest = state.posts
+    .filter(inScope)
+    .map((item) => state.times[item.id])
+    .filter(Boolean)
+    .sort()[0];
+  let query = supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(PAGE);
+  if (oldest) query = query.lt('created_at', oldest);
+  if (scope === 'mine') query = query.eq('user_id', owner);
+  if (scope === 'following') query = query.in('user_id', state.following);
+  const { data, error } = await query;
+  if (error) {
+    showToast('Daha eski gönderiler yüklenemedi. İnternetini kontrol et.');
+    return 0;
+  }
+  const known = new Set(state.posts.map((item) => item.id));
+  const rows = ((data ?? []) as PostRow[]).filter((row) => !known.has(row.id) && !state.blocked.includes(row.user_id));
+  if (!rows.length) return 0;
+  const ids = rows.map((row) => row.id);
+  const [likesRes, commentsRes] = await Promise.all([
+    supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
+    supabase.from('comments').select('*').in('post_id', ids).order('created_at'),
+  ]);
+  const missing = [
+    ...new Set([...rows.map((row) => row.user_id), ...(commentsRes.data ?? []).map((c) => c.user_id as string)]),
+  ].filter((id) => id !== owner && !state.people[id]);
+  const peopleRes = missing.length
+    ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', missing)
+    : { data: [] };
+  await fetchUnknownBooks(rows.map((row) => row.book_id ?? ''));
+  if (state.userId !== owner) return 0;
+
+  const people = { ...state.people };
+  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+  const self = me();
+  const who = (id: string): Friend => (id === owner ? self : people[id] ?? { id, name: 'Bir okur', handle: '' });
+  const likeCount: Record<string, number> = {};
+  const liked = [...state.liked];
+  for (const like of likesRes.data ?? []) {
+    if (like.user_id === owner) liked.push(like.post_id);
+    else likeCount[like.post_id] = (likeCount[like.post_id] ?? 0) + 1;
+  }
+  const comments = { ...state.comments };
+  for (const row of commentsRes.data ?? []) {
+    if (state.blocked.includes(row.user_id)) continue;
+    (comments[row.post_id] ??= []).push({ id: row.id, friend: who(row.user_id), text: row.body, when: timeAgo(row.created_at) });
+  }
+  const times = { ...state.times };
+  const added: FeedItem[] = [];
+  for (const row of rows) {
+    const item = postFromRow(row, who(row.user_id), likeCount[row.id] ?? 0, comments[row.id]?.length ?? 0);
+    if (!item) continue;
+    added.push(item);
+    times[row.id] = row.created_at;
+  }
+  const posts = [...state.posts, ...added].sort((a, b) => (times[b.id] ?? '').localeCompare(times[a.id] ?? ''));
+  commit({ ...state, people, liked, comments, times, posts });
+  return rows.length;
 }
 
 let loading: Promise<void> | null = null;

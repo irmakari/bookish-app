@@ -250,10 +250,47 @@ function bookRow(userId: string, book: Book, coverPath?: string | null) {
   };
 }
 
+// Books found online (their ids start isbn-, gb- or ol-) go into the
+// catalogue through the book-search function, which reads their title,
+// author and pages again from the source; the app only says how the spine
+// looks. Hand-added books and the built-in ones are written directly.
+const fromSearch = (book: Book) => /^(isbn|gb|ol)-/.test(book.id);
+
+async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { message: string } | null }> {
+  const found = books.filter(fromSearch);
+  let direct = books.filter((book) => !fromSearch(book));
+  for (let start = 0; start < found.length; start += 40) {
+    const batch = found.slice(start, start + 40);
+    const { error } = await supabase.functions.invoke('book-search', {
+      body: {
+        save: batch.map((book) => ({
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          pages: book.pages,
+          year: book.year || undefined,
+          publisher: book.publisher,
+          isbn: book.isbn,
+          cover: book.coverUri,
+          description: book.description,
+          spine: book.spine,
+          ink: book.ink,
+          spineStyle: book.spineStyle,
+          format: book.format,
+        })),
+      },
+    });
+    // Until the function that can save is deployed, written as before.
+    if (error) direct = [...direct, ...batch];
+  }
+  if (!direct.length) return { error: null };
+  return supabase.from('books').upsert(direct.map((book) => bookRow(userId, book)), { onConflict: 'id', ignoreDuplicates: true });
+}
+
 // The catalogue lives on the server too; a book is put there the first
 // time anyone shelves it. Someone else may have done so already.
 function ensureBook(userId: string, book: Book) {
-  return supabase.from('books').upsert(bookRow(userId, book), { onConflict: 'id', ignoreDuplicates: true });
+  return ensureBooks(userId, [book]);
 }
 
 // Puts a book in the server's catalogue now, for rows elsewhere (a club's
@@ -654,9 +691,7 @@ export function importBooks(items: ImportItem[]): number {
   write('import', async (userId) => {
     for (let start = 0; start < added.length; start += CHUNK) {
       const books = added.slice(start, start + CHUNK);
-      const ensured = await supabase
-        .from('books')
-        .upsert(books.map((book) => bookRow(userId, book)), { onConflict: 'id', ignoreDuplicates: true });
+      const ensured = await ensureBooks(userId, books);
       if (ensured.error) return ensured;
       const shelved = await supabase
         .from('user_books')

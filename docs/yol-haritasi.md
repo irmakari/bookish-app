@@ -3,32 +3,12 @@
 Sırada bekleyen özellikler. Her biri onay alınınca başlar; bitince buradan silinir.
 Küçük, unutulmaması gereken işler [takip-listesi.md](takip-listesi.md)'de, gizlilik ayrıntıları [rls-onerisi.md](rls-onerisi.md)'de.
 
-## Step 6 — Ex libris düzenleyicisi
+## Step 7 — Kalanlar
 
-Kitabın ilk sayfasındaki "EX LIBRIS" etiketini okur kendine göre tasarlar. Şu an etiket herkeste aynı.
+Step 6 (ex libris) ve Step 7'nin büyük kısmı yapıldı: tek paylaşım düzenleyicisi (`share/card`), ortak spoiler kuralı (`features/spoiler`), gönderi ekranındaki ipucu, envanter sayfası, rafın hızlanması ve görünmeyen animasyonların durması. Kalan iki isteğe bağlı madde:
 
-- **Yeri:** Ayarlar'da küçük bir ekran.
-- **Seçenekler:**
-  - 3–4 stil.
-  - Etikette yazacak ad: ad ya da @kullanıcı adı.
-  - Bir süs (ör. çiçek, yıldız, kedi).
-- **Canlı önizleme:** Seçtikçe etiket değişir.
-- **Nerede görünür:** Kitap açılınca ilk sayfada (`TitlePage`), kitap defterinde ve paylaşılan kartlarda. İkinci bir etiket eklenmez; var olan etiket okurun tasarımıyla çizilir.
-- **Veritabanı:** `profiles.bookplate jsonb`. Yalnızca ekleme; mevcut veriye dokunmaz.
-
-## Step 7 — Paylaşım ve cila
-
-Yeni özellikten çok toparlama.
-
-- **Tek paylaşım düzenleyicisi:** Görsel paylaşmanın şu an üç ayrı yolu var: alıntı kartı, tablo kartı ve defter sayfası. Bunlar `shareImage.ts` üstünde, şablonlu tek bir düzenleyicide birleşir. Şablonlar: alıntı, not, inceleme, defter parçası.
-- **Tek spoiler kontrolü:** Birkaç yerde ayrı ayrı yapılan spoiler gizleme, ortak bir yardımcıya bağlanır.
-- **Gönderi ekranındaki yanlış ipucu** düzeltilir.
-- **Envanter:** Süslerin, kazanılan tabloların, pulların ve rafta o an nelerin durduğunun toplu görüldüğü bir sayfa. Hepsi var olan veriden okunur. Süsler ücretsiz kalır.
-- **İsteğe bağlı:**
-  - Rafı hızlandırmak (`Bookcase` için `memo`).
-  - Ekran görünmezken kedi ve mum animasyonlarını durdurmak.
-  - İlk kitap eklenince rafı açıp yeni sırtı göstermek.
-  - Aramayla eklenen kitapların sırt rengini kapaktan almak (tanıtım hikâyesi bunu vaat ediyor).
+- İlk kitap eklenince rafı açıp yeni sırtı göstermek.
+- Aramayla eklenen kitapların sırt rengini kapaktan almak (bkz. takip listesi).
 
 ## M2 — Gizlilik ayarlarının veritabanında uygulanması
 
@@ -42,7 +22,7 @@ Yeni ekran yok. Gizlilik ayarları şu an yalnızca uygulamada uygulanıyor; M2 
   - arkadaş notları azalır;
   - bazı raflar boş görünür;
   - arkadaş olmayana post-it "kaydedilemedi" der.
-- **Taslak:** [taslak/M2_gorunurluk.sql](taslak/M2_gorunurluk.sql). Onay gerekiyor; `db push`'u kullanıcı çalıştırır.
+- **Taslak:** [taslak/M2_gorunurluk.sql](taslak/M2_gorunurluk.sql), yerel test veritabanında denendi (`supabase/tests`). Onay gerekiyor; `db push`'u kullanıcı çalıştırır.
 
 ## M3 — Temizlik
 

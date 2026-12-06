@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -10,6 +11,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
+
+import { useAwake } from '@/lib/awake';
 
 export const CAT_WIDTH = 94;
 const H = 58;
@@ -49,8 +52,17 @@ function useCatLife() {
   const breath = useSharedValue(0);
   const lids = useSharedValue(1);
   const sway = useSharedValue(0);
+  const awake = useAwake();
 
   useEffect(() => {
+    // Out of view it sits still, eyes open.
+    if (!awake) {
+      cancelAnimation(breath);
+      cancelAnimation(sway);
+      cancelAnimation(lids);
+      lids.set(1);
+      return;
+    }
     breath.set(withRepeat(withTiming(1, { duration: 2300, easing: Easing.inOut(Easing.sin) }), -1, true));
     sway.set(withRepeat(withTiming(1, { duration: 2900, easing: Easing.inOut(Easing.sin) }), -1, true));
     // A slow blink every few seconds, sometimes two.
@@ -70,7 +82,7 @@ function useCatLife() {
         false,
       ),
     );
-  }, [breath, lids, sway]);
+  }, [awake, breath, lids, sway]);
 
   const body = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 + breath.value * 0.035 }] }));
   const eyes = useAnimatedStyle(() => ({ transform: [{ scaleY: lids.value }] }));

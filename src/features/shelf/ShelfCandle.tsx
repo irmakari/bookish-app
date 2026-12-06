@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -12,6 +13,7 @@ import Animated, {
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { showToast } from '@/components/ui';
+import { useAwake } from '@/lib/awake';
 import { tapFeedback } from '@/lib/haptics';
 import { colors } from '@/theme';
 
@@ -33,8 +35,17 @@ export function ShelfCandle({ streak, litToday }: ShelfCandleProps) {
   const size = 0.85 + Math.min(streak, 30) / 60;
   const flicker = useSharedValue(1);
   const smoke = useSharedValue(0);
+  const awake = useAwake();
 
   useEffect(() => {
+    // Out of view the flame stands still (or the wick is cold).
+    if (!awake) {
+      cancelAnimation(flicker);
+      cancelAnimation(smoke);
+      flicker.set(litToday ? 1 : 0);
+      smoke.set(litToday ? 0 : 1);
+      return;
+    }
     if (litToday) {
       flicker.set(
         withRepeat(
@@ -51,7 +62,7 @@ export function ShelfCandle({ streak, litToday }: ShelfCandleProps) {
       flicker.set(0);
       smoke.set(withRepeat(withDelay(300, withTiming(1, { duration: 2400, easing: Easing.out(Easing.quad) })), -1, false));
     }
-  }, [litToday, flicker, smoke]);
+  }, [awake, litToday, flicker, smoke]);
 
   const flame = useAnimatedStyle(() => ({
     opacity: flicker.value ? 1 : 0,

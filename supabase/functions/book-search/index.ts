@@ -2,6 +2,15 @@
 // Library when Google has nothing or is out of quota. Results come back in
 // one shape so the app does not care where they came from. The Google key
 // stays here, as the GOOGLE_BOOKS_KEY secret, never in the app.
+//
+// It also puts found books in the shared catalogue ({ save: [...] }): the
+// title, author, page count and the rest are read again from the source by
+// their id, so nobody can shelve a real book under a wrong title for
+// everyone. Only how the spine looks comes from the app. A book the source no
+// longer knows (an ISBN from an import, say) is taken as the app sends it.
+// Written with the service role; the caller is known from their sign-in.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
 
 type Found = {
   id: string;
@@ -108,15 +117,136 @@ function dedupe(list: Found[]): Found[] {
   return [...kept.filter((b) => b.cover || b.pages), ...kept.filter((b) => !b.cover && !b.pages)];
 }
 
+// --- Saving to the catalogue ------------------------------------------------
+
+type Sent = {
+  id: string;
+  title?: string;
+  author?: string;
+  pages?: number;
+  year?: number;
+  publisher?: string;
+  isbn?: string;
+  cover?: string;
+  description?: string;
+  spine?: string;
+  ink?: string;
+  spineStyle?: string;
+  format?: string;
+};
+
+const MAX_SAVE = 40;
+const hex = (value: unknown, fallback: string) => (typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback);
+const oneOf = <T extends string>(value: unknown, options: readonly T[], fallback: T): T =>
+  options.includes(value as T) ? (value as T) : fallback;
+const knownCover = (url: string | null | undefined) =>
+  url && /^https:\/\/(covers\.openlibrary\.org|books\.google\.com|books\.googleusercontent\.com)\//.test(url) ? url : null;
+
+// The book as its source has it, by the id the search gave it.
+async function fromSource(id: string, key: string | undefined): Promise<Found | null> {
+  try {
+    if (id.startsWith('isbn-')) {
+      const isbn = id.slice(5);
+      const found = key ? await google(`isbn:${isbn}`, key).catch(() => []) : [];
+      const hit = found.find((book) => book.isbn === isbn) ?? (await openLibrary({ isbn })).find((book) => book.isbn === isbn);
+      return hit ?? null;
+    }
+    if (id.startsWith('gb-') && key) {
+      const res = await fetch(`https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(id.slice(3))}?key=${key}`);
+      if (!res.ok) return null;
+      const item = await res.json();
+      const info = item.volumeInfo ?? {};
+      const thumb: string | undefined = info.imageLinks?.thumbnail ?? info.imageLinks?.smallThumbnail;
+      return {
+        id,
+        title: clean(info.title, 200),
+        author: clean((info.authors ?? []).join(', '), 120),
+        pages: info.pageCount > 0 ? info.pageCount : null,
+        year: Number.parseInt(String(info.publishedDate ?? '').slice(0, 4)) || null,
+        publisher: clean(info.publisher, 120),
+        isbn: null,
+        cover: thumb ? thumb.replace(/^http:/, 'https:').replace('&edge=curl', '') : null,
+        description: plain(info.description, 2000),
+        source: 'google',
+      };
+    }
+    if (id.startsWith('ol-')) {
+      const found = await openLibrary({ q: `key:/works/${id.slice(3)}` });
+      return found.find((book) => book.id === id) ?? null;
+    }
+  } catch (error) {
+    console.warn('Source lookup failed', id, String(error));
+  }
+  return null;
+}
+
+async function save(req: Request, sent: Sent[]) {
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return json({ error: 'unauthorized' }, 401);
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: auth, error: authError } = await admin.auth.getUser(token);
+  if (authError || !auth.user) return json({ error: 'unauthorized' }, 401);
+
+  const wanted = sent
+    .filter((book) => book && typeof book.id === 'string' && /^(isbn-97[89]\d{10}|gb-[\w-]{4,40}|ol-OL\d+[WM])$/.test(book.id))
+    .slice(0, MAX_SAVE);
+  if (!wanted.length) return json({ saved: 0 });
+  const { data: known, error: knownError } = await admin.from('books').select('id').in('id', wanted.map((book) => book.id));
+  if (knownError) return json({ error: 'catalogue' }, 500);
+  const have = new Set((known ?? []).map((row) => row.id as string));
+  const fresh = wanted.filter((book) => !have.has(book.id));
+
+  const key = Deno.env.get('GOOGLE_BOOKS_KEY');
+  const rows: Record<string, unknown>[] = [];
+  // A few at a time, so a long import does not hit the sources all at once.
+  for (let start = 0; start < fresh.length; start += 8) {
+    const batch = fresh.slice(start, start + 8);
+    const sources = await Promise.all(batch.map((book) => fromSource(book.id, key)));
+    batch.forEach((book, index) => {
+      const source = sources[index];
+      const pages = source?.pages ?? (Number.isInteger(book.pages) && book.pages! >= 1 && book.pages! <= 10000 ? book.pages! : 240);
+      const title = source?.title || clean(book.title, 200);
+      if (!title) return;
+      rows.push({
+        id: book.id,
+        title,
+        author: source?.author ?? clean(book.author, 120),
+        pages,
+        format: oneOf(book.format, ['pocket', 'standard', 'tall'] as const, pages < 140 ? 'pocket' : pages > 520 ? 'tall' : 'standard'),
+        spine: hex(book.spine, '#7A6A4F'),
+        ink: hex(book.ink, '#F4EDE2'),
+        spine_style: oneOf(book.spineStyle, ['plain', 'banded', 'classic'] as const, 'plain'),
+        year: source?.year ?? (Number.isInteger(book.year) && book.year! > 0 ? book.year : null),
+        publisher: source?.publisher ?? clean(book.publisher, 120),
+        isbn: source?.isbn ?? (book.id.startsWith('isbn-') ? book.id.slice(5) : null),
+        cover_url: knownCover(source ? source.cover : book.cover),
+        description: (source ? source.description : plain(book.description, 2000)) || null,
+        created_by: auth.user.id,
+      });
+    });
+  }
+  if (rows.length) {
+    const { error } = await admin.from('books').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) {
+      console.warn('Catalogue write failed', error.message);
+      return json({ error: 'catalogue' }, 500);
+    }
+  }
+  return json({ saved: rows.length });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
-  let body: { q?: string; isbn?: string };
+  let body: { q?: string; isbn?: string; save?: Sent[] };
   try {
     body = await req.json();
   } catch {
     return json({ error: 'bad body' }, 400);
   }
+  if (Array.isArray(body.save)) return save(req, body.save);
   const q = clean(body.q, 120);
   const isbn = clean(body.isbn, 13).replace(/\D/g, '');
   if (!q && !/^97[89]\d{10}$/.test(isbn)) return json({ error: 'q or isbn needed' }, 400);

@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { showToast } from '@/components/ui';
 
+import { type Bookplate, bookplateFrom, DEFAULT_BOOKPLATE } from '@/features/bookplate/bookplate';
 import { isLocal, uploadPicture } from '@/features/library/libraryStore';
 import { supabase } from '@/lib/supabase';
 
@@ -22,6 +23,8 @@ export type Profile = {
   avatarUri?: string;
   notifications: { notes: boolean; friends: boolean; reminders: boolean };
   libraryVisibility: LibraryVisibility;
+  // The ex libris label inside the covers of the reader's books.
+  bookplate: Bookplate;
 };
 
 // Each account keeps its own copy on the device, so the next person to sign
@@ -40,6 +43,7 @@ const initial: Profile = {
   notifications: { notes: true, friends: true, reminders: false },
   // Until the account says otherwise, the closed choice.
   libraryVisibility: 'private',
+  bookplate: DEFAULT_BOOKPLATE,
 };
 
 function read(key: string): Partial<Profile> | null {
@@ -88,6 +92,7 @@ function toRow(change: Partial<Profile>) {
   if (change.goal !== undefined) row.goal = change.goal;
   if (change.monthlyGoal !== undefined) row.monthly_goal = change.monthlyGoal;
   if (change.libraryVisibility !== undefined) row.library_visibility = change.libraryVisibility;
+  if (change.bookplate !== undefined) row.bookplate = change.bookplate;
   if (change.notifications !== undefined) {
     row.notify_notes = change.notifications.notes;
     row.notify_friends = change.notifications.friends;
@@ -221,6 +226,8 @@ export function useServerProfile(userId: string | null) {
             reminders: data.notify_reminders,
           },
           libraryVisibility: (data.library_visibility as LibraryVisibility | undefined) ?? 'private',
+          // Until the column is in the database, the phone's own choice stands.
+          bookplate: data.bookplate ? bookplateFrom(data.bookplate) : profile.bookplate,
         };
         save();
         if (waiting) uploadAvatar(userId, waiting);

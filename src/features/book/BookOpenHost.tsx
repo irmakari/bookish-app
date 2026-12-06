@@ -173,7 +173,13 @@ function MovingBook({ opening }: { opening: Opening }) {
         </Animated.View>
 
         <Animated.View style={[styles.inside, { width, height, left: -width }, coverInside]}>
-          <TitlePage book={book} width={width} ownerName={owner ? person(owner)?.name : undefined} />
+          <TitlePage
+            book={book}
+            width={width}
+            ownerName={owner ? person(owner)?.name : undefined}
+            ownerId={owner ?? undefined}
+            ownerHandle={owner ? person(owner)?.handle : undefined}
+          />
         </Animated.View>
       </Animated.View>
     </Animated.View>

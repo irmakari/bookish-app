@@ -102,6 +102,7 @@ function RootNavigator() {
           <Stack.Screen name="styleguide" />
           <Stack.Screen name="picks" />
           <Stack.Screen name="stamps" />
+          <Stack.Screen name="inventory" />
           {/* The welcome story: full screen, left only through its own buttons. */}
           <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="ratings" />
@@ -112,7 +113,7 @@ function RootNavigator() {
           {/* Full-page moments fade in, but are ordinary pages underneath, so
               the edge swipe takes the reader back like everywhere else. */}
           <Stack.Screen name="session/[id]" options={{ animation: 'fade' }} />
-          <Stack.Screen name="quote-card" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="share/card" options={{ presentation: 'modal' }} />
           <Stack.Screen name="share/painting" options={{ presentation: 'modal' }} />
           <Stack.Screen name="postit" />
           <Stack.Screen name="add/search" />
@@ -123,6 +124,8 @@ function RootNavigator() {
           <Stack.Screen name="add/quote" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/profile" />
+          <Stack.Screen name="settings/blocked" />
+          <Stack.Screen name="settings/bookplate" />
           <Stack.Screen name="people" />
           <Stack.Screen name="club/new" />
           <Stack.Screen name="club/join" />

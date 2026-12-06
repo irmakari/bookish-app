@@ -107,6 +107,13 @@ export default function ProfileScreen() {
 
       <ListsCard />
 
+      <Card onPress={() => router.push('/inventory')}>
+        <CardHeader title="Envanterin" />
+        <Text variant="small" color="textSecondary">
+          Rafında duranlar, süslerin, tabloların ve pulların bir arada.
+        </Text>
+      </Card>
+
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push('/wrapped')}
@@ -203,7 +210,7 @@ export default function ProfileScreen() {
               <Pressable
                 key={quote.id}
                 accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/quote-card', params: { bookId: book.id, quoteId: quote.id } })}
+                onPress={() => router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: quote.id } })}
                 style={[styles.quote, { borderLeftColor: book.spine }]}
               >
                 <Text variant="quote" numberOfLines={3}>

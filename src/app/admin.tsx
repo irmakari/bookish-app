@@ -5,6 +5,8 @@ import { ActivityIndicator, View } from 'react-native';
 import {
   Avatar,
   BackButton,
+  Button,
+  Card,
   confirm,
   EmptyState,
   ListGroup,
@@ -27,6 +29,9 @@ import {
   fetchClubs,
   fetchOverview,
   fetchRecent,
+  fetchReports,
+  resolveReport,
+  type AdminReport,
   fetchUsers,
   useIsAdmin,
 } from '@/features/admin/adminApi';
@@ -34,10 +39,11 @@ import { signOut } from '@/features/auth/authApi';
 import { timeAgo } from '@/lib/dates';
 import { colors, radii, spacing, themed } from '@/theme';
 
-type Tab = 'overview' | 'users' | 'clubs' | 'recent' | 'books';
+type Tab = 'overview' | 'reports' | 'users' | 'clubs' | 'recent' | 'books';
 
 const tabs: { value: Tab; label: string }[] = [
   { value: 'overview', label: 'Özet' },
+  { value: 'reports', label: 'Şikâyetler' },
   { value: 'users', label: 'Kişiler' },
   { value: 'clubs', label: 'Kulüpler' },
   { value: 'recent', label: 'Akış' },
@@ -55,6 +61,21 @@ const postKinds: Record<string, string> = {
   started: 'başladı',
   finished: 'bitirdi',
   shelf: 'raf',
+};
+
+const reportKinds: Record<AdminReport['kind'], string> = {
+  post: 'Gönderi',
+  comment: 'Yorum',
+  postit: 'Post-it',
+  club_message: 'Kulüp mesajı',
+  profile: 'Profil',
+};
+
+const reportReasons: Record<string, string> = {
+  spam: 'spam',
+  harassment: 'taciz',
+  inappropriate: 'uygunsuz',
+  other: 'diğer',
 };
 
 // Loads what one tab shows, again on pull-down or when `key` changes.
@@ -123,6 +144,7 @@ export default function AdminScreen() {
       <PageHeader style={styles.header} eyebrow="Bookish" title="Yönetim" />
       <Tabs options={tabs} value={tab} onChange={setTab} />
       {tab === 'overview' ? <Overview onReload={setReloader} /> : null}
+      {tab === 'reports' ? <Reports onReload={setReloader} /> : null}
       {tab === 'users' ? <Users onReload={setReloader} /> : null}
       {tab === 'clubs' ? <Clubs onReload={setReloader} /> : null}
       {tab === 'recent' ? <Recent onReload={setReloader} /> : null}
@@ -259,6 +281,71 @@ function Clubs({ onReload }: TabProps) {
   );
 }
 
+// What readers reported, oldest first: the reported words as they were when
+// reported, who wrote them, why. Removing deletes the item; a profile report
+// only closes (the account stays).
+function Reports({ onReload }: TabProps) {
+  const { data, error, loading, reload } = useLoad<AdminReport[]>(fetchReports, 'reports');
+  useReloadOnPull(onReload, reload);
+  if (loading || error || !data?.length) return <Status loading={loading} error={error} empty={!data?.length && 'Açık şikâyet yok.'} />;
+
+  const act = async (report: AdminReport, action: 'remove' | 'dismiss') => {
+    const asked =
+      action === 'remove'
+        ? await confirm('İçerik kaldırılsın mı?', report.excerpt || '(yazısız)', 'Kaldır')
+        : await confirm('Şikâyet kapatılsın mı?', 'İçerik yerinde kalır.', 'Kapat', false);
+    if (!asked) return;
+    try {
+      const done = await resolveReport(report.id, action);
+      showToast(done ? (action === 'remove' ? 'Kaldırıldı' : 'Kapatıldı') : 'Yapılamadı');
+    } catch (failure) {
+      showToast((failure as Error).message);
+    }
+    await reload();
+  };
+
+  // One row per reported item, with how many reports it has.
+  const seen = new Set<string>();
+  const items = data.filter((report) => {
+    const key = `${report.kind}:${report.targetId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  return (
+    <View style={styles.list}>
+      {items.map((report) => {
+        const who = report.reportedName || (report.reportedHandle ? `@${report.reportedHandle}` : 'Adsız');
+        return (
+          <Card key={report.id} style={styles.report}>
+            <Text variant="eyebrow" color="textSecondary">
+              {reportKinds[report.kind]} · {reportReasons[report.reason] ?? report.reason}
+              {report.count > 1 ? ` · ${report.count} şikâyet` : ''}
+            </Text>
+            <Text variant="bodyStrong">{who}</Text>
+            <Text>{report.excerpt || '(yazısız)'}</Text>
+            {report.details ? (
+              <Text variant="small" color="textSecondary">
+                Not: {report.details}
+              </Text>
+            ) : null}
+            <Text variant="caption" color="textMuted">
+              {report.reporterHandle ? `@${report.reporterHandle}` : 'Bir okur'} · {timeAgo(report.createdAt)}
+            </Text>
+            <View style={styles.reportActions}>
+              {report.kind === 'profile' ? null : (
+                <Button size="sm" variant="danger" label="Kaldır" onPress={() => act(report, 'remove')} />
+              )}
+              <Button size="sm" variant="secondary" label="Kapat" onPress={() => act(report, 'dismiss')} />
+            </View>
+          </Card>
+        );
+      })}
+    </View>
+  );
+}
+
 function Recent({ onReload }: TabProps) {
   const { data, error, loading, reload } = useLoad<AdminRecent[]>(fetchRecent, 'recent');
   useReloadOnPull(onReload, reload);
@@ -338,6 +425,14 @@ const styles = themed(() => ({
   },
   list: {
     gap: spacing.md,
+  },
+  report: {
+    gap: spacing.xs,
+  },
+  reportActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   swatch: {
     width: 28,
