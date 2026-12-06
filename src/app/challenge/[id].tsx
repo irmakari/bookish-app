@@ -178,8 +178,13 @@ export default function ChallengeScreen() {
             {challenge.inviteCode}
           </Text>
           <Text variant="small" color="textSecondary" align="center">
-            Arkadaşların Profil › Meydan okumalar › Kodla katıl’dan girer. Birbirinizin yalnızca sayısını görürsünüz.
+            Arkadaşlarını buradan davet et ya da kodu paylaş: Profil › Meydan okumalar › Kodla katıl. Birbirinizin yalnızca sayısını görürsünüz.
           </Text>
+          <Button
+            label="Arkadaş davet et"
+            icon="addFriend"
+            onPress={() => router.push({ pathname: '/challenge/invite', params: { id: challenge.id } })}
+          />
           <Button variant="secondary" label="Davet linkini paylaş" onPress={() => invite(challenge)} />
         </Card>
       ) : null}

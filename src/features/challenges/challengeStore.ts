@@ -36,9 +36,24 @@ type State = {
   progress: Record<string, Record<string, number>>;
   // The books the reader ticked, by 'picked' challenge.
   picked: Record<string, string[]>;
+  // Challenges friends asked the reader into, not yet answered.
+  invites: ChallengeInvite[];
 };
 
-const empty: State = { userId: null, loaded: false, challenges: [], people: {}, progress: {}, picked: {} };
+// A friend asked the reader into a challenge (challenge_invites). The
+// reader sees what it counts and who asked before saying yes.
+export type ChallengeInvite = {
+  challengeId: string;
+  title: string;
+  kind: ChallengeKind;
+  target: number;
+  startsOn: string;
+  endsOn: string;
+  members: number;
+  from: Friend;
+};
+
+const empty: State = { userId: null, loaded: false, challenges: [], people: {}, progress: {}, picked: {}, invites: [] };
 
 // What each kind counts, in the reader's words.
 export const kindLabel: Record<ChallengeKind, string> = {
@@ -210,7 +225,41 @@ async function fetchChallenges(userId: string): Promise<State> {
   });
   const picked: State['picked'] = {};
   for (const row of pickedRes.data ?? []) (picked[row.challenge_id] ??= []).push(row.book_id);
-  return { userId, loaded: true, challenges, people, progress, picked };
+  return { userId, loaded: true, challenges, people, progress, picked, invites: await fetchInvites() };
+}
+
+type InviteRow = {
+  challenge_id: string;
+  title: string;
+  kind: ChallengeKind;
+  target: number;
+  starts_on: string;
+  ends_on: string;
+  members: number;
+  inviter: string;
+  inviter_name: string | null;
+  inviter_handle: string | null;
+  inviter_avatar: string | null;
+};
+
+// Open invites. None when the server has no invites yet, so challenges
+// still load before the invites migration is in.
+async function fetchInvites(): Promise<ChallengeInvite[]> {
+  const { data, error } = await supabase.rpc('my_challenge_invites');
+  if (error) {
+    console.warn('Challenge invites not loaded', error.message);
+    return state.invites;
+  }
+  return ((data ?? []) as InviteRow[]).map((row) => ({
+    challengeId: row.challenge_id,
+    title: row.title,
+    kind: row.kind,
+    target: row.target,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    members: row.members,
+    from: personFromRow({ id: row.inviter, name: row.inviter_name, handle: row.inviter_handle, avatar_path: row.inviter_avatar }),
+  }));
 }
 
 let loading: Promise<void> | null = null;
@@ -281,6 +330,37 @@ export type ChallengePreview = {
   members: number;
   joined: boolean;
 };
+
+// Asks friends into a challenge. Returns how many were asked: friends
+// already in, or no longer friends, are skipped by the server.
+export async function inviteFriends(challengeId: string, readers: string[]): Promise<number> {
+  if (!readers.length) return 0;
+  const { data, error } = await supabase.rpc('invite_to_challenge', { challenge: challengeId, readers });
+  if (error) throw error;
+  return data as number;
+}
+
+// Says yes to an invite: the reader joins and the challenge comes in.
+export async function acceptInvite(challengeId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('accept_challenge_invite', { challenge: challengeId });
+  if (error) throw error;
+  commit({ ...state, invites: state.invites.filter((invite) => invite.challengeId !== challengeId) });
+  await refreshChallenges();
+  return data as string;
+}
+
+// Lets an invite go. Shows at once; a refused delete brings it back.
+export async function declineInvite(challengeId: string) {
+  const owner = state.userId;
+  if (!owner) return;
+  const before = state.invites;
+  commit({ ...state, invites: before.filter((invite) => invite.challengeId !== challengeId) });
+  const { error } = await supabase.from('challenge_invites').delete().eq('challenge_id', challengeId).eq('invitee', owner);
+  if (error) {
+    commit({ ...state, invites: before });
+    throw error;
+  }
+}
 
 export async function previewChallenge(code: string): Promise<ChallengePreview | null> {
   const { data, error } = await supabase.rpc('challenge_preview', { code });
