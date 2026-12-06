@@ -401,7 +401,8 @@ export const en: Strings = {
     progress: 'Progress',
     percent: (n) => `${n}%`,
     aboutPage: (page, pages) => `About page ${page} · ${pages} pages in print`,
-    pageLeft: (page, pages) => `Page ${page} / ${pages} · ${plural(pages - page, 'page', 'pages')} to go`,
+    pageLeft: (page, pages) =>
+      page < pages ? `Page ${page} / ${pages} · ${plural(pages - page, 'page', 'pages')} to go` : `Page ${page} / ${pages}`,
     ribbon: 'Bookmark',
     ribbonColour: 'Bookmark colour',
     keepReading: 'Keep reading',

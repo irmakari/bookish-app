@@ -50,7 +50,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S4.3 Soldan kenar kaydırması geri götürüyor: listeden açılınca sistem hareketi, raftan açılınca sayfanın kendi hareketi (kitap rafa kapanarak dönüyor)
 - [x] S4.4 Bilgiler: sayfa, yıl, yayınevi; durum etiketi doğru (yayınevi kelime ortasından kırılıyor, B11)
 - [x] S4.5 Durum etiketi → durum sheet'i; mevcut durum tikli
-- [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; Okuyacağım'a alınan kitap ayracını koruyor (B2 düzeltildi, 2026-12-07); Okudum'dan geri alınan kitap doğru sayfaya dönüyor (B3 düzeltildi, 2026-12-07)
+- [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; Okuyacağım'a alınan kitap ayracını koruyor (B2 düzeltildi, 2026-12-07); Okudum'dan geri alınan kitap doğru sayfaya dönüyor (B3 düzeltildi, 2026-12-07); Yarım bıraktım'da "0 sayfa kaldı" yazmıyor (B4 düzeltildi, 2026-12-07)
 - [x] S4.7 "Okudum" seçince bitiş tarihi soruluyor (ardından gelen "o gün kaç sayfa" sorusu için B6)
 - [x] S4.8 Okudum / Yarım bıraktım kitapta yıldız puanı verilebiliyor ve değişiyor
 - [x] S4.9 İlerleme kartı: yüzde, "Sayfa X / Y · N sayfa kaldı" doğru
@@ -113,7 +113,10 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Düzeltme:** `libraryStore.ts` `setStatus`: Okudum'dan Okuyorum'a ya da Okuyacağım'a dönen kitap için iki durum var. Uygulama açıkken az önce Okudum yapılıp geri alınan kitap, bitirmeden önceki sayfasına dönüyor (yanlış dokunuşu geri almak; bitiş sayfa saymadığı için çift sayım yok). Daha önce bitmiş kitap yeniden okuma sayılıyor: sayfa 0, Okuyorum'da başlama günü bugün. Yarım bıraktım'a geçiş bu kuralın dışında (B4).
   - **Simülatörde doğrulandı:** 20 sayfalık kitapta s. 7 → Okudum (tarihsiz) → Okuyorum: "Sayfa 7 / 20", %35. Yeniden Okudum, uygulamayı kapatıp açınca Okuyorum: "Sayfa 0 / 20", "Okumaya başla".
   - **Kalan:** önceki sayfa yalnızca uygulama açıkken hatırlanıyor; kapatıp açınca geri alma da yeniden okuma gibi 0'a dönüyor. Bitirince "O gün kaç sayfa" sorusuna sayfa girilip sonra geri alınırsa, o sayfalar ileride bir daha sayılabilir (B6 ile birlikte ele alınmalı).
-- **B4** %100'deki kitap Yarım bıraktım yapılınca "0 sayfa kaldı" yazıyor.
+- **B4** ~~%100'deki kitap Yarım bıraktım yapılınca "0 sayfa kaldı" yazıyor.~~ **Düzeltildi (2026-12-07).**
+  - **Düzeltme:** `libraryStore.ts` `setStatus`: az önce Okudum yapılıp Yarım bıraktım'a alınan kitap, B3'teki gibi bitirmeden önceki sayfasına dönüyor. Çok önce bitmiş kitapta nerede bırakıldığı bilinmiyor; sayfa olduğu gibi kalıyor, okur "Sayfa gir" ile düzeltiyor (geri gitmek sayfa saymıyor). `tr.ts` / `en.ts` `book.pageLeft`: son sayfadaki kitapta "· 0 sayfa kaldı" kısmı yazılmıyor, yalnızca "Sayfa 20 / 20".
+  - **Simülatörde doğrulandı:** s. 6 → Okudum (tarihsiz) → Yarım bıraktım: "Bıraktığın yer %30 · Sayfa 6 / 20 · 14 sayfa kaldı". Yeniden Okudum, uygulamayı kapatıp açınca Yarım bıraktım: "%100 · Sayfa 20 / 20" ("kaldı" yok). Sayfa gir → 12: "Sayfa 12 / 20 · 8 sayfa kaldı", geçmiş 6 sayfada kaldı (geri gitmek sayılmadı).
+  - **Kalan:** çok önce bitmiş kitap Yarım bıraktım'a alınınca "Bıraktığın yer %100" görünüyor; doğru sayfayı okurun girmesi gerekiyor.
 - **B5** "Varsayılan düzene dön" onaysız ve geri alınamaz; tek dokunuş süsleri, yerleşimi ve rafa konan tabloları siliyor (`DecorTray.tsx:95`).
 
 ### Orta
@@ -165,3 +168,4 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - B1 doğrulaması (2026-12-07): "Test Kitabı B1" (10 sayfa) eklendi, okundu olarak işaretlendi ve kaldırıldı. Alıntısı kitapla silindi; bugünkü `reading_sessions` kayıtları (~10 sayfa, 1 dk) kalıyor (B8).
 - B2 doğrulaması (2026-12-07): "Test Kitabı B2" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~8 sayfa) kalıyor (B8).
 - B3 doğrulaması (2026-12-07): "Test Kitabı B3" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~7 sayfa) kalıyor (B8).
+- B4 doğrulaması (2026-12-07): "Test Kitabı B4" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~6 sayfa) kalıyor (B8).

@@ -372,17 +372,20 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
     // Set aside for later, the bookmark stays where it was: the pages up to
     // it were counted when read, and are not counted again when the reader
     // goes on from there.
-    if (base.status === 'read' && status !== 'dnf') {
+    if (base.status === 'read') {
       const page = finishedFrom[id];
       if (page !== undefined) {
         // Finished a moment ago and taken back: the bookmark goes back to
         // where it was, as no pages were counted for the finish.
         next.page = page;
-      } else {
+      } else if (status !== 'dnf') {
         // Read again: a new reading from the first page, begun now.
         next.page = 0;
         next.startedAt = status === 'reading' ? now : undefined;
       }
+      // Given up on long after it was marked read, where the reader stopped
+      // is not known: the page stays for them to set, as going back to it
+      // counts nothing again.
     }
   }
   delete finishedFrom[id];

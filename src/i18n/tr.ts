@@ -395,7 +395,8 @@ export const tr = {
     progress: 'İlerleme',
     percent: (n: number) => `%${n}`,
     aboutPage: (page: number, pages: number) => `Yaklaşık ${page}. sayfa · basılı ${pages} sayfa`,
-    pageLeft: (page: number, pages: number) => `Sayfa ${page} / ${pages} · ${pages - page} sayfa kaldı`,
+    pageLeft: (page: number, pages: number) =>
+      page < pages ? `Sayfa ${page} / ${pages} · ${pages - page} sayfa kaldı` : `Sayfa ${page} / ${pages}`,
     ribbon: 'Ayraç',
     ribbonColour: 'Ayraç rengi',
     keepReading: 'Okumaya devam et',
