@@ -11,6 +11,7 @@ import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 import { isDarkColor } from '@/theme';
+import { t } from '@/i18n';
 
 // Everything the reader has done with their books. Changes show at once
 // and are written to the reader's account in the background, in order; on
@@ -120,7 +121,7 @@ function write(label: string, run: (userId: string) => PromiseLike<{ error: { me
       console.warn(`Not saved: ${label}`, error.message);
       if (!warned) {
         warned = true;
-        showToast('Bazı değişiklikler kaydedilemedi. İnternetini kontrol et.');
+        showToast(t().common.saveFailed);
         setTimeout(() => (warned = false), 10000);
       }
     });

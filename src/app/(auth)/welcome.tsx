@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Text } from '@/components/ui';
 import { ShelfScene } from '@/features/onboarding/StoryScenes';
 import { colors, contentColumn, fonts, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The first thing a signed-out reader sees: the bookcase, one line about the
 // app, and the way in. New readers are led to make an account; those who
@@ -20,17 +21,17 @@ export default function WelcomeScreen() {
           <ShelfScene />
           <Animated.View entering={FadeIn.delay(250).duration(500)} style={styles.copy}>
             <Text variant="display" align="center" accessibilityRole="header">
-              Okuduğun her kitap rafında
+              {t().auth.tagline}
             </Text>
             <Text color="textSecondary" align="center">
-              Rafını kur, okurken not al, arkadaşlarınla birlikte oku.
+              {t().auth.pitch}
             </Text>
           </Animated.View>
         </View>
 
         <View style={styles.actions}>
-          <Button label="Hesap oluştur" onPress={() => router.push('/sign-up')} />
-          <Button variant="quiet" label="Zaten hesabım var" onPress={() => router.push('/sign-in')} />
+          <Button label={t().auth.createAccount} onPress={() => router.push('/sign-up')} />
+          <Button variant="quiet" label={t().auth.haveAccount} onPress={() => router.push('/sign-in')} />
         </View>
       </View>
     </SafeAreaView>

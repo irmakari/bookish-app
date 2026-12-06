@@ -6,12 +6,13 @@ import type { Book } from '@/data/books';
 import { spacing, themed, typography } from '@/theme';
 
 import { pageAt, percentAt, setPercentMode, usePercentMode } from './percentMode';
+import { t } from '@/i18n';
 
 export function parsePage(text: string, max: number): { page: number | null; problem: string | null } {
   if (!text.trim()) return { page: null, problem: null };
   const page = Number(text);
-  if (!Number.isInteger(page) || page < 0) return { page: null, problem: 'Bir sayfa numarası yaz' };
-  if (page > max) return { page: null, problem: `Kitap ${max} sayfa` };
+  if (!Number.isInteger(page) || page < 0) return { page: null, problem: t().progress.pageMissing };
+  if (page > max) return { page: null, problem: t().progress.tooManyPages(max) };
   return { page, problem: null };
 }
 
@@ -19,8 +20,8 @@ export function parsePage(text: string, max: number): { page: number | null; pro
 function parsePercent(text: string, pages: number): { page: number | null; problem: string | null } {
   if (!text.trim()) return { page: null, problem: null };
   const percent = Number(text);
-  if (!Number.isInteger(percent) || percent < 0) return { page: null, problem: 'Bir yüzde yaz' };
-  if (percent > 100) return { page: null, problem: 'En fazla %100' };
+  if (!Number.isInteger(percent) || percent < 0) return { page: null, problem: t().progress.percentMissing };
+  if (percent > 100) return { page: null, problem: t().progress.tooMuchPercent };
   return { page: pageAt(percent, pages), problem: null };
 }
 
@@ -60,8 +61,8 @@ export function ProgressField({ book, entry, hint }: { book: Book; entry: Progre
     <View style={styles.root}>
       {book.pages > 0 ? (
         <View style={styles.modes} accessibilityRole="radiogroup">
-          <Chip label="Sayfa" selected={!entry.percent} onPress={() => entry.switchTo(false)} />
-          <Chip label="Yüzde (Kindle)" selected={entry.percent} onPress={() => entry.switchTo(true)} />
+          <Chip label={t().progress.page} selected={!entry.percent} onPress={() => entry.switchTo(false)} />
+          <Chip label={t().progress.percent} selected={entry.percent} onPress={() => entry.switchTo(true)} />
         </View>
       ) : null}
       <TextField
@@ -73,7 +74,7 @@ export function ProgressField({ book, entry, hint }: { book: Book; entry: Progre
         error={!!entry.problem}
         maxLength={entry.percent ? 3 : 5}
         selectTextOnFocus
-        accessibilityLabel={entry.percent ? 'Yüzde kaçtasın' : 'Kaçıncı sayfadasın'}
+        accessibilityLabel={entry.percent ? t().progress.whichPercent : t().progress.whichPage}
       />
     </View>
   );

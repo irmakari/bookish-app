@@ -4,31 +4,21 @@ import { forgetPushToken } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 import { holdSignIn, releaseSignIn } from './AuthProvider';
+import { t } from '@/i18n';
 
 export const MIN_PASSWORD_LENGTH = 8;
 
 type AuthResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string };
 
-export const EMAIL_NOT_CONFIRMED = 'E-posta adresin henüz doğrulanmadı.';
-
-const messages: Record<string, string> = {
-  invalid_credentials: 'E-posta ya da şifre yanlış.',
-  email_not_confirmed: EMAIL_NOT_CONFIRMED,
-  user_already_exists: 'Bu e-posta ile zaten bir hesap var.',
-  email_exists: 'Bu e-posta ile zaten bir hesap var.',
-  weak_password: 'Şifre çok zayıf. Daha uzun bir şifre dene.',
-  email_address_invalid: 'Bu e-posta adresi geçerli değil.',
-  validation_failed: 'Bu e-posta adresi geçerli değil.',
-  over_email_send_rate_limit: 'Çok fazla deneme oldu. Birkaç dakika sonra tekrar dene.',
-  over_request_rate_limit: 'Çok fazla deneme oldu. Birkaç dakika sonra tekrar dene.',
-  signup_disabled: 'Şu an yeni hesap açılamıyor.',
-  otp_expired: 'Kodun süresi dolmuş ya da kod yanlış. Yeni bir kod iste.',
-  same_password: 'Yeni şifre eskisiyle aynı olamaz.',
-};
+// The message for a Supabase Auth error code, in the reader's language.
+function messageFor(code: string | undefined): string | undefined {
+  const errors: Record<string, string> = t().auth.errors;
+  return code && code in errors ? errors[code] : undefined;
+}
 
 function describe(error: AuthError): string {
-  if (error.name === 'AuthRetryableFetchError') return 'Bağlantı kurulamadı. İnternetini kontrol et.';
-  return (error.code && messages[error.code]) || 'Bir şeyler ters gitti. Tekrar dene.';
+  if (error.name === 'AuthRetryableFetchError') return t().auth.errors.offline;
+  return messageFor(error.code) ?? t().auth.errors.unknown;
 }
 
 export function isValidEmail(email: string) {
@@ -44,11 +34,14 @@ export function isValidUsername(value: string) {
 // account's email by the sign-in function on the server, which keeps the
 // email to itself. `email` comes back when the account's email still needs
 // confirming, so the code can be sent to it.
-export async function signIn(login: string, password: string): Promise<AuthResult & { email?: string }> {
+// `unconfirmed` says the account exists but its email was never confirmed.
+export async function signIn(login: string, password: string): Promise<AuthResult & { email?: string; unconfirmed?: boolean }> {
   const value = login.trim();
   if (value.includes('@') && !value.startsWith('@')) {
     const { error } = await supabase.auth.signInWithPassword({ email: value, password });
-    return error ? { ok: false, message: describe(error), email: value } : { ok: true, value: undefined };
+    return error
+      ? { ok: false, message: describe(error), email: value, unconfirmed: error.code === 'email_not_confirmed' }
+      : { ok: true, value: undefined };
   }
 
   const { data, error } = await supabase.functions.invoke<{
@@ -57,11 +50,11 @@ export async function signIn(login: string, password: string): Promise<AuthResul
     error?: string;
     email?: string;
   }>('sign-in', { body: { username: value, password } });
-  if (error || !data) return { ok: false, message: 'Bağlantı kurulamadı. İnternetini kontrol et.' };
+  if (error || !data) return { ok: false, message: t().auth.errors.offline };
   if (data.error) {
     const message =
-      data.error === 'invalid_credentials' ? 'Kullanıcı adı ya da şifre yanlış.' : messages[data.error] ?? 'Bir şeyler ters gitti. Tekrar dene.';
-    return { ok: false, message, email: data.email };
+      data.error === 'invalid_credentials' ? t().auth.errors.invalid_username : messageFor(data.error) ?? t().auth.errors.unknown;
+    return { ok: false, message, email: data.email, unconfirmed: data.error === 'email_not_confirmed' };
   }
   const { error: sessionError } = await supabase.auth.setSession({
     access_token: data.access_token!,
@@ -157,7 +150,7 @@ export async function signOut(): Promise<AuthResult> {
 // reach. If anything is left it fails as a whole and can simply be retried.
 export async function deleteAccount(): Promise<AuthResult> {
   const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
-  if (error) return { ok: false, message: 'Hesap silinemedi. Tekrar dene.' };
+  if (error) return { ok: false, message: t().auth.errors.deleteFailed };
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   return { ok: true, value: undefined };
 }

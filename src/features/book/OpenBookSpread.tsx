@@ -12,6 +12,7 @@ import { BookplateLabel } from '@/features/bookplate/BookplateLabel';
 import { type Bookplate, useBookplateOf } from '@/features/bookplate/bookplate';
 import { useProfile } from '@/features/profile/profileStore';
 import { fonts, sizes, spacing } from '@/theme';
+import { t } from '@/i18n';
 
 // Where the open book sits on the book page, measured from the top of the
 // safe area: the page's top padding and the row with the back button above it.
@@ -60,7 +61,7 @@ export function TitlePage({ book, width, ownerName, ownerId, ownerHandle, previe
   return (
     <View style={[styles.title, { width, height: width * PAGE_RATIO, borderLeftColor: book.spine, padding: 14 * u }]}>
       <View style={styles.titleTop}>
-        <UpperText style={[styles.eyebrow, { fontSize: 7.5 * u }]}>Bu kitap</UpperText>
+        <UpperText style={[styles.eyebrow, { fontSize: 7.5 * u }]}>{t().book.thisBook}</UpperText>
         <Text style={[styles.bookTitle, { fontSize: titleSize, lineHeight: titleSize * 1.24 }]} numberOfLines={4}>
           {book.title}
         </Text>
@@ -129,7 +130,7 @@ export function FirstJournalPage({ book, width }: { book: Book; width: number })
       items={journal.pages[0].filter((item) => item.kind !== 'postit')}
       paper={journal.paper}
       width={width}
-      empty={entry ? 'Defterin boş.\nİlk notunu ekle' : 'Rafına ekleyince\nbu defter senin olur'}
+      empty={entry ? t().book.journalEmptyPage : t().book.journalNotYours}
     />
   );
 }
@@ -186,7 +187,7 @@ export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut
         .reverse()}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={onShut ? 'Kitabı kapat, kapağını gör' : 'Kitabı kapat'}
+        accessibilityLabel={onShut ? t().book.closeShowCover : t().book.closeBook}
         disabled={!onShut && !onClose}
         onPress={onShut ?? onClose}
       >
@@ -194,7 +195,7 @@ export function OpenBookSpread({ book, pageWidth, onOpenJournal, onClose, onShut
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Defteri aç"
+        accessibilityLabel={t().book.openJournal}
         disabled={!onOpenJournal}
         onPress={onOpenJournal}
       >

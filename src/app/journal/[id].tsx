@@ -27,6 +27,7 @@ import {
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 import { goBack } from '@/lib/navigation';
+import { t } from '@/i18n';
 
 const GAP = 18;
 const papers: Paper[] = ['cream', 'lined', 'grid', 'kraft'];
@@ -99,7 +100,7 @@ export default function JournalScreen() {
     tapFeedback();
     if (item.kind === 'note') setEditNote(item.id);
     else if (item.kind === 'quote') setEditQuote(item.id);
-    else if (item.kind === 'postit') showToast(`${item.from} bu notu rafına bıraktı. Taşıyabilirsin ama silinemez.`);
+    else if (item.kind === 'postit') showToast(t().journal.postitFrom(item.from));
     else setSelected(item);
   }, []);
 
@@ -107,9 +108,9 @@ export default function JournalScreen() {
     return (
       <View style={[styles.root, { paddingTop: insets.top + spacing.lg, paddingHorizontal: spacing.screen }]}>
         <EmptyState
-          title="Bu kitabın defteri yok"
-          body="Kitabı rafına ekleyince defteri açılır."
-          action={{ label: 'Geri dön', onPress: () => goBack() }}
+          title={t().journal.noneTitle}
+          body={t().journal.noneBody}
+          action={{ label: t().session.goBack, onPress: () => goBack() }}
         />
       </View>
     );
@@ -125,7 +126,7 @@ export default function JournalScreen() {
     if (camera) {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        showToast('Kamera izni verilmedi');
+        showToast(t().journal.cameraDenied);
         return;
       }
     }
@@ -134,7 +135,7 @@ export default function JournalScreen() {
       ? await ImagePicker.launchCameraAsync(options).catch(() => null)
       : await ImagePicker.launchImageLibraryAsync(options);
     if (!result) {
-      showToast('Bu cihazda kamera yok. Galeriden seçebilirsin');
+      showToast(t().journal.noCamera);
       return;
     }
     if (result.canceled || !result.assets[0]) return;
@@ -166,8 +167,8 @@ export default function JournalScreen() {
   const remove = async () => {
     if (!selected) return;
     const item = selected;
-    const label = { note: 'Not', quote: 'Alıntı', photo: 'Fotoğraf', sticker: 'Çıkartma', postit: 'Post-it' }[item.kind];
-    if (item.kind !== 'sticker' && !(await confirm(`${label} silinsin mi?`, 'Defterden kalıcı olarak kalkar.', 'Sil'))) return;
+    const label = itemTitle(item);
+    if (item.kind !== 'sticker' && !(await confirm(t().journal.deleteTitle(label), t().journal.deleteBody, t().common.delete))) return;
     setSelected(null);
     if (item.id.endsWith('-photo')) {
       // A quote's page photo: the quote stays, the photo goes.
@@ -176,16 +177,16 @@ export default function JournalScreen() {
     } else {
       removeJournalItem(book.id, item.id);
     }
-    showToast(`${label} silindi`);
+    showToast(t().journal.deleted(label));
   };
 
   return (
     <View style={styles.root}>
       <TopBar
         style={[styles.header, { paddingTop: insets.top + spacing.sm }]}
-        left={<IconButton plain icon="close" label="Kapat" onPress={close} />}
+        left={<IconButton plain icon="close" label={t().common.close} onPress={close} />}
         title={book.title}
-        subtitle={`Sayfa ${current + 1} / ${pageCount} · ${paperLabel[journal.paper]}`}
+        subtitle={t().journal.pageOf(current + 1, pageCount, paperLabel[journal.paper])}
       />
 
       <ScrollView
@@ -212,7 +213,7 @@ export default function JournalScreen() {
                 onTapItem={onTap}
                 onMoveItem={onMove}
                 scrollRef={scroll}
-                empty={index === 0 ? 'Defterin boş.\n“+” ile not, alıntı,\nfotoğraf ya da çıkartma ekle' : 'Boş sayfa'}
+                empty={index === 0 ? t().journal.emptyFirst : t().journal.emptyPage}
               />
             </View>
           </TiltedPage>
@@ -221,30 +222,30 @@ export default function JournalScreen() {
 
       {moods.length ? (
         <Text variant="small" color="textSecondary" align="center" style={styles.hint}>
-          Bu kitabı okurken: {moods.map((each) => `${each.label} ×${each.count}`).join(' · ')}
+          {t().book.whileReading(moods.map((each) => `${each.label} ×${each.count}`).join(' · '))}
         </Text>
       ) : null}
       <Text variant="caption" color="textMuted" align="center" style={styles.hint}>
-        Dokun: düzenle · Basılı tut: taşı · İki parmak: büyüt ve döndür
+        {t().journal.hint}
       </Text>
 
       <View style={[styles.toolbar, { paddingBottom: insets.bottom + spacing.md }]}>
-        <Round icon="more" label="Kâğıt" onPress={() => setPaperOpen(true)} />
-        <Round icon="share" label="Sayfayı paylaş" onPress={sharePage} />
-        <Round icon="plus" label="Ekle" onPress={() => setAdding(true)} primary />
+        <Round icon="more" label={t().journal.paper} onPress={() => setPaperOpen(true)} />
+        <Round icon="share" label={t().journal.sharePage} onPress={sharePage} />
+        <Round icon="plus" label={t().journal.add} onPress={() => setAdding(true)} primary />
       </View>
 
-      <Sheet visible={adding} onClose={() => setAdding(false)} title="Deftere ekle" subtitle={`Sayfa ${current + 1}`}>
+      <Sheet visible={adding} onClose={() => setAdding(false)} title={t().journal.addTitle} subtitle={t().journal.page(current + 1)}>
         <View style={styles.addGrid}>
-          <AddTile icon="edit" label="Not" onPress={() => { setAdding(false); setNoteOpen(true); }} />
-          <AddTile icon="quote" label="Alıntı" onPress={() => { setAdding(false); setQuoteOpen(true); }} />
-          <AddTile icon="photo" label="Fotoğraf" onPress={() => addPicture(false)} />
-          <AddTile icon="camera" label="Kamera" onPress={() => addPicture(true)} />
-          <AddTile icon="sparkle" label="Çıkartma" onPress={() => { setAdding(false); setStickers(true); }} />
+          <AddTile icon="edit" label={t().journal.kinds.note} onPress={() => { setAdding(false); setNoteOpen(true); }} />
+          <AddTile icon="quote" label={t().journal.kinds.quote} onPress={() => { setAdding(false); setQuoteOpen(true); }} />
+          <AddTile icon="photo" label={t().journal.kinds.photo} onPress={() => addPicture(false)} />
+          <AddTile icon="camera" label={t().journal.camera} onPress={() => addPicture(true)} />
+          <AddTile icon="sparkle" label={t().journal.kinds.sticker} onPress={() => { setAdding(false); setStickers(true); }} />
         </View>
       </Sheet>
 
-      <Sheet visible={stickers} onClose={() => setStickers(false)} title="Çıkartma seç">
+      <Sheet visible={stickers} onClose={() => setStickers(false)} title={t().journal.pickSticker}>
         <View style={styles.stickerGrid}>
           {stickerKinds.map((kind) => (
             <Pressable
@@ -260,7 +261,7 @@ export default function JournalScreen() {
         </View>
       </Sheet>
 
-      <Sheet visible={paperOpen} onClose={() => setPaperOpen(false)} title="Kâğıt" subtitle="Bu kitabın defterinin tüm sayfaları">
+      <Sheet visible={paperOpen} onClose={() => setPaperOpen(false)} title={t().journal.paper} subtitle={t().journal.paperSubtitle}>
         <View style={styles.chips}>
           {papers.map((paper) => (
             <Chip
@@ -281,7 +282,7 @@ export default function JournalScreen() {
         {selected ? (
           <>
             {pageMove(selected)}
-            <Button variant="quiet" label="Defterden kaldır" onPress={remove} />
+            <Button variant="quiet" label={t().journal.removeFromJournal} onPress={remove} />
           </>
         ) : null}
       </Sheet>
@@ -312,7 +313,7 @@ export default function JournalScreen() {
               {pageMove(editingQuote)}
               <Button
                 variant="secondary"
-                label="Alıntı kartı yap"
+                label={t().journal.quoteCard}
                 onPress={() => {
                   setEditQuote(null);
                   router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: editingQuote.id } });
@@ -320,7 +321,7 @@ export default function JournalScreen() {
               />
               <Button
                 variant="secondary"
-                label="Akışta paylaş"
+                label={t().journal.shareInFeed}
                 onPress={() => {
                   setEditQuote(null);
                   router.push({ pathname: '/compose', params: { kind: 'quote', bookId: book.id, quoteId: editingQuote.id } });
@@ -339,18 +340,18 @@ function PageMove({ page, onMove }: { page: number; onMove: (page: number) => vo
   return (
     <View style={styles.pageMove}>
       <Text variant="label" color="textSecondary">
-        Defterin {page + 1}. sayfasında
+        {t().journal.onPage(page + 1)}
       </Text>
       <View style={styles.chips}>
-        {page > 0 ? <Chip label="← Önceki sayfaya" selected={false} onPress={() => onMove(page - 1)} /> : null}
-        <Chip label="Sonraki sayfaya →" selected={false} onPress={() => onMove(page + 1)} />
+        {page > 0 ? <Chip label={t().journal.previousPage} selected={false} onPress={() => onMove(page - 1)} /> : null}
+        <Chip label={t().journal.nextPage} selected={false} onPress={() => onMove(page + 1)} />
       </View>
     </View>
   );
 }
 
 function itemTitle(item: JournalItem): string {
-  return { note: 'Not', quote: 'Alıntı', photo: 'Fotoğraf', sticker: 'Çıkartma', postit: 'Post-it' }[item.kind];
+  return t().journal.kinds[item.kind];
 }
 
 // Pages either side of the one in view lean away and shrink, like a book

@@ -9,12 +9,13 @@ import { colors, radii, spacing, themed } from '@/theme';
 import { FinishDateChoice } from './DayPicker';
 import { type Entry, setStatus } from './libraryStore';
 import { PagesThatDayForm } from './PagesThatDay';
+import { t } from '@/i18n';
 
-const options: { status: Entry['status']; icon: IconName; detail: string }[] = [
-  { status: 'reading', icon: 'book', detail: 'Ayraç rafta sırtından görünür' },
-  { status: 'tbr', icon: 'bookmark', detail: 'Sırada bekleyenler. Uzun beklerse toz tutar' },
-  { status: 'read', icon: 'check', detail: 'Bitirdin. Puan verip notlarını saklayabilirsin' },
-  { status: 'dnf', icon: 'close', detail: 'Bıraktığın sayfa saklanır, istersen dönersin' },
+const options: { status: Exclude<Entry['status'], 'none'>; icon: IconName }[] = [
+  { status: 'reading', icon: 'book' },
+  { status: 'tbr', icon: 'bookmark' },
+  { status: 'read', icon: 'check' },
+  { status: 'dnf', icon: 'close' },
 ];
 
 type StatusSheetProps = {
@@ -71,7 +72,13 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
       visible={open}
       onClose={onClose}
       title={
-        askingPages ? 'O gün kaç sayfa okudun?' : askingDate ? 'Ne zaman bitirdin?' : current ? 'Durumu değiştir' : 'Rafına nasıl eklensin?'
+        askingPages
+          ? t().statusSheet.pagesThatDay
+          : askingDate
+            ? t().statusSheet.whenFinished
+            : current
+              ? t().statusSheet.change
+              : t().statusSheet.add
       }
       subtitle={book?.title}
     >
@@ -102,7 +109,7 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
                 <View style={styles.text}>
                   <Text variant="bodyStrong">{statusLabel[option.status]}</Text>
                   <Text variant="small" color="textSecondary">
-                    {option.detail}
+                    {t().statusSheet[option.status]}
                   </Text>
                 </View>
                 {selected ? <Icon name="check" size={18} color="accent" strokeWidth={2} /> : null}

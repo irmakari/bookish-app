@@ -8,6 +8,7 @@ import { spacing, themed } from '@/theme';
 
 import { dayLabel } from './DayPicker';
 import { logSession } from './libraryStore';
+import { t } from '@/i18n';
 
 // How many pages the reader read on a day a book was finished, asked only
 // when they want to say. Nothing is ever filled in for them: what they type
@@ -40,26 +41,25 @@ export function PagesThatDayForm({
   return (
     <View style={styles.form}>
       <Text color="textSecondary">
-        İstersen {dayLabel(date)} kaç sayfa okuduğunu yaz. O günün okuması sayılır; mumun ve tablon ona göre yanar. Boş
-        bırakırsan yalnızca bitirdiğin gün kaydedilir.
+        {t().dates.pagesThatDayBody(dayLabel(date))}
       </Text>
       <TextField
-        label="Sayfa"
+        label={t().progress.page}
         value={text}
         onChangeText={(value) => setText(value.replace(/[^0-9]/g, ''))}
         keyboardType="number-pad"
         placeholder={remaining ? String(remaining) : `1–${book.pages}`}
-        hint={text !== '' && !valid ? `1 ile ${book.pages} arasında bir sayı yaz` : undefined}
+        hint={text !== '' && !valid ? t().dates.pagesRange(book.pages) : undefined}
         error={text !== '' && !valid}
         maxLength={5}
       />
       {remaining ? (
         <View style={styles.chips}>
-          <Chip label={`Kalan ${remaining} sayfayı okudum`} selected={text === String(remaining)} onPress={() => setText(String(remaining))} />
+          <Chip label={t().dates.readTheRest(remaining)} selected={text === String(remaining)} onPress={() => setText(String(remaining))} />
         </View>
       ) : null}
-      <Button label="Kaydet" disabled={!valid} onPress={save} />
-      <Button variant="quiet" label="Atla" onPress={onDone} />
+      <Button label={t().common.save} disabled={!valid} onPress={save} />
+      <Button variant="quiet" label={t().common.skip} onPress={onDone} />
     </View>
   );
 }
@@ -67,7 +67,7 @@ export function PagesThatDayForm({
 // The same question on its own, for a finished day already on the calendar.
 export function PagesThatDaySheet({ book, date, onClose }: { book: Book | null; date: string; onClose: () => void }) {
   return (
-    <Sheet visible={!!book} onClose={onClose} title="O gün kaç sayfa?" subtitle={book?.title}>
+    <Sheet visible={!!book} onClose={onClose} title={t().dates.pagesThatDayTitle} subtitle={book?.title}>
       {book ? <PagesThatDayForm book={book} date={date} onDone={onClose} /> : null}
     </Sheet>
   );

@@ -23,6 +23,7 @@ import { logSession, setPage, setStatus, today, useLibrary } from '@/features/li
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
+import { t } from '@/i18n';
 
 function clock(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -58,9 +59,9 @@ export default function SessionScreen() {
 
   // Time already read is not thrown away by a stray swipe: leaving asks.
   const allowLeave = useConfirmLeave(elapsed > 0, {
-    title: 'Seans kaydedilmesin mi?',
-    message: 'Bu okuma süresi takvimine eklenmez.',
-    confirmLabel: 'Kaydetme',
+    title: t().session.leaveTitle,
+    message: t().session.leaveBody,
+    confirmLabel: t().session.dontSave,
   });
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function SessionScreen() {
   if (!book) {
     return (
       <Screen>
-        <EmptyState title="Bu kitap bulunamadı." action={{ label: 'Geri dön', onPress: () => goBack() }} />
+        <EmptyState title={t().session.notFound} action={{ label: t().session.goBack, onPress: () => goBack() }} />
       </Screen>
     );
   }
@@ -117,7 +118,7 @@ export default function SessionScreen() {
       setFinishing(true);
       return;
     }
-    showToast(pages ? `${minutes} dk, ${pages} sayfa. Mum yanmaya devam ediyor` : `${minutes} dk okudun`);
+    showToast(pages ? t().session.savedPages(minutes, pages) : t().session.savedMinutes(minutes));
     goBack();
   };
 
@@ -127,15 +128,15 @@ export default function SessionScreen() {
         contentStyle={[styles.content, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.lg }]}
         edges={[]}
       >
-        <TopBar title="Okuma seansı" left={<IconButton plain icon="close" label="Kapat" onPress={leave} />} />
+        <TopBar title={t().session.title} left={<IconButton plain icon="close" label={t().common.close} onPress={leave} />} />
 
         <View style={styles.center}>
           <Candle lit={running} />
-          <Text style={styles.clock} accessibilityLabel={`Geçen süre ${clock(elapsed)}`}>
+          <Text style={styles.clock} accessibilityLabel={t().session.elapsed(clock(elapsed))}>
             {clock(elapsed)}
           </Text>
           <Text color="textSecondary">
-            {running ? 'Mum yanıyor. Keyifli okumalar.' : elapsed ? 'Duraklatıldı' : 'Hazır olduğunda başla'}
+            {running ? t().session.running : elapsed ? t().session.paused : t().session.ready}
           </Text>
         </View>
 
@@ -146,22 +147,22 @@ export default function SessionScreen() {
               {book.title}
             </Text>
             <Text variant="small" color="textSecondary">
-              {percent ? `%${percentAt(startPage, book.pages)} · yaklaşık s. ${startPage}` : `Sayfa ${startPage} / ${book.pages}`}
+              {percent ? t().session.percentAt(percentAt(startPage, book.pages), startPage) : t().session.pageAt(startPage, book.pages)}
             </Text>
           </View>
         </View>
 
         <View style={styles.actions}>
-          <Button label={running ? 'Duraklat' : elapsed ? 'Devam et' : 'Başla'} onPress={toggle} />
+          <Button label={running ? t().session.pause : elapsed ? t().session.resume : t().session.start} onPress={toggle} />
           {elapsed > 0 ? (
-            <Button variant="secondary" label="Seansı bitir" onPress={stop} />
+            <Button variant="secondary" label={t().session.end} onPress={stop} />
           ) : (
-            <Button variant="quiet" label={percent ? 'Sadece yüzde gir' : 'Sadece sayfa gir'} onPress={() => setPaging(true)} />
+            <Button variant="quiet" label={percent ? t().session.onlyPercent : t().session.onlyPage} onPress={() => setPaging(true)} />
           )}
         </View>
       </Screen>
 
-      <Sheet visible={ending} onClose={() => setEnding(false)} title="Nereye geldin?" subtitle={`${clock(elapsed)} okudun`}>
+      <Sheet visible={ending} onClose={() => setEnding(false)} title={t().progress.whereTitle} subtitle={t().session.readFor(clock(elapsed))}>
         {ending ? <EndForm book={book} startPage={startPage} mood={mood} onMood={setMood} onSave={save} /> : null}
       </Sheet>
 

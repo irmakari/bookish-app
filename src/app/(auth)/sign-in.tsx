@@ -4,9 +4,10 @@ import { StyleSheet, type TextInput } from 'react-native';
 
 import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from '@/features/auth/AuthScreen';
-import { EMAIL_NOT_CONFIRMED, isValidEmail, isValidUsername, resendSignUpCode, signIn } from '@/features/auth/authApi';
+import { isValidEmail, isValidUsername, resendSignUpCode, signIn } from '@/features/auth/authApi';
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
 import { PasswordField } from '@/features/auth/PasswordField';
+import { t } from '@/i18n';
 
 export default function SignInScreen() {
   // An email or a username.
@@ -19,9 +20,10 @@ export default function SignInScreen() {
   // Holds the address the code goes to.
   const [confirming, setConfirming] = useState<string | null>(null);
   const passwordField = useRef<TextInput>(null);
+  const s = t().auth;
 
-  const loginError = isValidEmail(login) || isValidUsername(login) ? undefined : 'E-postanı ya da kullanıcı adını yaz';
-  const passwordError = password ? undefined : 'Şifreni yaz';
+  const loginError = isValidEmail(login) || isValidUsername(login) ? undefined : s.loginMissing;
+  const passwordError = password ? undefined : s.passwordMissing;
 
   const submit = async () => {
     setShowErrors(true);
@@ -30,7 +32,7 @@ export default function SignInScreen() {
     setSubmitting(true);
     const result = await signIn(login, password);
     // On success the root layout swaps to the signed-in screens by itself.
-    if (!result.ok && result.message === EMAIL_NOT_CONFIRMED && result.email) {
+    if (!result.ok && result.unconfirmed && result.email) {
       await resendSignUpCode(result.email);
       setSubmitting(false);
       setConfirming(result.email);
@@ -44,12 +46,12 @@ export default function SignInScreen() {
 
   return (
     <AuthScreen
-      title="Tekrar hoş geldin"
-      subtitle="Rafın seni bekliyor."
-      footer={{ prompt: 'Hesabın yok mu?', action: 'Kayıt ol', href: '/sign-up' }}
+      title={s.welcomeBack}
+      subtitle={s.shelfWaiting}
+      footer={{ prompt: s.noAccount, action: s.signUp, href: '/sign-up' }}
     >
       <TextField
-        label="E-posta ya da kullanıcı adı"
+        label={s.login}
         placeholder="user@example.com"
         value={login}
         onChangeText={setLogin}
@@ -66,7 +68,7 @@ export default function SignInScreen() {
       />
       <PasswordField
         ref={passwordField}
-        label="Şifre"
+        label={s.password}
         value={password}
         onChangeText={setPassword}
         error={showErrors && !!passwordError}
@@ -81,10 +83,10 @@ export default function SignInScreen() {
           {failure}
         </Text>
       ) : null}
-      <Button label="Giriş yap" loading={submitting} onPress={submit} />
+      <Button label={s.signIn} loading={submitting} onPress={submit} />
       <Link href="/forgot-password" style={styles.forgot}>
         <Text variant="small" color="textSecondary">
-          Şifreni mi unuttun?
+          {s.forgot}
         </Text>
       </Link>
     </AuthScreen>

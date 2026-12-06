@@ -50,8 +50,8 @@ import { type Entry, removeFromLibrary, setDates, setOwnCover, setRating, setRib
 import { Ribbon, ribbonColour, ribbonColours } from '@/features/shelf/Ribbon';
 import { StatusSheet } from '@/features/library/StatusSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
-import { genitive } from '@/lib/turkish';
 import { colors, radii, sizes, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // A book just put on the shelf from its preview: the shut copy rises into
 // place, waits a moment, then its cover swings open on the reader's pages.
@@ -141,9 +141,9 @@ export default function BookScreen() {
       <Screen>
         <BackButton />
         <EmptyState
-          title="Bu kitap bulunamadı"
-          body="Raftan kaldırılmış ya da bağlantı eski olabilir."
-          action={{ label: 'Rafıma dön', onPress: () => router.replace('/') }}
+          title={t().book.notFoundTitle}
+          body={t().book.notFoundBody}
+          action={{ label: t().book.backToShelf, onPress: () => router.replace('/') }}
         />
       </Screen>
     );
@@ -210,7 +210,7 @@ export default function BookScreen() {
     if (!photo) return;
     setOwnCover(book.id, photo);
     if (!preview) setFlip('shut');
-    showToast('Kapak senin fotoğrafın oldu');
+    showToast(t().book.coverIsYours);
   };
 
   return (
@@ -221,7 +221,7 @@ export default function BookScreen() {
           <View>
             <View style={styles.topBar}>
               <BackButton onPress={goBack} />
-              {owned ? <IconButton plain icon="more" label="Diğer" onPress={() => setMenuOpen(true)} /> : null}
+              {owned ? <IconButton plain icon="more" label={t().book.more} onPress={() => setMenuOpen(true)} /> : null}
             </View>
             {preview ? null : (
               <Animated.View style={[styles.spreadWrap, arrive]}>
@@ -262,7 +262,7 @@ export default function BookScreen() {
             <BookPreview
               book={book}
               onAdded={(status) => {
-                showToast(status === 'read' ? 'Okudum rafına geçti. Puan vermeyi unutma' : 'Rafına eklendi');
+                showToast(status === 'read' ? t().book.movedToRead : t().book.added);
                 // The copy arrives shut and opens itself.
                 setStartShut(true);
                 setFlip('shut');
@@ -276,13 +276,13 @@ export default function BookScreen() {
           {/* Post-its go only between friends, who follow each other. */}
           {owner && isFriend(owner.id, social) ? (
             myNote ? (
-              <Button variant="secondary" size="sm" icon="edit" label="Notu değiştir" onPress={writePostIt} style={styles.center} />
+              <Button variant="secondary" size="sm" icon="edit" label={t().book.changeNote} onPress={writePostIt} style={styles.center} />
             ) : (
               <ListGroup>
                 <ListRow
                   leading={<View style={styles.postitMark} />}
-                  title="Post-it bırak"
-                  subtitle={`${genitive(owner.name)} rafındaki bu kitaba bir not yapıştır`}
+                  title={t().book.leavePostit}
+                  subtitle={t().book.leavePostitDetail(owner.name)}
                   onPress={writePostIt}
                 />
               </ListGroup>
@@ -293,7 +293,7 @@ export default function BookScreen() {
             <Animated.View entering={arriving ? SETTLE : undefined} style={styles.statusBlock}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityHint="Durumu değiştir"
+                accessibilityHint={t().book.changeStatus}
                 onPress={() => setStatusOpen(true)}
                 style={({ pressed }) => [styles.statusPill, pressed && styles.pressed]}
               >
@@ -306,13 +306,13 @@ export default function BookScreen() {
                 <View style={styles.rating}>
                   <StarRating value={book.rating} onChange={(value) => setRating(book.id, value)} />
                   <Text variant="caption" color="textMuted">
-                    {book.rating ? 'Puanını değiştirmek için dokun' : 'Puan vermek için dokun'}
+                    {book.rating ? t().book.changeRating : t().book.giveRating}
                   </Text>
                 </View>
               ) : null}
             </Animated.View>
           ) : preview ? null : (
-            <Button variant="secondary" label="Rafıma ekle" onPress={() => setStatusOpen(true)} />
+            <Button variant="secondary" label={t().book.addToShelf} onPress={() => setStatusOpen(true)} />
           )}
 
           {owned && (book.status === 'reading' || book.status === 'dnf') ? (
@@ -320,10 +320,10 @@ export default function BookScreen() {
               <Card style={styles.progressCard}>
                 <View style={styles.progressHead}>
                   <Text variant="eyebrow" color="textSecondary">
-                    {book.status === 'dnf' ? 'Bıraktığın yer' : 'İlerleme'}
+                    {book.status === 'dnf' ? t().book.whereYouStopped : t().book.progress}
                   </Text>
                   <Text variant="label" color="textSecondary">
-                    %{Math.round(read * 100)}
+                    {t().book.percent(Math.round(read * 100))}
                   </Text>
                 </View>
                 <View style={styles.progressTrack}>
@@ -331,13 +331,13 @@ export default function BookScreen() {
                 </View>
                 <Text variant="small" color="textSecondary">
                   {percent
-                    ? `Yaklaşık ${currentPage}. sayfa · basılı ${book.pages} sayfa`
-                    : `Sayfa ${currentPage} / ${book.pages} · ${book.pages - currentPage} sayfa kaldı`}
+                    ? t().book.aboutPage(currentPage, book.pages)
+                    : t().book.pageLeft(currentPage, book.pages)}
                 </Text>
                 {book.status === 'reading' ? (
                   <View style={styles.ribbonRow}>
                     <Text variant="small" color="textSecondary">
-                      Ayraç
+                      {t().book.ribbon}
                     </Text>
                     <View style={styles.ribbons}>
                       {ribbonColours.map((colour) => {
@@ -346,7 +346,7 @@ export default function BookScreen() {
                           <Pressable
                             key={colour}
                             accessibilityRole="button"
-                            accessibilityLabel="Ayraç rengi"
+                            accessibilityLabel={t().book.ribbonColour}
                             accessibilityState={{ selected: on }}
                             hitSlop={4}
                             onPress={() => setRibbon(book.id, colour)}
@@ -361,11 +361,11 @@ export default function BookScreen() {
                 ) : null}
                 <View style={styles.progressActions}>
                   <Button
-                    label={book.status === 'dnf' || currentPage > 0 ? 'Okumaya devam et' : 'Okumaya başla'}
+                    label={book.status === 'dnf' || currentPage > 0 ? t().book.keepReading : t().book.startReading}
                     onPress={startSession}
                     style={styles.flex}
                   />
-                  <Button variant="secondary" label={percent ? 'Yüzde gir' : 'Sayfa gir'} onPress={() => setPageOpen(true)} style={styles.pageButton} />
+                  <Button variant="secondary" label={percent ? t().book.enterPercent : t().book.enterPage} onPress={() => setPageOpen(true)} style={styles.pageButton} />
                 </View>
               </Card>
             </Animated.View>
@@ -373,16 +373,16 @@ export default function BookScreen() {
 
           {owned && book.status === 'tbr' ? (
             <Animated.View entering={arriving ? SETTLE : undefined}>
-              <Button variant="secondary" label="Okumaya başla" onPress={startSession} />
+              <Button variant="secondary" label={t().book.startReading} onPress={startSession} />
             </Animated.View>
           ) : null}
 
           {/* The preview already says these under the title. */}
           {preview ? null : (
             <View style={styles.facts}>
-              <Fact label="Sayfa" value={String(book.pages)} />
-              <Fact label="Yıl" value={book.year ? String(book.year) : '—'} divided />
-              <Fact label="Yayınevi" value={book.publisher || '—'} divided />
+              <Fact label={t().book.pages} value={String(book.pages)} />
+              <Fact label={t().book.year} value={book.year ? String(book.year) : '—'} divided />
+              <Fact label={t().book.publisher} value={book.publisher || '—'} divided />
             </View>
           )}
 
@@ -400,17 +400,17 @@ export default function BookScreen() {
           ) : null}
 
           {owned ? (
-            <ListRow bare leading="book" title="Defterim" subtitle={journalSummary(entry)} onPress={openJournal} />
+            <ListRow bare leading="book" title={t().book.journal} subtitle={journalSummary(entry)} onPress={openJournal} />
           ) : null}
 
           {moods.length ? (
             <Text variant="small" color="textSecondary">
-              Bu kitabı okurken: {moods.map((each) => `${each.label} ×${each.count}`).join(' · ')}
+              {t().book.whileReading(moods.map((each) => `${each.label} ×${each.count}`).join(' · '))}
             </Text>
           ) : null}
 
           {friendNotes.length ? (
-            <Section title="Arkadaşlarının notları">
+            <Section title={t().book.friendsNotes}>
               {friendNotes.map((item) => {
                 const open = item.open;
                 return (
@@ -418,15 +418,15 @@ export default function BookScreen() {
                     <View style={styles.friendHead}>
                       <Text variant="label">{item.friend.name}</Text>
                       <Text variant="caption" color="textMuted">
-                        s. {item.page}
-                        {open ? '' : ' · kilitli'}
+                        {t().common.page(item.page)}
+                        {open ? '' : t().book.locked}
                       </Text>
                     </View>
                     {open ? (
                       <Text>{item.text}</Text>
                     ) : (
                       <Text variant="small" color="textMuted">
-                        {item.page - currentPage} sayfa sonra açılacak. {genitive(item.friend.name)} notu seni bekliyor.
+                        {t().book.opensIn(item.page - currentPage, item.friend.name)}
                       </Text>
                     )}
                   </Card>
@@ -440,9 +440,9 @@ export default function BookScreen() {
           book={statusOpen ? book : null}
           onClose={() => setStatusOpen(false)}
           onPicked={(status) => {
-            if (!owned) showToast('Rafına eklendi');
-            else if (status === 'read') showToast('Okudum rafına geçti. Puan vermeyi unutma');
-            else showToast(`Durum: ${statusLabel[status]}`);
+            if (!owned) showToast(t().book.added);
+            else if (status === 'read') showToast(t().book.movedToRead);
+            else showToast(t().book.statusNow(statusLabel[status]));
           }}
         />
         <PageSheet book={book} visible={pageOpen} onClose={() => setPageOpen(false)} onFinished={() => setFinishOpen(true)} />
@@ -450,7 +450,7 @@ export default function BookScreen() {
         <DateSheet
           visible={editingDate === 'start'}
           onClose={() => setEditingDate(null)}
-          title="Ne zaman başladın?"
+          title={t().book.whenStarted}
           value={entry?.startedAt ?? null}
           max={entry?.finishedAt}
           onSave={(date) => {
@@ -465,14 +465,14 @@ export default function BookScreen() {
         <DateSheet
           visible={editingDate === 'finish'}
           onClose={() => setEditingDate(null)}
-          title="Ne zaman bitirdin?"
+          title={t().book.whenFinished}
           value={entry?.finishedAt ?? null}
           min={entry?.startedAt}
           onSave={(date) => {
             setDates(book.id, { finishedAt: date });
             setEditingDate(null);
           }}
-          clearLabel="Hatırlamıyorum, tarihi kaldır"
+          clearLabel={t().book.forgotDate}
           onClear={() => {
             setDates(book.id, { finishedAt: null });
             setEditingDate(null);
@@ -491,27 +491,23 @@ export default function BookScreen() {
           <ListGroup>
             <ListRow
               leading="feed"
-              title="İnceleme paylaş"
+              title={t().book.shareReview}
               chevron={false}
               onPress={() => fromMenu(() => router.push({ pathname: '/compose', params: { kind: 'review', bookId: book.id } }))}
             />
-            <ListRow leading="edit" title="Durumu değiştir" chevron={false} onPress={() => fromMenu(() => setStatusOpen(true))} />
-            <ListRow leading="camera" title="Kapağın fotoğrafını çek" chevron={false} onPress={() => fromMenu(() => changeCover(true))} />
-            <ListRow leading="photo" title="Kapağı galeriden seç" chevron={false} onPress={() => fromMenu(() => changeCover(false))} />
+            <ListRow leading="edit" title={t().book.changeStatus} chevron={false} onPress={() => fromMenu(() => setStatusOpen(true))} />
+            <ListRow leading="camera" title={t().book.takeCoverPhoto} chevron={false} onPress={() => fromMenu(() => changeCover(true))} />
+            <ListRow leading="photo" title={t().book.pickCover} chevron={false} onPress={() => fromMenu(() => changeCover(false))} />
             <ListRow
               leading="close"
-              title="Raftan kaldır"
+              title={t().book.removeFromShelf}
               danger
               onPress={() =>
                 fromMenu(async () => {
-                  const sure = await confirm(
-                    'Raftan kaldırılsın mı?',
-                    `${book.title} rafından çıkar. Notların ve alıntıların da silinir.`,
-                    'Kaldır',
-                  );
+                  const sure = await confirm(t().book.removeTitle, t().book.removeBody(book.title), t().common.remove);
                   if (!sure) return;
                   removeFromLibrary(book.id);
-                  showToast('Raftan kaldırıldı');
+                  showToast(t().book.removed);
                   // Not put back on the shelf: it is no longer there.
                   if (router.canGoBack()) router.back();
                   else router.replace('/');
@@ -522,10 +518,10 @@ export default function BookScreen() {
         </Sheet>
         {readingNotes !== null && stuck.length ? (
           <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={styles.notesOverlay}>
-            <Pressable accessibilityLabel="Kapat" style={StyleSheet.absoluteFill} onPress={() => setReadingNotes(null)} />
+            <Pressable accessibilityLabel={t().common.close} style={StyleSheet.absoluteFill} onPress={() => setReadingNotes(null)} />
             <PostItDeck notes={stuck} start={readingNotes} size={Math.min(280, screen.width - 96)} ground={DIMMED} onDark />
             <Text variant="caption" align="center" style={styles.notesHint}>
-              Kapatmak için boşluğa dokun
+              {t().book.tapToClose}
             </Text>
           </Animated.View>
         ) : null}
@@ -537,12 +533,12 @@ export default function BookScreen() {
 function journalSummary(entry: Entry | undefined): string {
   if (!entry) return '';
   const parts = [
-    entry.notes.length ? `${entry.notes.length} not` : '',
-    entry.quotes.length ? `${entry.quotes.length} alıntı` : '',
-    entry.photos?.length ? `${entry.photos.length} fotoğraf` : '',
-    entry.stickers?.length ? `${entry.stickers.length} çıkartma` : '',
+    entry.notes.length ? t().book.journalNotes(entry.notes.length) : '',
+    entry.quotes.length ? t().book.journalQuotes(entry.quotes.length) : '',
+    entry.photos?.length ? t().book.journalPhotos(entry.photos.length) : '',
+    entry.stickers?.length ? t().book.journalStickers(entry.stickers.length) : '',
   ].filter(Boolean);
-  return parts.length ? parts.join(' · ') : 'Henüz boş. Not, alıntı ve fotoğraflarını buraya yapıştır';
+  return parts.length ? parts.join(' · ') : t().book.journalEmpty;
 }
 
 function Fact({ label, value, divided = false }: { label: string; value: string; divided?: boolean }) {

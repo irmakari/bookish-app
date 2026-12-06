@@ -7,8 +7,8 @@ import { dayLabel } from '@/features/library/DayPicker';
 import { percentAt } from '@/features/library/percentMode';
 import { type Entry, useLibrary } from '@/features/library/libraryStore';
 import { localIso, todayIso } from '@/lib/dates';
-import { toNumber } from '@/lib/turkish';
 import { colors, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // How many days show before "Tümünü gör".
 const FIRST = 4;
@@ -35,7 +35,7 @@ export function BookTimeline({ bookId, entry, pages, percent, onEditStart, onEdi
   const missingFinish = entry.status === 'read' && !entry.finishedAt;
 
   return (
-    <Section title="Okuma geçmişin">
+    <Section title={t().timeline.title}>
       <View>
         {shown.map((item, index) => (
           <Day
@@ -57,14 +57,14 @@ export function BookTimeline({ bookId, entry, pages, percent, onEditStart, onEdi
           style={({ pressed }) => [styles.more, pressed && styles.pressed]}
         >
           <Text variant="label" color="accent">
-            {all ? 'Daha az göster' : `Tümünü gör (${days.length} gün)`}
+            {all ? t().book.showLess : t().timeline.showAll(days.length)}
           </Text>
         </Pressable>
       ) : null}
       {missingStart || missingFinish ? (
         <View style={styles.missing}>
-          {missingStart ? <AddDate label="Başladığın günü ekle" onPress={onEditStart} /> : null}
-          {missingFinish ? <AddDate label="Bitirdiğin günü ekle" onPress={onEditFinish} /> : null}
+          {missingStart ? <AddDate label={t().timeline.addStart} onPress={onEditStart} /> : null}
+          {missingFinish ? <AddDate label={t().timeline.addFinish} onPress={onEditFinish} /> : null}
         </View>
       ) : null}
     </Section>
@@ -102,7 +102,7 @@ function Day({
             <Pressable
               key={item.kind}
               accessibilityRole="button"
-              accessibilityHint="Tarihi değiştir"
+              accessibilityHint={t().timeline.changeDate}
               onPress={item.kind === 'started' ? onEditStart : onEditFinish}
               hitSlop={spacing.xs}
               style={({ pressed }) => [styles.editable, pressed && styles.pressed]}
@@ -142,41 +142,40 @@ function AddDate({ label, onPress }: { label: string; onPress: () => void }) {
 
 // "Bugün", "Dün", else "5 Aralık" (with the year when it is not this one).
 function whenLabel(date: string): string {
-  if (date === todayIso()) return 'Bugün';
+  if (date === todayIso()) return t().timeline.today;
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  if (date === localIso(yesterday)) return 'Dün';
+  if (date === localIso(yesterday)) return t().timeline.yesterday;
   return dayLabel(date);
 }
 
 function duration(minutes: number): string {
-  if (minutes < 60) return `${minutes} dk`;
-  const rest = minutes % 60;
-  return `${Math.floor(minutes / 60)} sa${rest ? ` ${rest} dk` : ''}`;
+  if (minutes < 60) return t().timeline.minutes(minutes);
+  return t().timeline.hours(Math.floor(minutes / 60), minutes % 60);
 }
 
 function itemLabel(item: ActivityItem, pages: number, percent: boolean): string {
   switch (item.kind) {
     case 'added':
-      return 'Rafına ekledin';
+      return t().timeline.added;
     case 'started':
-      return 'Okumaya başladın';
+      return t().timeline.started;
     case 'finished':
-      return 'Bitirdin';
+      return t().timeline.finished;
     case 'notes':
-      return `${item.count} not aldın`;
+      return t().timeline.notes(item.count);
     case 'quotes':
-      return `${item.count} alıntı ekledin`;
+      return t().timeline.quotes(item.count);
     case 'read': {
       const time = item.minutes ? duration(item.minutes) : '';
-      if (!item.pages) return `${time} okudun`;
+      if (!item.pages) return t().timeline.readFor(time);
       const where =
         item.reached === null
           ? ''
           : percent
-            ? `, %${toNumber(percentAt(item.reached, pages))} geldin`
-            : `, s. ${toNumber(item.reached)} geldin`;
-      return `${item.pages} sayfa okudun${where}${time ? ` · ${time}` : ''}`;
+            ? t().timeline.reachedPercent(percentAt(item.reached, pages))
+            : t().timeline.reachedPage(item.reached);
+      return t().timeline.readPages(item.pages, where, time);
     }
   }
 }

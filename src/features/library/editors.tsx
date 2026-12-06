@@ -23,6 +23,7 @@ import { MoodPicker } from './MoodPicker';
 import { parsePage, ProgressField, useProgressEntry } from './ProgressField';
 import { percentAt } from './percentMode';
 import type { ReadingMood } from '@/data/readingMoods';
+import { t } from '@/i18n';
 
 // A page number typed by the reader: digits only, within the book.
 type EditorProps<T> = { book: Book; item: T | null; onClose: () => void; onSaved?: (id: string) => void };
@@ -45,7 +46,7 @@ export function NoteSheet({
   footer?: ReactNode;
 }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title={note ? 'Notu düzenle' : 'Not ekle'} subtitle={book.title}>
+    <Sheet visible={visible} onClose={onClose} title={note ? t().editors.editNote : t().editors.addNote} subtitle={book.title}>
       {/* Built fresh on each opening, so it starts from the note being edited. */}
       {visible ? <NoteForm key={note?.id ?? 'new'} book={book} item={note} onClose={onClose} onSaved={onSaved} /> : null}
       {visible ? footer : null}
@@ -65,7 +66,7 @@ function NoteForm({ book, item: note, onClose, onSaved }: EditorProps<Note>) {
   return (
     <>
       <TextField
-        label="Sayfa"
+        label={t().editors.page}
         value={page}
         onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
         keyboardType="number-pad"
@@ -75,29 +76,29 @@ function NoteForm({ book, item: note, onClose, onSaved }: EditorProps<Note>) {
         maxLength={5}
       />
       <TextField
-        label="Not"
+        label={t().editors.note}
         value={text}
         onChangeText={setText}
-        placeholder="Aklına ne geldi?"
+        placeholder={t().editors.notePlaceholder}
         multiline
         maxLength={1000}
         autoFocus={!note}
       />
       <ListRow
         bare
-        title="Arkadaşlarımla paylaş"
+        title={t().editors.shareWithFriends}
         subtitle={
           shared
-            ? 'Karşılıklı takipleştiğin arkadaşların bu sayfaya gelince görür'
+            ? t().editors.sharedDetail
             : note?.legacy
-              ? 'Eski bir not. Açarsan arkadaşlarınla paylaşılır, açmazsan yalnızca sende kalır'
-              : 'Yalnızca sen görürsün'
+              ? t().editors.legacyDetail
+              : t().editors.privateDetail
         }
         trailing={
           <Switch
             value={shared}
             onValueChange={setShared}
-            accessibilityLabel="Arkadaşlarımla paylaş"
+            accessibilityLabel={t().editors.shareWithFriends}
             trackColor={{ true: colors.accent, false: colors.border }}
             thumbColor={colors.surface}
             ios_backgroundColor={colors.border}
@@ -105,24 +106,24 @@ function NoteForm({ book, item: note, onClose, onSaved }: EditorProps<Note>) {
         }
       />
       <Button
-        label={note ? 'Kaydet' : 'Notu ekle'}
+        label={note ? t().common.save : t().editors.saveNote}
         disabled={!ready}
         onPress={() => {
           const savedId = saveNote(book.id, { id: note?.id, text: text.trim(), page: parsed.page ?? 0, shared });
           if (!note) onSaved?.(savedId);
           successFeedback();
-          showToast(note ? 'Not güncellendi' : 'Not eklendi');
+          showToast(note ? t().editors.noteUpdated : t().editors.noteAdded);
           onClose();
         }}
       />
       {note ? (
         <Button
           variant="quiet"
-          label="Notu sil"
+          label={t().editors.deleteNote}
           onPress={async () => {
-            if (await confirm('Not silinsin mi?', 'Bu not kalıcı olarak silinir.', 'Sil')) {
+            if (await confirm(t().editors.deleteNoteTitle, t().editors.deleteNoteBody, t().common.delete)) {
               deleteNote(book.id, note.id);
-              showToast('Not silindi');
+              showToast(t().editors.noteDeleted);
               onClose();
             }
           }}
@@ -148,7 +149,7 @@ export function QuoteSheet({
   footer?: ReactNode;
 }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title={quote ? 'Alıntıyı düzenle' : 'Alıntı ekle'} subtitle={book.title}>
+    <Sheet visible={visible} onClose={onClose} title={quote ? t().editors.editQuote : t().editors.addQuote} subtitle={book.title}>
       {visible ? <QuoteForm key={quote?.id ?? 'new'} book={book} item={quote} onClose={onClose} onSaved={onSaved} /> : null}
       {visible ? footer : null}
     </Sheet>
@@ -168,7 +169,7 @@ function QuoteForm({ book, item: quote, onClose, onSaved }: EditorProps<Quote>) 
     if (camera) {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        showToast('Kamera izni verilmedi. Ayarlar’dan açabilirsin');
+        showToast(t().editors.cameraDenied);
         return;
       }
     }
@@ -177,7 +178,7 @@ function QuoteForm({ book, item: quote, onClose, onSaved }: EditorProps<Quote>) 
       ? await ImagePicker.launchCameraAsync(options).catch(() => null)
       : await ImagePicker.launchImageLibraryAsync(options);
     if (!result) {
-      showToast('Bu cihazda kamera yok');
+      showToast(t().editors.noCamera);
       return;
     }
     if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
@@ -191,7 +192,7 @@ function QuoteForm({ book, item: quote, onClose, onSaved }: EditorProps<Quote>) 
             <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Fotoğrafı kaldır"
+              accessibilityLabel={t().editors.removePhoto}
               onPress={() => setPhoto(undefined)}
               style={styles.photoRemove}
             >
@@ -200,25 +201,25 @@ function QuoteForm({ book, item: quote, onClose, onSaved }: EditorProps<Quote>) 
           </View>
         ) : null}
         <View style={styles.photoButtons}>
-          <Chip label="Sayfanın fotoğrafı" icon="camera" selected={false} onPress={() => pick(true)} />
-          <Chip label="Galeriden" icon="photo" selected={false} onPress={() => pick(false)} />
+          <Chip label={t().editors.pagePhoto} icon="camera" selected={false} onPress={() => pick(true)} />
+          <Chip label={t().editors.fromGallery} icon="photo" selected={false} onPress={() => pick(false)} />
         </View>
       </View>
       {photo ? (
         <Text variant="caption" color="textMuted">
-          Fotoğraf alıntının yanında saklanır. Metni otomatik okuma yakında; şimdilik altını çizdiğin satırı aşağıya yaz.
+          {t().editors.photoNote}
         </Text>
       ) : null}
       <TextField
-        label="Alıntı"
+        label={t().editors.quote}
         value={text}
         onChangeText={setText}
-        placeholder="Altını çizdiğin satır"
+        placeholder={t().editors.quotePlaceholder}
         multiline
         maxLength={600}
       />
       <TextField
-        label="Sayfa"
+        label={t().editors.page}
         value={page}
         onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
         keyboardType="number-pad"
@@ -228,24 +229,24 @@ function QuoteForm({ book, item: quote, onClose, onSaved }: EditorProps<Quote>) 
         maxLength={5}
       />
       <Button
-        label={quote ? 'Kaydet' : 'Alıntıyı ekle'}
+        label={quote ? t().common.save : t().editors.saveQuote}
         disabled={!ready}
         onPress={() => {
           const savedId = saveQuote(book.id, { id: quote?.id, text: text.trim(), page: parsed.page ?? 0, photoUri: photo });
           if (!quote) onSaved?.(savedId);
           successFeedback();
-          showToast(quote ? 'Alıntı güncellendi' : 'Alıntı eklendi');
+          showToast(quote ? t().editors.quoteUpdated : t().editors.quoteAdded);
           onClose();
         }}
       />
       {quote ? (
         <Button
           variant="quiet"
-          label="Alıntıyı sil"
+          label={t().editors.deleteQuote}
           onPress={async () => {
-            if (await confirm('Alıntı silinsin mi?', 'Bu alıntı kalıcı olarak silinir.', 'Sil')) {
+            if (await confirm(t().editors.deleteQuoteTitle, t().editors.deleteQuoteBody, t().common.delete)) {
               deleteQuote(book.id, quote.id);
-              showToast('Alıntı silindi');
+              showToast(t().editors.quoteDeleted);
               onClose();
             }
           }}
@@ -271,7 +272,7 @@ export function PageSheet({
   onSaved?: () => void;
 }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title="Nereye geldin?" subtitle={`${book.title} · ${book.pages} sayfa`}>
+    <Sheet visible={visible} onClose={onClose} title={t().progress.whereTitle} subtitle={t().progress.titlePages(book.title, book.pages)}>
       {visible ? <PageForm book={book} onClose={onClose} onFinished={onFinished} onSaved={onSaved} /> : null}
     </Sheet>
   );
@@ -293,7 +294,7 @@ function PageForm({
   const value = entry.page ?? 0;
   // On a book followed by percentage the field already says how far; the
   // line under it says which page of the printed book that is.
-  const hint = entry.percent ? `Yaklaşık ${value}. sayfa (basılı ${book.pages} sayfa)` : `%${percentAt(value, book.pages)} tamamlandı`;
+  const hint = entry.percent ? t().progress.aboutPagePrinted(value, book.pages) : t().progress.done(percentAt(value, book.pages));
 
   return (
     <>
@@ -302,24 +303,24 @@ function PageForm({
         {(entry.percent ? [-5, 5, 10, 25] : [-10, 10, 25, 50]).map((by) => (
           <Chip
             key={by}
-            label={`${by > 0 ? '+' : '-'}${entry.percent ? '%' : ''}${Math.abs(by)}`}
+            label={`${by > 0 ? '+' : '-'}${entry.percent ? t().book.percent(Math.abs(by)) : Math.abs(by)}`}
             selected={false}
             onPress={() => entry.step(by)}
           />
         ))}
-        <Chip label={entry.percent ? '%100' : 'Son sayfa'} selected={false} onPress={entry.toEnd} />
+        <Chip label={entry.percent ? t().book.percent(100) : t().progress.lastPage} selected={false} onPress={entry.toEnd} />
       </View>
       {/* Only a step forward is a reading, so only then is there a mood to keep. */}
       {value > (book.page ?? 0) ? <MoodPicker value={mood} onChange={setMood} /> : null}
       <Button
-        label="Kaydet"
+        label={t().common.save}
         disabled={entry.page === null}
         onPress={() => {
           setPage(book.id, value, { mood: mood ?? undefined });
           onClose();
           if (value >= book.pages && book.status !== 'read') onFinished();
           else {
-            showToast(entry.percent ? `Ayraç: %${percentAt(value, book.pages)}` : `Ayraç ${value}. sayfada`);
+            showToast(entry.percent ? t().progress.ribbonAt(percentAt(value, book.pages)) : t().progress.ribbonPage(value));
             onSaved?.();
           }
         }}
@@ -331,7 +332,7 @@ function PageForm({
 // The moment a book is finished: a little celebration and a rating.
 export function FinishSheet({ book, visible, onClose }: { book: Book; visible: boolean; onClose: () => void }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title="Bitirdin mi? 🎉" subtitle={book.title}>
+    <Sheet visible={visible} onClose={onClose} title={t().editors.finishTitle} subtitle={book.title}>
       {visible ? <FinishForm book={book} onClose={onClose} /> : null}
     </Sheet>
   );
@@ -343,22 +344,22 @@ function FinishForm({ book, onClose }: { book: Book; onClose: () => void }) {
   return (
     <>
       <Text color="textSecondary">
-        Son sayfaya geldin. Okudum olarak işaretlersen rafındaki yeri, takvimin ve yıl özetin güncellenir.
+        {t().editors.finishBody}
       </Text>
       <View style={styles.finishStars}>
         <StarRating value={rating} onChange={setValue} size={36} />
       </View>
       <Button
-        label="Okudum olarak işaretle"
+        label={t().editors.markRead}
         onPress={() => {
           setStatus(book.id, 'read');
           setRating(book.id, rating);
           successFeedback();
-          showToast('Tebrikler! Kitap “Okudum” rafına geçti');
+          showToast(t().editors.congrats);
           onClose();
         }}
       />
-      <Button variant="quiet" label="Henüz değil" onPress={onClose} />
+      <Button variant="quiet" label={t().editors.notYet} onPress={onClose} />
     </>
   );
 }

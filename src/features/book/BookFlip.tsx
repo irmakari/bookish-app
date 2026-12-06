@@ -9,6 +9,7 @@ import { BigCover } from './BigCover';
 import { type Note, PostItNote } from '@/features/feed/PostItNote';
 
 import { FirstJournalPage, moreCorner, PEEK_LIFTS, PEEK_TILTS, peekingSize, peekOf, peekSlots, shutSlot, TitlePage } from './OpenBookSpread';
+import { t } from '@/i18n';
 
 type BookFlipProps = {
   book: Book;
@@ -110,7 +111,7 @@ export function BookFlip({ book, pageWidth, pageHeight, shut, startShut = false,
           onCoverWidth?.(event.nativeEvent.layout.width);
         }}
       >
-        <Pressable accessibilityRole="button" accessibilityLabel="Kitabı aç" onPress={onOpen}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t().book.openBook} onPress={onOpen}>
           <BigCover key={`${book.id}-${book.coverUri}`} book={book} height={pageHeight} />
         </Pressable>
       </Animated.View>

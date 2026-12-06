@@ -6,6 +6,7 @@ import { monthNames, weekdayInitials } from '@/data/readingLog';
 import { todayIso } from '@/lib/dates';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayIso = (year: number, month: number, day: number) => `${year}-${pad(month + 1)}-${pad(day)}`;
@@ -59,15 +60,15 @@ export function DayPicker({ value, onChange, min, max = todayIso() }: DayPickerP
       <View style={styles.steppers}>
         <Stepper
           label={monthNames[month]}
-          back="Önceki ay"
-          forward="Sonraki ay"
+          back={t().dates.previousMonth}
+          forward={t().dates.nextMonth}
           onBack={canBack ? () => move(-1) : undefined}
           onForward={lastShown < max ? () => move(1) : undefined}
         />
         <Stepper
           label={String(year)}
-          back="Önceki yıl"
-          forward="Sonraki yıl"
+          back={t().dates.previousYear}
+          forward={t().dates.nextYear}
           onBack={canBack ? () => move(-12) : undefined}
           onForward={lastShown < max ? () => move(12) : undefined}
         />
@@ -153,22 +154,22 @@ export function FinishDateChoice({ onPick }: { onPick: (date: string | null) => 
     return (
       <>
         <DayPicker value={day} onChange={setDay} />
-        <Button label={day ? `${dayLabel(day)} olarak kaydet` : 'Bir gün seç'} disabled={!day} onPress={() => onPick(day)} />
-        <Button variant="quiet" label="Geri" onPress={() => setPicking(false)} />
+        <Button label={day ? t().dates.saveAs(dayLabel(day)) : t().dates.pickDay} disabled={!day} onPress={() => onPick(day)} />
+        <Button variant="quiet" label={t().common.back} onPress={() => setPicking(false)} />
       </>
     );
   }
 
   return (
     <>
-      <Button label="Bugün" onPress={() => onPick(todayIso())} />
+      <Button label={t().dates.today} onPress={() => onPick(todayIso())} />
       <View style={styles.pair}>
-        <Button variant="secondary" label="Dün" onPress={() => onPick(yesterdayIso())} style={styles.flex} />
-        <Button variant="secondary" label="Başka bir gün" onPress={() => setPicking(true)} style={styles.flex} />
+        <Button variant="secondary" label={t().dates.yesterday} onPress={() => onPick(yesterdayIso())} style={styles.flex} />
+        <Button variant="secondary" label={t().dates.otherDay} onPress={() => setPicking(true)} style={styles.flex} />
       </View>
-      <Button variant="quiet" label="Hatırlamıyorum" onPress={() => onPick(null)} />
+      <Button variant="quiet" label={t().dates.forgot} onPress={() => onPick(null)} />
       <Text variant="caption" color="textMuted" align="center">
-        Tarihsiz kitaplar rafında durur ama yıllık sayılarına ve yıl özetine girmez.
+        {t().dates.undatedNote}
       </Text>
     </>
   );
@@ -201,8 +202,8 @@ function DateForm({ value, min, max, onSave, clearLabel, onClear }: Omit<DateShe
   return (
     <>
       <DayPicker value={day} onChange={setDay} min={min} max={max} />
-      <Button label="Kaydet" disabled={!day || day === value} onPress={() => day && onSave(day)} />
-      {onClear && value ? <Button variant="quiet" label={clearLabel ?? 'Tarihi kaldır'} onPress={onClear} /> : null}
+      <Button label={t().common.save} disabled={!day || day === value} onPress={() => day && onSave(day)} />
+      {onClear && value ? <Button variant="quiet" label={clearLabel ?? t().dates.removeDate} onPress={onClear} /> : null}
     </>
   );
 }

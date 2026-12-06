@@ -2,20 +2,12 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import type { StickerKind } from '@/features/library/libraryStore';
+import { localized, t } from '@/i18n';
 import { fonts } from '@/theme';
 
 export const stickerKinds: StickerKind[] = ['star', 'heart', 'cried', 'favourite', 'coffee', 'smile', 'tape', 'leaf'];
 
-export const stickerLabel: Record<StickerKind, string> = {
-  star: 'Yıldız',
-  heart: 'Kalp',
-  cried: 'Ağladım',
-  coffee: 'Kahve lekesi',
-  tape: 'Bant',
-  favourite: 'Favori',
-  smile: 'Gülümse',
-  leaf: 'Yaprak',
-};
+export const stickerLabel: Record<StickerKind, string> = localized((strings) => strings.journal.stickers);
 
 // Small things to stick on a journal page, drawn on a 100×100 grid.
 export function Sticker({ kind, size = 100 }: { kind: StickerKind; size?: number }) {
@@ -39,7 +31,7 @@ export function Sticker({ kind, size = 100 }: { kind: StickerKind; size?: number
         }}
       >
         <Text style={{ fontFamily: fonts.handStrong, fontSize: size * 0.26, color: '#2A1F1A' }}>
-          {cried ? 'burada ağladım' : 'en sevdiğim'}
+          {cried ? t().journal.cried : t().journal.favourite}
         </Text>
       </View>
     );

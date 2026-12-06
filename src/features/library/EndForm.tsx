@@ -3,6 +3,7 @@ import type { ReadingMood } from '@/data/readingMoods';
 import { Button } from '@/components/ui';
 import { MoodPicker } from '@/features/library/MoodPicker';
 import { ProgressField, useProgressEntry } from '@/features/library/ProgressField';
+import { t } from '@/i18n';
 
 // Where a reading ended, on the reading screen or in a club's reading
 // room: as a page or, for a book followed by percentage, as a percentage;
@@ -22,15 +23,15 @@ export function EndForm({
 }) {
   const entry = useProgressEntry(book, startPage);
   const value = entry.page ?? startPage;
-  const read = value > startPage ? `${value - startPage} sayfa okudun` : null;
+  const read = value > startPage ? t().progress.readPages(value - startPage) : null;
   const hint = entry.percent
-    ? [`Yaklaşık ${value}. sayfa`, read].filter(Boolean).join(' · ')
-    : (read ?? `Başladığın sayfa: ${startPage}`);
+    ? [t().progress.aboutPage(value), read].filter(Boolean).join(' · ')
+    : (read ?? t().progress.startedAt(startPage));
   return (
     <>
       <ProgressField book={book} entry={entry} hint={hint} />
       <MoodPicker value={mood} onChange={onMood} />
-      <Button label="Kaydet" disabled={!!entry.problem} onPress={() => onSave(value)} />
+      <Button label={t().common.save} disabled={!!entry.problem} onPress={() => onSave(value)} />
     </>
   );
 }

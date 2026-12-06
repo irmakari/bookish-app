@@ -4,6 +4,7 @@ import { Button, Text, TextField } from '@/components/ui';
 
 import { AuthScreen } from './AuthScreen';
 import { resendSignUpCode, verifySignUpCode } from './authApi';
+import { t } from '@/i18n';
 
 type ConfirmEmailProps = {
   email: string;
@@ -19,7 +20,8 @@ export function ConfirmEmail({ email, onBack }: ConfirmEmailProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const codeError = /^\d{6,10}$/.test(code.trim()) ? undefined : 'E-postadaki kodu yaz';
+  const s = t().auth;
+  const codeError = /^\d{6,10}$/.test(code.trim()) ? undefined : s.codeMissing;
 
   const confirm = async () => {
     setShowErrors(true);
@@ -44,16 +46,16 @@ export function ConfirmEmail({ email, onBack }: ConfirmEmailProps) {
     if (result.ok) {
       setCode('');
       setShowErrors(false);
-      setNotice('Yeni bir kod gönderdik.');
+      setNotice(s.newCodeSent);
     } else {
       setFailure(result.message);
     }
   };
 
   return (
-    <AuthScreen title="E-postanı doğrula" subtitle={`${email.trim()} adresine bir kod gönderdik. Kodu aşağıya yaz.`}>
+    <AuthScreen title={s.confirmTitle} subtitle={s.confirmSubtitle(email.trim())}>
       <TextField
-        label="Kod"
+        label={s.code}
         value={code}
         onChangeText={(text) => setCode(text.replace(/[^0-9]/g, ''))}
         error={showErrors && !!codeError}
@@ -75,9 +77,9 @@ export function ConfirmEmail({ email, onBack }: ConfirmEmailProps) {
           {notice}
         </Text>
       ) : null}
-      <Button label="Doğrula" loading={submitting} onPress={confirm} />
-      <Button variant="quiet" label="Kodu tekrar gönder" disabled={submitting} onPress={resend} />
-      <Button variant="quiet" label="Geri dön" disabled={submitting} onPress={onBack} />
+      <Button label={s.verify} loading={submitting} onPress={confirm} />
+      <Button variant="quiet" label={s.resend} disabled={submitting} onPress={resend} />
+      <Button variant="quiet" label={s.goBack} disabled={submitting} onPress={onBack} />
     </AuthScreen>
   );
 }

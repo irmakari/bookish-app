@@ -12,6 +12,7 @@ import { fonts } from '@/theme';
 
 import { type JournalItem, PAGE_RATIO } from './journalModel';
 import { Sticker } from './Sticker';
+import { t } from '@/i18n';
 
 // Pages are designed 300 units wide; everything scales from that, so the
 // same page draws as a small preview or full screen.
@@ -260,11 +261,11 @@ function EditableItem({
           accessibilityRole="button"
           accessibilityLabel={itemLabel(item)}
           accessibilityActions={[
-            { name: 'activate', label: 'Düzenle' },
-            { name: 'increment', label: 'Büyüt' },
-            { name: 'decrement', label: 'Küçült' },
-            { name: 'turnLeft', label: 'Sola döndür' },
-            { name: 'turnRight', label: 'Sağa döndür' },
+            { name: 'activate', label: t().journal.edit },
+            { name: 'increment', label: t().journal.bigger },
+            { name: 'decrement', label: t().journal.smaller },
+            { name: 'turnLeft', label: t().journal.turnLeft },
+            { name: 'turnRight', label: t().journal.turnRight },
           ]}
           onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
         >
@@ -279,15 +280,15 @@ function EditableItem({
 function itemLabel(item: JournalItem): string {
   switch (item.kind) {
     case 'note':
-      return `Not${item.page ? `, sayfa ${item.page}` : ''}: ${item.text}`;
+      return t().journal.noteLabel(item.page, item.text);
     case 'quote':
-      return `Alıntı: ${item.text}`;
+      return t().journal.quoteLabel(item.text);
     case 'photo':
-      return item.caption ? `Fotoğraf: ${item.caption}` : 'Fotoğraf';
+      return item.caption ? t().journal.photoLabel(item.caption) : t().journal.kinds.photo;
     case 'sticker':
-      return 'Çıkartma';
+      return t().journal.kinds.sticker;
     case 'postit':
-      return `Post-it: ${item.text}`;
+      return t().journal.postitLabel(item.text);
   }
 }
 
@@ -301,7 +302,7 @@ export function ItemView({ item, book, u }: { item: JournalItem; book: Book; u: 
           {/* Shared with friends says so beside the page; private notes say nothing. */}
           {item.page || item.shared ? (
             <Text style={[styles.noteMeta, { fontSize: 13 * u }]}>
-              {[item.page ? `s. ${item.page}` : '', item.shared ? 'paylaşıldı' : ''].filter(Boolean).join(' · ')}
+              {[item.page ? t().common.page(item.page) : '', item.shared ? t().journal.shared : ''].filter(Boolean).join(' · ')}
             </Text>
           ) : null}
           <Text style={[styles.noteText, { fontSize: 16 * u, lineHeight: 19 * u }]} numberOfLines={7}>
@@ -316,7 +317,7 @@ export function ItemView({ item, book, u }: { item: JournalItem; book: Book; u: 
             “{item.text}”
           </Text>
           {item.page ? (
-            <Text style={[styles.quoteMeta, { color: book.ink, fontSize: 8.5 * u, marginTop: 6 * u }]}>s. {item.page}</Text>
+            <Text style={[styles.quoteMeta, { color: book.ink, fontSize: 8.5 * u, marginTop: 6 * u }]}>{t().common.page(item.page)}</Text>
           ) : null}
         </View>
       );

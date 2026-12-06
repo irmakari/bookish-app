@@ -14,6 +14,7 @@ import { successFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { BigCover } from './BigCover';
+import { t } from '@/i18n';
 
 // A book the reader does not have yet, met for the first time: its cover,
 // what it is about, who they know that is reading it, and the ways to put it
@@ -28,7 +29,7 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
   // Why Keşfet put it forward, when that is how the reader got here.
   const reason = forYou().find((pick) => pick.book.id === book.id)?.reason;
   const coverHeight = Math.min(264, Math.round(screen.width * 0.63));
-  const facts = [book.pages ? `${book.pages} sayfa` : '', book.year ? String(book.year) : '', book.publisher]
+  const facts = [book.pages ? t().common.pages(book.pages) : '', book.year ? String(book.year) : '', book.publisher]
     .filter(Boolean)
     .join(' · ');
 
@@ -47,10 +48,10 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
     successFeedback();
     if (wished) {
       removeFromWishlist(book.id);
-      showToast('İstek listenden çıktı');
+      showToast(t().book.wishRemoved);
     } else {
       addToWishlist(book);
-      showToast('İstek listene eklendi');
+      showToast(t().book.wishAdded);
     }
   };
 
@@ -94,8 +95,8 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
               </View>
               <Text variant="small" color="textSecondary" style={styles.socialText}>
                 {readers.length === 1
-                  ? `${readers[0].name} şu an okuyor`
-                  : `${readers[0].name} ve ${readers.length - 1} arkadaşın şu an okuyor`}
+                  ? t().book.oneReading(readers[0].name)
+                  : t().book.manyReading(readers[0].name, readers.length - 1)}
               </Text>
             </View>
           ) : null}
@@ -107,7 +108,7 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
             >
               <View style={[styles.clubDot, { backgroundColor: club.color }]} />
               <Text variant="small" color="textSecondary" style={styles.socialText}>
-                {club.name} kulübün bunu okuyor
+                {t().book.clubReading(club.name)}
               </Text>
             </Pressable>
           ) : null}
@@ -116,10 +117,10 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
 
       {/* Most books met here are for later, so that is the main button. */}
       <View style={styles.actions}>
-        <Button label="Okuyacağım" onPress={() => add('tbr')} />
+        <Button label={t().status.tbr} onPress={() => add('tbr')} />
         <View style={styles.actionRow}>
-          <Button variant="secondary" label="Okuyorum" onPress={() => add('reading')} style={styles.flex} />
-          <Button variant="secondary" label="Okudum" onPress={() => setAskingDate(true)} style={styles.flex} />
+          <Button variant="secondary" label={t().status.reading} onPress={() => add('reading')} style={styles.flex} />
+          <Button variant="secondary" label={t().status.read} onPress={() => setAskingDate(true)} style={styles.flex} />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -130,12 +131,12 @@ export function BookPreview({ book, onAdded }: { book: Book; onAdded: (status: E
         >
           <Icon name="heart" size={18} color={wished ? 'danger' : 'textSecondary'} filled={wished} />
           <Text variant="label" color={wished ? 'danger' : 'textSecondary'}>
-            {wished ? 'İstek listende' : 'İstek listeme ekle'}
+            {wished ? t().book.onWishlist : t().book.addToWishlist}
           </Text>
         </Pressable>
       </View>
 
-      <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title="Ne zaman bitirdin?" subtitle={book.title}>
+      <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title={t().book.whenFinished} subtitle={book.title}>
         <FinishDateChoice
           onPick={(date) => {
             setAskingDate(false);
@@ -154,14 +155,14 @@ export function BookAbout({ book }: { book: Book }) {
   const long = book.description.length > 260;
 
   return (
-    <Section title="Kitap hakkında" style={styles.about}>
+    <Section title={t().book.about} style={styles.about}>
       <Text color="textSecondary" numberOfLines={open || !long ? undefined : 5}>
         {book.description}
       </Text>
       {long ? (
         <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} hitSlop={spacing.sm}>
           <Text variant="label" color="accent">
-            {open ? 'Daha az göster' : 'Devamını oku'}
+            {open ? t().book.showLess : t().book.readMore}
           </Text>
         </Pressable>
       ) : null}

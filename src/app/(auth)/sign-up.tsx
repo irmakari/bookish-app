@@ -7,6 +7,7 @@ import { AuthScreen } from '@/features/auth/AuthScreen';
 import { isUsernameAvailable, isValidEmail, MIN_PASSWORD_LENGTH, signUp } from '@/features/auth/authApi';
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
 import { PasswordField } from '@/features/auth/PasswordField';
+import { t } from '@/i18n';
 
 const HANDLE = /^[a-z0-9._]{3,20}$/;
 
@@ -66,25 +67,26 @@ export default function SignUpScreen() {
   const handleField = useRef<TextInput>(null);
   const emailField = useRef<TextInput>(null);
   const passwordField = useRef<TextInput>(null);
+  const s = t().auth;
 
-  const nameError = name.trim() ? undefined : 'Adını yaz';
-  const emailError = isValidEmail(email) ? undefined : 'Geçerli bir e-posta yaz';
-  const passwordError = password.length >= MIN_PASSWORD_LENGTH ? undefined : `En az ${MIN_PASSWORD_LENGTH} karakter olmalı`;
+  const nameError = name.trim() ? undefined : s.nameMissing;
+  const emailError = isValidEmail(email) ? undefined : s.emailInvalid;
+  const passwordError = password.length >= MIN_PASSWORD_LENGTH ? undefined : s.passwordTooShort(MIN_PASSWORD_LENGTH);
   const handleError = !handle
-    ? 'Bir kullanıcı adı seç'
+    ? s.handleMissing
     : !HANDLE.test(handle)
-      ? '3–20 karakter; küçük harf, rakam, nokta ve alt çizgi'
+      ? s.handleRules
       : availability === 'taken'
-        ? `@${handle} alınmış`
+        ? s.handleTaken(handle)
         : undefined;
   const handleNote =
     handleError && (showErrors || availability === 'taken')
       ? handleError
       : availability === 'checking'
-        ? 'Bakılıyor…'
+        ? s.handleChecking
         : availability === 'free'
-          ? `@${handle} senin olabilir`
-          : 'Arkadaşların seni bununla bulur';
+          ? s.handleFree(handle)
+          : s.handleNote;
 
   const submit = async () => {
     setShowErrors(true);
@@ -106,12 +108,12 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreen
-      title="Rafını kur"
-      subtitle="Okuduklarını, notlarını ve alıntılarını tek bir yerde topla."
-      footer={{ prompt: 'Zaten hesabın var mı?', action: 'Giriş yap', href: '/sign-in' }}
+      title={s.signUpTitle}
+      subtitle={s.signUpSubtitle}
+      footer={{ prompt: s.alreadyHave, action: s.signIn, href: '/sign-in' }}
     >
       <TextField
-        label="Adın"
+        label={s.yourName}
         placeholder="user"
         value={name}
         onChangeText={setName}
@@ -126,7 +128,7 @@ export default function SignUpScreen() {
       />
       <TextField
         ref={handleField}
-        label="Kullanıcı adı"
+        label={s.handle}
         placeholder="user"
         value={handle}
         onChangeText={(text) => setTypedHandle(text.toLocaleLowerCase('tr-TR').replace(/\s/g, ''))}
@@ -141,7 +143,7 @@ export default function SignUpScreen() {
       />
       <TextField
         ref={emailField}
-        label="E-posta"
+        label={s.email}
         placeholder="user@example.com"
         value={email}
         onChangeText={setEmail}
@@ -158,11 +160,11 @@ export default function SignUpScreen() {
       />
       <PasswordField
         ref={passwordField}
-        label="Şifre"
+        label={s.password}
         value={password}
         onChangeText={setPassword}
         error={showErrors && !!passwordError}
-        hint={showErrors ? passwordError : `En az ${MIN_PASSWORD_LENGTH} karakter`}
+        hint={showErrors ? passwordError : s.passwordHint(MIN_PASSWORD_LENGTH)}
         textContentType="newPassword"
         autoComplete="new-password"
         returnKeyType="go"
@@ -173,7 +175,7 @@ export default function SignUpScreen() {
           {failure}
         </Text>
       ) : null}
-      <Button label="Hesap oluştur" loading={submitting} onPress={submit} />
+      <Button label={s.createAccount} loading={submitting} onPress={submit} />
     </AuthScreen>
   );
 }

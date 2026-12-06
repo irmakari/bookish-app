@@ -12,6 +12,7 @@ import {
   verifyResetCode,
 } from '@/features/auth/authApi';
 import { PasswordField } from '@/features/auth/PasswordField';
+import { t } from '@/i18n';
 
 type Step = 'email' | 'code' | 'password';
 
@@ -39,9 +40,10 @@ export default function ForgotPasswordScreen() {
     [],
   );
 
-  const emailError = isValidEmail(email) ? undefined : 'Geçerli bir e-posta yaz';
-  const codeError = /^\d{6,10}$/.test(code.trim()) ? undefined : 'E-postadaki kodu yaz';
-  const passwordError = password.length >= MIN_PASSWORD_LENGTH ? undefined : `En az ${MIN_PASSWORD_LENGTH} karakter olmalı`;
+  const s = t().auth;
+  const emailError = isValidEmail(email) ? undefined : s.emailInvalid;
+  const codeError = /^\d{6,10}$/.test(code.trim()) ? undefined : s.codeMissing;
+  const passwordError = password.length >= MIN_PASSWORD_LENGTH ? undefined : s.passwordTooShort(MIN_PASSWORD_LENGTH);
 
   const run = async (check: string | undefined, action: () => Promise<{ ok: boolean; message?: string }>, next?: Step) => {
     setShowErrors(true);
@@ -51,7 +53,7 @@ export default function ForgotPasswordScreen() {
     const result = await action();
     setSubmitting(false);
     if (!result.ok) {
-      setFailure(result.message ?? 'Bir şeyler ters gitti.');
+      setFailure(result.message ?? s.errors.unknownShort);
       return;
     }
     setShowErrors(false);
@@ -63,19 +65,15 @@ export default function ForgotPasswordScreen() {
     else router.replace('/sign-in');
   };
 
-  const title = step === 'email' ? 'Şifreni sıfırla' : step === 'code' ? 'Kodu yaz' : 'Yeni şifre';
+  const title = step === 'email' ? s.resetTitle : step === 'code' ? s.codeTitle : s.newPasswordTitle;
   const subtitle =
-    step === 'email'
-      ? 'Hesabının e-postasını yaz; sana bir kod gönderelim.'
-      : step === 'code'
-        ? `${email.trim()} adresine gelen kodu yaz.`
-        : 'Yeni şifreni belirle.';
+    step === 'email' ? s.resetSubtitle : step === 'code' ? s.codeSubtitle(email.trim()) : s.newPasswordSubtitle;
 
   return (
     <AuthScreen title={title} subtitle={subtitle}>
       {step === 'email' ? (
         <TextField
-          label="E-posta"
+          label={s.email}
           placeholder="user@example.com"
           value={email}
           onChangeText={setEmail}
@@ -89,7 +87,7 @@ export default function ForgotPasswordScreen() {
       ) : null}
       {step === 'code' ? (
         <TextField
-          label="Kod"
+          label={s.code}
           value={code}
           onChangeText={(text) => setCode(text.replace(/[^0-9]/g, ''))}
           error={showErrors && !!codeError}
@@ -102,11 +100,11 @@ export default function ForgotPasswordScreen() {
       ) : null}
       {step === 'password' ? (
         <PasswordField
-          label="Yeni şifre"
+          label={s.newPassword}
           value={password}
           onChangeText={setPassword}
           error={showErrors && !!passwordError}
-          hint={showErrors ? passwordError : `En az ${MIN_PASSWORD_LENGTH} karakter`}
+          hint={showErrors ? passwordError : s.passwordHint(MIN_PASSWORD_LENGTH)}
           textContentType="newPassword"
           autoComplete="new-password"
         />
@@ -117,14 +115,14 @@ export default function ForgotPasswordScreen() {
         </Text>
       ) : null}
       {step === 'email' ? (
-        <Button label="Kod gönder" loading={submitting} onPress={() => run(emailError, () => requestPasswordReset(email), 'code')} />
+        <Button label={s.sendCode} loading={submitting} onPress={() => run(emailError, () => requestPasswordReset(email), 'code')} />
       ) : null}
       {step === 'code' ? (
-        <Button label="Devam" loading={submitting} onPress={() => run(codeError, () => verifyResetCode(email, code), 'password')} />
+        <Button label={s.continue} loading={submitting} onPress={() => run(codeError, () => verifyResetCode(email, code), 'password')} />
       ) : null}
       {step === 'password' ? (
         // Once saved, the reader is signed in and the root layout takes over.
-        <Button label="Şifreyi kaydet" loading={submitting} onPress={() =>
+        <Button label={s.savePassword} loading={submitting} onPress={() =>
             run(passwordError, async () => {
               // Saving signs the reader in and closes this screen: not a cancel.
               saving.current = true;
@@ -135,7 +133,7 @@ export default function ForgotPasswordScreen() {
           }
         />
       ) : null}
-      <Button variant="quiet" label="Vazgeç" disabled={submitting} onPress={back} />
+      <Button variant="quiet" label={t().common.cancel} disabled={submitting} onPress={back} />
     </AuthScreen>
   );
 }

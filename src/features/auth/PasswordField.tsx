@@ -3,6 +3,7 @@ import { Pressable, type TextInput, View } from 'react-native';
 
 import { Text, TextField } from '@/components/ui';
 import { spacing } from '@/theme';
+import { t } from '@/i18n';
 
 type Props = Omit<ComponentProps<typeof TextField>, 'secureTextEntry'>;
 
@@ -22,13 +23,13 @@ export const PasswordField = forwardRef<TextInput, Props>(function PasswordField
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={visible ? 'Şifreyi gizle' : 'Şifreyi göster'}
+        accessibilityLabel={visible ? t().auth.hidePassword : t().auth.showPassword}
         onPress={() => setVisible((current) => !current)}
         hitSlop={10}
         style={{ position: 'absolute', right: spacing.lg, top: props.label ? 38 : 16 }}
       >
         <Text variant="label" color="textSecondary">
-          {visible ? 'Gizle' : 'Göster'}
+          {visible ? t().auth.hide : t().auth.show}
         </Text>
       </Pressable>
     </View>

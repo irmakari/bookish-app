@@ -1,6 +1,7 @@
 import type { Book } from '@/data/books';
 import { postitsOnBook } from '@/features/feed/feedStore';
 import type { Entry, Paper, Placement, StickerKind } from '@/features/library/libraryStore';
+import { localized } from '@/i18n';
 
 // Everything a book's journal shows, as one list of things on pages.
 export type JournalItem =
@@ -93,9 +94,4 @@ export function placementFor(journal: Journal, page: number): Placement {
   return { ...slots[0], page: next };
 }
 
-export const paperLabel: Record<Paper, string> = {
-  cream: 'Krem',
-  lined: 'Çizgili',
-  grid: 'Kareli',
-  kraft: 'Kraft',
-};
+export const paperLabel: Record<Paper, string> = localized((strings) => strings.journal.papers);
