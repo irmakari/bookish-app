@@ -7,6 +7,7 @@ import { BackButton, confirm, Icon, type IconName, ListGroup, ListRow, PageHeade
 import { deleteAccount, signOut } from '@/features/auth/authApi';
 import { STYLES } from '@/features/bookplate/bookplate';
 import { GoodreadsImport } from '@/features/library/GoodreadsImport';
+import { usePushReady } from '@/features/notifications/push';
 import { useFeedState } from '@/features/feed/feedStore';
 import { type LibraryVisibility, updateProfile, useProfile } from '@/features/profile/profileStore';
 import {
@@ -83,6 +84,7 @@ export default function SettingsScreen() {
 
   const reminderTime = useReminderTime();
   const reminderKinds = useReminderKinds();
+  const pushReady = usePushReady();
   const moveReminder = (by: number) => {
     tapFeedback();
     setReminderTime(reminderTime + by);
@@ -181,9 +183,7 @@ export default function SettingsScreen() {
         <Row icon="book" label="Ex libris etiketi" detail={bookplateLabel} onPress={() => router.push('/settings/bookplate')} />
       </ListGroup>
 
-      {/* Only the reminders the phone sets itself. Notes and friends'
-          activity get their switches back once there are push notifications
-          to send them; the account already keeps those choices. */}
+      {/* The reminders the phone sets itself. */}
       <ListGroup title="Bildirimler">
         <Toggle
           label="Okuma hatırlatıcısı"
@@ -233,6 +233,31 @@ export default function SettingsScreen() {
           />
         ) : null}
       </ListGroup>
+
+      {/* What friends do, sent by the server. Only on a phone that can get
+          push: elsewhere these switches would change nothing. */}
+      {pushReady ? (
+        <ListGroup title="Arkadaşlarından">
+          <Toggle
+            label="Meydan okumalar"
+            detail="Seni bir meydan okumaya çağırdıklarında ya da seninkine katıldıklarında"
+            value={profile.notifications.friends}
+            onChange={(value) => notify('friends', value)}
+          />
+          <Toggle
+            label="Kulüp sohbeti"
+            detail="Kulübünde yeni mesaj olunca; birkaç dakikada en çok bir kez"
+            value={profile.notifyChat}
+            onChange={(value) => updateProfile({ notifyChat: value })}
+          />
+          <Toggle
+            label="Notlar ve post-it’ler"
+            detail="Sana post-it bıraktıklarında ya da rafındaki bir kitaba not düştüklerinde"
+            value={profile.notifications.notes}
+            onChange={(value) => notify('notes', value)}
+          />
+        </ListGroup>
+      ) : null}
 
       <ListGroup title="Veriler">
         <Row icon="share" label="Goodreads’ten içe aktar" onPress={() => setImporting(true)} />

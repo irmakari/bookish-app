@@ -8,6 +8,7 @@ import { everyRow } from '@/lib/everyRow';
 import { currentProfile, type LibraryVisibility } from '@/features/profile/profileStore';
 import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
+import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 // Everything between the reader and other readers: who they follow, the
@@ -363,14 +364,20 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
         replaced.map((p) => p.id),
       )
       .then(() =>
-        supabase.from('postits').insert({
-          id: postit.id,
-          from_user: owner,
-          to_user: note.to,
-          book_id: note.bookId,
-          body: note.text,
-          color: note.color,
-        }),
+        supabase
+          .from('postits')
+          .insert({
+            id: postit.id,
+            from_user: owner,
+            to_user: note.to,
+            book_id: note.bookId,
+            body: note.text,
+            color: note.color,
+          })
+          .then((result) => {
+            if (!result.error) flushPush();
+            return result;
+          }),
       ),
     (error) =>
       error.code === '42501'

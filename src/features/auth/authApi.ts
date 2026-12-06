@@ -1,5 +1,6 @@
 import type { AuthError } from '@supabase/supabase-js';
 
+import { forgetPushToken } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 import { holdSignIn, releaseSignIn } from './AuthProvider';
@@ -143,8 +144,10 @@ export async function cancelPasswordReset(): Promise<void> {
 
 // Signs out of this device only; the reader stays signed in on their others.
 // Works offline too: the session here is dropped even if the server cannot
-// be told.
+// be told. The phone stops getting the account's notifications first, if
+// the server answers in time.
 export async function signOut(): Promise<AuthResult> {
+  await Promise.race([forgetPushToken(), new Promise((resolve) => setTimeout(resolve, 3000))]);
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   return error ? { ok: false, message: describe(error) } : { ok: true, value: undefined };
 }

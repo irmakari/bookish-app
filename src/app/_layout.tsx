@@ -19,6 +19,7 @@ import { useListSync } from '@/features/lists/listStore';
 import { useWishlistSync } from '@/features/wishlist/wishlistStore';
 import { usePaintingSync } from '@/features/year/paintingChoice';
 import { useWidgetSync } from '@/features/widget/widgetSync';
+import { usePushRegistration, usePushTaps } from '@/features/notifications/push';
 import { useReminderSync } from '@/features/reminders/reminders';
 import { useTheme } from '@/features/theme';
 import { colors, fontAssets, isDarkTheme } from '@/theme';
@@ -52,6 +53,9 @@ function RootNavigator() {
   // Not known while sign-in is still loading: the widget keeps what it has.
   useWidgetSync(loading ? null : signedIn);
   useReminderSync(signedIn && !loading);
+  usePushRegistration(session?.user.id ?? null);
+  // Once the pages are there to open.
+  usePushTaps(signedIn && ready);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
