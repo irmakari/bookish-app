@@ -97,6 +97,10 @@ export default function SettingsScreen() {
 
       <ListGroup title="Hesap">
         <Row icon="profile" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
+        {/* The avatar belongs to the reading room, a prototype only in development builds. */}
+        {__DEV__ ? (
+          <Row icon="edit" label="Avatarı düzenle" detail="Okuma odası" onPress={() => router.push('/avatar')} />
+        ) : null}
         <Row icon="friends" label="Takip ettiklerin" detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
         <Row icon="lock" label="Rafımı kimler görebilir" detail={visibility.label} onPress={() => setChoosingVisibility(true)} />
         <Row
