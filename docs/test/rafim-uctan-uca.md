@@ -35,7 +35,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S2.2 Süs eklenince rafa geliyor (yeni rafa, ~1 sn gecikmeyle); çarpı siliyor
 - [-] S2.3 Tablolarım: henüz biten ay tablosu yok, liste boş ("Bir ayı her gün okuyunca…" mesajı doğru)
 - [x] S2.4 Kitabı basılı tutup başka rafa sürükleme → yeni yerinde kalıyor (Rafım ve Sergi aynı düzeni paylaşıyor)
-- [!] S2.5 "Varsayılan düzene dön" **gerçek hesapta basılmadı**: kodda onay da geri alma da yok, tek dokunuş tüm düzeni siliyor (B5)
+- [!] S2.5 "Varsayılan düzene dön" **gerçek hesapta basılmadı**: kodda onay da geri alma da yok, tek dokunuş tüm düzeni siliyor (B5, düzeltildi: artık onay soruyor; Vazgeç denendi, Sıfırla denenmedi)
 - [x] S2.6 Bitti (tik) → normal görünüm, filtre "Okuyorum"dan "Tümü"ne sıfırlandı
 - [x] S2.7 Uygulama yeniden açılınca düzen korunuyor
 
@@ -117,7 +117,10 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Düzeltme:** `libraryStore.ts` `setStatus`: az önce Okudum yapılıp Yarım bıraktım'a alınan kitap, B3'teki gibi bitirmeden önceki sayfasına dönüyor. Çok önce bitmiş kitapta nerede bırakıldığı bilinmiyor; sayfa olduğu gibi kalıyor, okur "Sayfa gir" ile düzeltiyor (geri gitmek sayfa saymıyor). `tr.ts` / `en.ts` `book.pageLeft`: son sayfadaki kitapta "· 0 sayfa kaldı" kısmı yazılmıyor, yalnızca "Sayfa 20 / 20".
   - **Simülatörde doğrulandı:** s. 6 → Okudum (tarihsiz) → Yarım bıraktım: "Bıraktığın yer %30 · Sayfa 6 / 20 · 14 sayfa kaldı". Yeniden Okudum, uygulamayı kapatıp açınca Yarım bıraktım: "%100 · Sayfa 20 / 20" ("kaldı" yok). Sayfa gir → 12: "Sayfa 12 / 20 · 8 sayfa kaldı", geçmiş 6 sayfada kaldı (geri gitmek sayılmadı).
   - **Kalan:** çok önce bitmiş kitap Yarım bıraktım'a alınınca "Bıraktığın yer %100" görünüyor; doğru sayfayı okurun girmesi gerekiyor.
-- **B5** "Varsayılan düzene dön" onaysız ve geri alınamaz; tek dokunuş süsleri, yerleşimi ve rafa konan tabloları siliyor (`DecorTray.tsx:95`).
+- **B5** ~~"Varsayılan düzene dön" onaysız ve geri alınamaz; tek dokunuş süsleri, yerleşimi ve rafa konan tabloları siliyor (`DecorTray.tsx:95`).~~ **Düzeltildi (2026-12-07).**
+  - **Düzeltme:** `DecorTray.tsx`: düğme önce `confirm` ile soruyor: "Raf varsayılan düzene dönsün mü?", ne gideceğini anlatan metin (süsler ve kitap sırası sıfırlanır, tablolar raftan iner ama Tablolarım'da kalır, düzen geri gelmez), kırmızı "Sıfırla" ve "Vazgeç". Metinler `tr.ts` / `en.ts` `shelf.resetTitle` / `resetBody` / `resetAction`.
+  - **Simülatörde doğrulandı:** Rafım → kalem → "Varsayılan düzene dön": pencere açıldı. Vazgeç: süsler, kediler, nazarlıklar ve kitap sırası olduğu gibi kaldı.
+  - **Kalan:** Sıfırla gerçek hesapta denenmedi (rafı silmemek için); sıfırlama kodu değişmedi. Geri alma (undo) yok, onay onun yerine.
 
 ### Orta
 - **B6** Okudum seçince "O gün kaç sayfa okudun?" bugünün sayfası zaten girilmişken de soruluyor (çift sayım riski); toast giriş alanını örtüyor.
@@ -144,7 +147,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - Lamba durumu kalıcı değil; Sergi de her açılışta ışıklar açık başlıyor.
 - Sheet'lerde Vazgeç düğmesi yok (sadece aşağı kaydırma).
 - Oturumdan çıkış diyaloğunda "Kaydet ve çık" yok; birincil düğme "Kaydetme".
-- Raftan kaldırma toast'ında "Geri al" yok; "Varsayılan düzene dön"de onay yok (B5).
+- Raftan kaldırma toast'ında "Geri al" yok; "Varsayılan düzene dön"de onay yok (B5, düzeltildi: onay eklendi).
 - Paylaşım hazırlanırken gösterge yok (B16).
 
 **Fazla / gereksiz**

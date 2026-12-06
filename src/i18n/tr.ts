@@ -133,6 +133,9 @@ export const tr = {
     putPainting: (title: string) => `${title} tablosunu rafa koy`,
     noPaintings: 'Bir ayı her gün okuyunca o ayın tablosu burada belirir; rafına koyabilirsin.',
     resetLayout: 'Varsayılan düzene dön',
+    resetTitle: 'Raf varsayılan düzene dönsün mü?',
+    resetBody: 'Eklediğin süsler ve kitapların sırası sıfırlanır, tablolar raftan iner. Tablolar Tablolarım’da kalır; ama bu düzeni geri getiremezsin.',
+    resetAction: 'Sıfırla',
   },
 
   candle: {

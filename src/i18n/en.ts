@@ -139,6 +139,9 @@ export const en: Strings = {
     putPainting: (title) => `Put ${title} on the shelf`,
     noPaintings: 'Read every day for a month and that month’s painting appears here, ready for your shelf.',
     resetLayout: 'Back to the default layout',
+    resetTitle: 'Reset the shelf to its default layout?',
+    resetBody: 'Your decorations and the order of your books are reset, and the paintings come off the shelf. They stay in My paintings, but this layout can’t be brought back.',
+    resetAction: 'Reset',
   },
 
   candle: {
