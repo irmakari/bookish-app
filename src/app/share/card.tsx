@@ -11,6 +11,7 @@ import { type Entry, useLibrary } from '@/features/library/libraryStore';
 import { shareCard } from '@/features/share/shareImage';
 import { goBack } from '@/lib/navigation';
 import { fonts, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // One editor for every picture a reader shares from a book: a story-sized
 // card from one of a few templates (a quote, a note, their review, a piece
@@ -24,25 +25,15 @@ type Template = 'quote' | 'note' | 'review' | 'journal';
 type Look = 'book' | 'paper' | 'night' | 'kraft';
 type Face = 'serif' | 'sans' | 'hand';
 
-const TEMPLATES: { value: Template; label: string }[] = [
-  { value: 'quote', label: 'Alıntı' },
-  { value: 'note', label: 'Not' },
-  { value: 'review', label: 'İnceleme' },
-  { value: 'journal', label: 'Defter' },
-];
+const TEMPLATES: { value: Template; readonly label: string }[] = (['quote', 'note', 'review', 'journal'] as const).map((value) => ({
+  value,
+  get label() {
+    return t().shareCard.templates[value];
+  },
+}));
 
-const LOOKS: { value: Look; label: string }[] = [
-  { value: 'book', label: 'Kitabın rengi' },
-  { value: 'paper', label: 'Kâğıt' },
-  { value: 'night', label: 'Gece' },
-  { value: 'kraft', label: 'Kraft' },
-];
-
-const FACES: { value: Face; label: string }[] = [
-  { value: 'serif', label: 'Klasik' },
-  { value: 'sans', label: 'Sade' },
-  { value: 'hand', label: 'El yazısı' },
-];
+const LOOKS: Look[] = ['book', 'paper', 'night', 'kraft'];
+const FACES: Face[] = ['serif', 'sans', 'hand'];
 
 // What there is to share from this book, template by template.
 function sources(book: Book, entry: Entry | undefined, review: string | undefined) {
@@ -106,9 +97,9 @@ export default function ShareCardScreen() {
     return (
       <Screen>
         <EmptyState
-          title="Paylaşacak bir şey yok."
-          body="Bu kitaba alıntı ya da not ekleyince buradan paylaşabilirsin."
-          action={{ label: 'Geri dön', onPress: () => goBack() }}
+          title={t().shareCard.nothing}
+          body={t().shareCard.nothingBody}
+          action={{ label: t().shareCard.goBack, onPress: () => goBack() }}
         />
       </Screen>
     );
@@ -134,7 +125,7 @@ export default function ShareCardScreen() {
   const share = async () => {
     setBusy(true);
     try {
-      await shareCard(card, { title: 'Paylaş', fileName: `bookish-${book.id}-${shown}` });
+      await shareCard(card, { title: t().shareCard.share, fileName: `bookish-${book.id}-${shown}` });
     } finally {
       setBusy(false);
     }
@@ -159,7 +150,7 @@ export default function ShareCardScreen() {
         <>
           <RNText style={[styles.mark, { color: palette.ink }]}>“</RNText>
           <RNText style={{ color: palette.ink, fontFamily, fontSize: size, lineHeight: size * 1.35 }}>{quote.text}</RNText>
-          {foot(quote.page ? `s. ${quote.page}` : undefined)}
+          {foot(quote.page ? t().common.page(quote.page) : undefined)}
         </>
       );
     }
@@ -167,7 +158,7 @@ export default function ShareCardScreen() {
       const size = sized(note.text);
       return (
         <>
-          <RNText style={[styles.kicker, { color: palette.ink }]}>{note.page ? `Notum · s. ${note.page}` : 'Notum'}</RNText>
+          <RNText style={[styles.kicker, { color: palette.ink }]}>{note.page ? t().shareCard.myNoteAt(note.page) : t().shareCard.myNote}</RNText>
           <RNText style={{ color: palette.ink, fontFamily, fontSize: size, lineHeight: size * 1.35 }}>{note.text}</RNText>
           {foot()}
         </>
@@ -178,9 +169,9 @@ export default function ShareCardScreen() {
       const size = text ? sized(text) * 0.9 : 0;
       return (
         <>
-          <RNText style={[styles.kicker, { color: palette.ink }]}>{have.finished ? 'Bitirdim' : 'Okuyorum'}</RNText>
+          <RNText style={[styles.kicker, { color: palette.ink }]}>{have.finished ? t().shareCard.finished : t().shareCard.reading}</RNText>
           {have.rating ? (
-            <RNText style={[styles.stars, { color: palette.ink }]} accessibilityLabel={`${have.rating} yıldız`}>
+            <RNText style={[styles.stars, { color: palette.ink }]} accessibilityLabel={t().common.stars(have.rating)}>
               {'★'.repeat(have.rating)}
               <RNText style={styles.starsOff}>{'★'.repeat(5 - have.rating)}</RNText>
             </RNText>
@@ -197,7 +188,7 @@ export default function ShareCardScreen() {
           <View style={[styles.journal, { width: pageWidth }]}>
             <JournalPage book={book} items={journalPage.items} paper={have.journal.paper} width={pageWidth} />
           </View>
-          {foot(`defterimden, ${journalPage.index + 1}. sayfa`)}
+          {foot(t().shareCard.fromJournal(journalPage.index + 1))}
         </>
       );
     }
@@ -207,8 +198,8 @@ export default function ShareCardScreen() {
   return (
     <Screen scroll contentStyle={styles.content} edges={['top', 'bottom']}>
       <TopBar
-        left={<IconButton plain icon="close" label="Kapat" onPress={() => goBack()} />}
-        title="Paylaş"
+        left={<IconButton plain icon="close" label={t().common.close} onPress={() => goBack()} />}
+        title={t().shareCard.share}
         subtitle={book.title}
       />
 
@@ -237,48 +228,48 @@ export default function ShareCardScreen() {
       {/* Which one, when there are several. */}
       {shown === 'quote' && have.quotes.length > 1 ? (
         <Picker
-          options={have.quotes.map((q) => ({ id: q.id, label: q.page ? `s. ${q.page}` : q.text.slice(0, 18) }))}
+          options={have.quotes.map((q) => ({ id: q.id, label: q.page ? t().common.page(q.page) : q.text.slice(0, 18) }))}
           value={quote?.id}
           onChange={setQuoteId}
         />
       ) : null}
       {shown === 'note' && have.notes.length > 1 ? (
         <Picker
-          options={have.notes.map((n) => ({ id: n.id, label: n.page ? `s. ${n.page}` : n.text.slice(0, 18) }))}
+          options={have.notes.map((n) => ({ id: n.id, label: n.page ? t().common.page(n.page) : n.text.slice(0, 18) }))}
           value={note?.id}
           onChange={setNoteId}
         />
       ) : null}
       {shown === 'journal' && have.pages.length > 1 ? (
         <Picker
-          options={have.pages.map((p) => ({ id: String(p.index), label: `${p.index + 1}. sayfa` }))}
+          options={have.pages.map((p) => ({ id: String(p.index), label: t().shareCard.journalPage(p.index + 1) }))}
           value={journalPage ? String(journalPage.index) : undefined}
           onChange={(id) => setPage(Number(id))}
         />
       ) : null}
 
-      <Section title="Arka plan">
+      <Section title={t().shareCard.background}>
         <View style={styles.chips}>
           {LOOKS.map((option) => (
-            <Chip key={option.value} label={option.label} selected={look === option.value} onPress={() => setLook(option.value)} />
+            <Chip key={option} label={t().shareCard.looks[option]} selected={look === option} onPress={() => setLook(option)} />
           ))}
         </View>
       </Section>
       {shown === 'journal' ? null : (
-        <Section title="Yazı">
+        <Section title={t().shareCard.type}>
           <View style={styles.chips}>
             {FACES.map((option) => (
-              <Chip key={option.value} label={option.label} selected={face === option.value} onPress={() => setFace(option.value)} />
+              <Chip key={option} label={t().shareCard.faces[option]} selected={face === option} onPress={() => setFace(option)} />
             ))}
           </View>
         </Section>
       )}
 
-      <Button label="Görsel olarak paylaş" loading={busy} onPress={share} />
+      <Button label={t().shareCard.asImage} loading={busy} onPress={share} />
       {shown === 'quote' && quote ? (
         <Button
           variant="secondary"
-          label="Akışta paylaş"
+          label={t().shareCard.inFeed}
           onPress={() => router.replace({ pathname: '/compose', params: { kind: 'quote', bookId: book.id, quoteId: quote.id } })}
         />
       ) : null}

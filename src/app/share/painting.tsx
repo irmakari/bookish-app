@@ -8,8 +8,9 @@ import { shareCard } from '@/features/share/shareImage';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { usePaintings } from '@/features/year/paintingChoice';
 import { successFeedback } from '@/lib/haptics';
-import { inWord, upperTr } from '@/lib/turkish';
+import { upperTr } from '@/lib/turkish';
 import { fonts, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The card is a thing of its own, the same in every theme: a striped wall
 // with the painting hung on it while the month is under way, and a dark
@@ -42,7 +43,7 @@ export default function PaintingCardScreen() {
   const share = async () => {
     setBusy(true);
     try {
-      await shareCard(card, { title: 'Tabloyu paylaş', fileName: `bookish-${year}-${month + 1}` });
+      await shareCard(card, { title: t().art.share, fileName: `bookish-${year}-${month + 1}` });
       successFeedback();
     } finally {
       setBusy(false);
@@ -53,7 +54,7 @@ export default function PaintingCardScreen() {
 
   return (
     <Screen scroll contentStyle={styles.content} edges={['top', 'bottom']}>
-      <TopBar left={<IconButton plain icon="close" label="Kapat" onPress={close} />} title="Tablo kartı" />
+      <TopBar left={<IconButton plain icon="close" label={t().common.close} onPress={close} />} title={t().shareCard.paintingCard} />
 
       <View style={styles.stage}>
         <View
@@ -68,7 +69,7 @@ export default function PaintingCardScreen() {
           </View>
 
           <RNText style={[styles.eyebrow, { color: look.soft, fontSize: 11 * unit, letterSpacing: 1.6 * unit }]}>
-            {upperTr(complete ? 'Bu ay tamamlandı' : 'Ayın tablosu')}
+            {upperTr(complete ? t().shareCard.monthDone : t().art.monthsPainting)}
           </RNText>
 
           <View style={styles.hang}>
@@ -78,13 +79,13 @@ export default function PaintingCardScreen() {
               days={days.length}
               painted={painted}
               width={width * 0.74}
-              label={`${painting.title}, ${days.length} parçadan ${painted} tanesi boyandı`}
+              label={t().painting.a11y(painting.title, painted, days.length)}
             />
           </View>
 
           <View style={styles.words}>
             <RNText style={[styles.big, { color: look.ink, fontSize: 34 * unit, lineHeight: 40 * unit }]}>
-              {complete ? `${inWord(monthNames[month])} her gün okudum` : `${painted} / ${days.length} gün`}
+              {complete ? t().shareCard.everyDay(monthNames[month]) : t().shareCard.days(painted, days.length)}
             </RNText>
             <RNText style={[styles.title, { color: look.ink, fontSize: 15 * unit }]} numberOfLines={1}>
               {painting.title}
@@ -103,10 +104,10 @@ export default function PaintingCardScreen() {
 
       <Text variant="small" color="textSecondary" align="center">
         {complete
-          ? 'Ayın her günü okudun, tablo tamam. Kartta adın yazmaz, yalnızca bookish.'
-          : 'Kartta adın yazmaz, yalnızca bookish. Okudukça tablo dolar; istediğin zaman yeniden paylaşabilirsin.'}
+          ? t().shareCard.paintingDone
+          : t().shareCard.paintingNote}
       </Text>
-      <Button label="Paylaş" icon="share" loading={busy} onPress={share} />
+      <Button label={t().shareCard.share} icon="share" loading={busy} onPress={share} />
     </Screen>
   );
 }

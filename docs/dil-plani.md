@@ -31,6 +31,7 @@
 - Meydan okumalar: yeni meydan okuma (isim önerileri dahil), meydan okuma sayfası, davet, kodla katılma, profil kartı ve biten meydan okumalar.
 - Kulüp: kulüp sayfası, davet, sohbet, sayfa notları, okuma odası ("Hâlâ okuyor musun?" bildirimi dahil), kulüp kurma, koda katılma ve sıradaki kitap.
 - Kitap sayfası ve parçaları: önizleme, okuma geçmişi, durum ve tarih seçimi, ilerleme, not ve alıntı pencereleri, okuma seansı, defter, çıkartma ve kâğıt adları, okuma ruh halleri.
+- Paylaşım: alıntı, not, inceleme ve defter kartları (arka plan ve yazı seçenekleri dahil), tablo kartı ve paylaşım uyarıları.
 - Gönderi kartı, sayfa notları, kulüp kartı, tablo satırı, süs tepsisi, mum ve eski notlar kartı.
 - `timeAgo` ve telefonun kendi kurduğu hatırlatma bildirimleri. Dil değişince hatırlatmalar yeniden kuruluyor.
 
@@ -53,16 +54,15 @@ Bunlar hâlâ yalnızca Türkçe. İngilizce seçilince bu ekranlar Türkçe gö
    - `src/app/(tabs)/profile.tsx`: Özet / Koleksiyon / Listeler.
    - `src/app/onboarding.tsx` ve `src/features/onboarding/StoryScenes.tsx`.
    - `src/app/notifications.tsx` ve `src/features/notifications/inboxStore.ts`.
-2. **Paylaşım:** `share/card`, `share/painting`, `shareImage`.
-3. **Avatar ve okuma odası:** `avatar.tsx`, `features/avatar/avatar.ts`.
-4. **Yönetim ve geliştirici:** `admin.tsx`, `styleguide.tsx`, `TabPlaceholder`. Bunlar okura görünmüyor, en sona kalabilir.
-5. **`toLocaleString('tr-TR')`:** yalnızca `admin.tsx` ve başka oturumun `profile.tsx` dosyasında kaldı. Çevrilirken `locale()` ile değiştirilmeli. Kalan `toLocaleLowerCase('tr-TR')` çağrıları arama eşleştirmesi için, bilerek duruyor.
-6. **Native (sonraki native build ile):**
+2. **Avatar ve okuma odası:** `avatar.tsx`, `features/avatar/avatar.ts`.
+3. **Yönetim ve geliştirici:** `admin.tsx`, `styleguide.tsx`, `TabPlaceholder`. Bunlar okura görünmüyor, en sona kalabilir.
+4. **`toLocaleString('tr-TR')`:** yalnızca `admin.tsx` ve başka oturumun `profile.tsx` dosyasında kaldı. Çevrilirken `locale()` ile değiştirilmeli. Kalan `toLocaleLowerCase('tr-TR')` çağrıları arama eşleştirmesi için, bilerek duruyor.
+5. **Native (sonraki native build ile):**
    - `app.json` izin metinleri (kamera, fotoğraflar).
    - iOS'ta `CFBundleLocalizations` ya da `expo.locales`.
    - Widget ve canlı etkinlik metinleri (`targets/widget/*.swift`).
    - İstenirse `expo-localization`.
-7. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
+6. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
 
 Not: akıştaki "3 gün önce" gibi zamanlar, akış yüklenirken yazılıyor. Dil değişince sekmeye dönüldüğünde, akış yenilenince güncelleniyorlar.
 

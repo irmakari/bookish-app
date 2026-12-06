@@ -4,6 +4,7 @@ import { Platform, type View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { showToast } from '@/components/ui';
+import { t } from '@/i18n';
 
 // Story size: what Instagram and WhatsApp expect for a 9:16 card.
 const STORY = { width: 1080, height: 1920 };
@@ -17,7 +18,7 @@ export async function shareCard(card: RefObject<View | null>, options: { title: 
   if (Platform.OS === 'web') return shareOnWeb(card, options);
   const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile', ...(options.natural ? {} : STORY) });
   if (!(await Sharing.isAvailableAsync())) {
-    showToast('Bu cihazda paylaşım kullanılamıyor');
+    showToast(t().shareCard.unavailable);
     return;
   }
   await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: options.title, UTI: 'public.png' });
@@ -36,5 +37,5 @@ async function shareOnWeb(card: RefObject<View | null>, { title, fileName }: { t
   link.href = dataUri;
   link.download = file.name;
   link.click();
-  showToast('Görsel indirildi');
+  showToast(t().shareCard.downloaded);
 }
