@@ -5,30 +5,22 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollVie
 import { Icon, SectionHeader, Text } from '@/components/ui';
 import { everyFinish } from '@/data/stats';
 import { useLibrary } from '@/features/library/libraryStore';
-import { colors, radii, spacing, themed, withAlpha } from '@/theme';
+import { radii, spacing, themed } from '@/theme';
 
 import { Stamp } from './Stamp';
 
 const STAMP = 96;
 const GAP = spacing.md;
 const STEP = STAMP + GAP;
-// The ledge's height; the stamps stand with their feet in its back half.
-const LEDGE = 28;
-// The glass is baby blue in every theme: it is part of the picture.
-const LEDGE_BLUE = '#9CCBEB';
-// How far in from the ledge's ends the first and last stamps stand.
-const INSET = spacing.sm;
-
-// The finished books as stamps standing on a glass ledge, newest first,
-// sliding sideways a stamp at a time. The whole collection, in order, is a
-// tap away.
+// The finished books as stamps in a row, newest first, sliding sideways a
+// stamp at a time. The whole collection, in order, is a tap away.
 export function StampShelf() {
   useLibrary();
   const finished = everyFinish().reverse();
   const scroller = useRef<ScrollView>(null);
   const [offset, setOffset] = useState(0);
   const [visible, setVisible] = useState(0);
-  const contentWidth = finished.length * STEP - GAP + (spacing.screen + INSET) * 2;
+  const contentWidth = finished.length * STEP - GAP + spacing.screen * 2;
   const atStart = offset <= 1;
   const atEnd = offset + visible >= contentWidth - 1;
 
@@ -64,29 +56,22 @@ export function StampShelf() {
       />
 
       {finished.length ? (
-        <View>
-          <ScrollView
-            ref={scroller}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={STEP}
-            decelerationRate="fast"
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            onLayout={(event) => setVisible(event.nativeEvent.layout.width)}
-            style={styles.scroller}
-            contentContainerStyle={styles.content}
-          >
-            {finished.map((finish) => (
-              <Stamp key={finish.book.id} finish={finish} width={STAMP} />
-            ))}
-          </ScrollView>
-          {/* The glass ledge stays put on the page; the stamps slide along
-            behind it, their feet showing through. */}
-          <View style={styles.ledge} pointerEvents="none">
-            <View style={styles.ledgeShine} />
-          </View>
-        </View>
+        <ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={STEP}
+          decelerationRate="fast"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onLayout={(event) => setVisible(event.nativeEvent.layout.width)}
+          style={styles.scroller}
+          contentContainerStyle={styles.content}
+        >
+          {finished.map((finish) => (
+            <Stamp key={finish.book.id} finish={finish} width={STAMP} />
+          ))}
+        </ScrollView>
       ) : (
         <Text variant="small" color="textSecondary">
           İlk kitabını bitirdiğinde kapağı buraya pul olarak yapışır.
@@ -149,25 +134,8 @@ const styles = themed(() => ({
   },
   content: {
     gap: GAP,
-    // The ledge starts on the page's own left edge; the stamps a little in.
-    paddingHorizontal: spacing.screen + INSET,
-    // The stamps' feet stand in the back half of the ledge.
-    paddingBottom: LEDGE / 2,
+    // The first stamp lines up with the page's text.
+    paddingHorizontal: spacing.screen,
     alignItems: 'flex-end',
-  },
-  ledge: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: LEDGE,
-    borderRadius: 6,
-    backgroundColor: withAlpha(LEDGE_BLUE, 0.55),
-    overflow: 'hidden',
-  },
-  // The lit top face of the glass.
-  ledgeShine: {
-    height: 6,
-    backgroundColor: withAlpha(colors.surface, 0.45),
   },
 }));

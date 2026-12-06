@@ -170,7 +170,7 @@ export default function ProfileScreen() {
 
       <RatingsCard />
 
-      <Card>
+      <Card onPress={() => router.push('/goal')}>
         <CardHeader
           kicker={`${YEAR} hedefin`}
           title={`${year.finished.length} / ${GOAL} kitap`}
@@ -189,6 +189,14 @@ export default function ProfileScreen() {
             : `Yıl bitmeden ${GOAL - year.finished.length} kitap daha. Acele yok.`}
         </Text>
         {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
+        {year.finished.length ? (
+          <View style={styles.goalMore}>
+            <Text variant="label" color="accent">
+              Bitirdiğin kitaplar
+            </Text>
+            <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
+          </View>
+        ) : null}
       </Card>
 
       <ChallengesCard />
@@ -522,6 +530,11 @@ const styles = themed(() => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
+  },
+  goalMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   goalTrack: {
     height: 10,
