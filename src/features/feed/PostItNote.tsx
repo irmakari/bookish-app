@@ -7,6 +7,7 @@ import { Avatar, Text } from '@/components/ui';
 import type { Friend } from '@/data/feed';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Everything is drawn for a note this wide and scaled to the size asked for.
 const BASE = 200;
@@ -174,7 +175,7 @@ export function PostItDeck({
       <Pressable
         accessibilityRole={cycles ? 'button' : undefined}
         accessibilityLabel={`${top.text} ${top.sign}`}
-        accessibilityHint={cycles ? 'Sıradaki notu göster' : undefined}
+        accessibilityHint={cycles ? t().postitPage.nextNote : undefined}
         disabled={!cycles}
         onPress={() => {
           tapFeedback();
@@ -202,7 +203,7 @@ export function PostItDeck({
       </Pressable>
       {cycles ? (
         <Text variant="caption" color="textMuted" align="center" style={onDark && styles.onDark}>
-          {(first % count) + 1} / {count} · sıradaki için dokun
+          {t().postitPage.deck((first % count) + 1, count)}
         </Text>
       ) : null}
     </View>

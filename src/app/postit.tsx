@@ -9,8 +9,8 @@ import { isFriend, leavePostIt, person, postitColors, postitsLeftFor, useFeedSta
 import { PostItPaper } from '@/features/feed/PostItNote';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
-import { genitive } from '@/lib/turkish';
 import { colors, fonts, spacing, themed, withAlpha } from '@/theme';
+import { t } from '@/i18n';
 
 const MAX = 120;
 
@@ -30,9 +30,9 @@ export default function PostItScreen() {
 
   const changed = text.trim() !== (mine?.text ?? '') || color !== (mine?.color ?? postitColors[0]);
   const allowLeave = useConfirmLeave(changed && !!text.trim(), {
-    title: 'Not yapıştırılmadı',
-    message: 'Çıkarsan yazdığın not kaybolur.',
-    confirmLabel: 'Çık',
+    title: t().postitPage.leaveTitle,
+    message: t().postitPage.leaveBody,
+    confirmLabel: t().manual.leave,
   });
 
   // Ready to write as soon as the page is up; the web drops a focus made
@@ -46,7 +46,7 @@ export default function PostItScreen() {
     return (
       <Screen>
         <TopBar />
-        <EmptyState title="Bu raf bulunamadı" action={{ label: 'Geri dön', onPress: () => goBack() }} />
+        <EmptyState title={t().postitPage.noShelf} action={{ label: t().session.goBack, onPress: () => goBack() }} />
       </Screen>
     );
   }
@@ -58,9 +58,9 @@ export default function PostItScreen() {
       <Screen>
         <TopBar />
         <EmptyState
-          title="Post-it yalnızca arkadaşlara"
-          body={`${friend.name} ile birbirinizi takip ettiğinizde rafına post-it bırakabilirsin.`}
-          action={{ label: 'Geri dön', onPress: () => goBack() }}
+          title={t().postitPage.friendsOnly}
+          body={t().postitPage.friendsOnlyBody(friend.name)}
+          action={{ label: t().session.goBack, onPress: () => goBack() }}
         />
       </Screen>
     );
@@ -71,14 +71,14 @@ export default function PostItScreen() {
     if (!note) return;
     leavePostIt({ to: friend.id, bookId: book.id, text: note, color });
     successFeedback();
-    showToast(`Notun ${genitive(friend.name)} rafına yapıştı`);
+    showToast(t().postitPage.stuck(friend.name));
     allowLeave();
     goBack();
   };
 
   return (
     <Screen scroll contentStyle={styles.content} edges={['top', 'bottom']}>
-      <TopBar title={mine ? 'Notu değiştir' : 'Post-it bırak'} subtitle={`${genitive(friend.name)} rafına`} />
+      <TopBar title={mine ? t().postitPage.change : t().postitPage.leave} subtitle={t().postitPage.onShelf(friend.name)} />
 
       <View style={styles.book}>
         <BookCover book={book} width={44} />
@@ -97,11 +97,11 @@ export default function PostItScreen() {
           ref={input}
           value={text}
           onChangeText={setText}
-          placeholder="Bunu sen de seveceksin çünkü…"
+          placeholder={t().postitPage.placeholder}
           placeholderTextColor={withAlpha('#3B2A20', 0.45)}
           multiline
           maxLength={MAX}
-          accessibilityLabel="Not"
+          accessibilityLabel={t().postitPage.note}
           style={styles.noteInput}
         />
         <Text variant="caption" style={styles.count}>
@@ -114,7 +114,7 @@ export default function PostItScreen() {
           <Pressable
             key={option}
             accessibilityRole="button"
-            accessibilityLabel={`Not rengi ${index + 1}`}
+            accessibilityLabel={t().postitPage.colour(index + 1)}
             accessibilityState={{ selected: color === option }}
             onPress={() => setColor(option)}
             style={[styles.swatch, { backgroundColor: option, transform: [{ rotate: `${index % 2 ? 4 : -4}deg` }] }, color === option && styles.swatchOn]}
@@ -123,10 +123,10 @@ export default function PostItScreen() {
       </View>
 
       <Text variant="small" color="textSecondary" align="center">
-        Not, {genitive(friend.name)} bu kitabının üstünde durur; yalnızca ikiniz görürsünüz.
+        {t().postitPage.onlyYouTwo(friend.name)}
       </Text>
 
-      <Button label={mine ? 'Notu güncelle' : 'Yapıştır'} disabled={!text.trim()} onPress={stick} />
+      <Button label={mine ? t().postitPage.update : t().postitPage.stick} disabled={!text.trim()} onPress={stick} />
     </Screen>
   );
 }

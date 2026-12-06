@@ -25,14 +25,11 @@ import { myBooks, setPage, setRating, useLibrary } from '@/features/library/libr
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 type Kind = 'quote' | 'review' | 'update';
 
-const kinds: { value: Kind; label: string }[] = [
-  { value: 'quote', label: 'Alıntı' },
-  { value: 'review', label: 'İnceleme' },
-  { value: 'update', label: 'Okuma notu' },
-];
+const kinds: Kind[] = ['quote', 'review', 'update'];
 
 export default function ComposeScreen() {
   const params = useLocalSearchParams<{ kind?: Kind; bookId?: string; quoteId?: string }>();
@@ -51,22 +48,22 @@ export default function ComposeScreen() {
   const book = bookId ? bookById(bookId) : undefined;
 
   const pageNumber = page ? Number(page) : book?.page ?? 0;
-  const pageProblem = book && page && Number(page) > book.pages ? `Kitap ${book.pages} sayfa` : null;
+  const pageProblem = book && page && Number(page) > book.pages ? t().compose.tooManyPages(book.pages) : null;
 
   const problem = !book
-    ? 'Bir kitap seç'
+    ? t().compose.pickBook
     : kind === 'quote' && !text.trim()
-      ? 'Alıntıyı yaz'
+      ? t().compose.writeQuote
       : kind === 'review' && !rating
-        ? 'Puan ver'
+        ? t().compose.rate
         : kind === 'update' && !text.trim()
-          ? 'Ne düşündüğünü yaz'
+          ? t().compose.writeThought
           : pageProblem;
 
   // What the post will look like in friends' feeds.
   const preview: FeedItem | null = useMemo(() => {
     if (!book) return null;
-    const base = { id: 'preview', friend: me(), when: 'şimdi', likes: 0, comments: 0 };
+    const base = { id: 'preview', friend: me(), when: t().time.now, likes: 0, comments: 0 };
     if (kind === 'quote') return { ...base, kind: 'quote', book, page: pageNumber, quote: text || '…' };
     if (kind === 'review') return { ...base, kind: 'finished', book, rating: rating ?? 0, review: text };
     return { ...base, kind: 'update', book, page: pageNumber, text: text || '…' };
@@ -74,9 +71,9 @@ export default function ComposeScreen() {
 
   // Whatever was written is lost on leaving, so leaving asks first.
   const allowLeave = useConfirmLeave(text.trim() !== (startQuote?.text ?? '').trim(), {
-    title: 'Gönderi paylaşılmadı',
-    message: 'Çıkarsan yazdıkların kaybolur.',
-    confirmLabel: 'Çık',
+    title: t().compose.leaveTitle,
+    message: t().compose.leaveBody,
+    confirmLabel: t().manual.leave,
   });
 
   const share = () => {
@@ -92,7 +89,7 @@ export default function ComposeScreen() {
       if (library.entries[book.id] && pageNumber !== book.page) setPage(book.id, pageNumber);
     }
     successFeedback();
-    showToast('Paylaşıldı');
+    showToast(t().compose.shared);
     if (router.canGoBack()) router.back();
     router.navigate('/feed');
   };
@@ -100,11 +97,11 @@ export default function ComposeScreen() {
   return (
     <View style={styles.root}>
       <Screen scroll contentStyle={styles.content}>
-        <TopBar left={<BackButton onPress={() => goBack('/feed')} />} title="Gönderi paylaş" />
+        <TopBar left={<BackButton onPress={() => goBack('/feed')} />} title={t().feed.newPost} />
 
         <View style={styles.kinds}>
           {kinds.map((option) => (
-            <Chip key={option.value} label={option.label} selected={kind === option.value} onPress={() => setKind(option.value)} />
+            <Chip key={option} label={t().compose.kinds[option]} selected={kind === option} onPress={() => setKind(option)} />
           ))}
         </View>
 
@@ -125,7 +122,7 @@ export default function ComposeScreen() {
                 </Text>
               </View>
               <Text variant="label" color="textSecondary">
-                Değiştir
+                {t().compose.change}
               </Text>
             </>
           ) : (
@@ -134,7 +131,7 @@ export default function ComposeScreen() {
                 <Icon name="book" size={20} color="textMuted" />
               </View>
               <Text variant="bodyStrong" style={styles.flex}>
-                Hangi kitap?
+                {t().compose.whichBook}
               </Text>
               <Icon name="chevronRight" size={18} color="textMuted" />
             </>
@@ -148,41 +145,41 @@ export default function ComposeScreen() {
         ) : null}
 
         <TextField
-          label={kind === 'quote' ? 'Alıntı' : kind === 'review' ? 'İnceleme (isteğe bağlı)' : 'Ne düşünüyorsun?'}
+          label={kind === 'quote' ? t().compose.quote : kind === 'review' ? t().compose.review : t().compose.update}
           value={text}
           onChangeText={setText}
           placeholder={
             kind === 'quote'
-              ? 'Altını çizdiğin satır'
+              ? t().compose.quotePlaceholder
               : kind === 'review'
-                ? 'Kitap sende ne bıraktı?'
-                : 'Bu bölüm beni çok şaşırttı…'
+                ? t().compose.reviewPlaceholder
+                : t().compose.updatePlaceholder
           }
           multiline
           maxLength={kind === 'quote' ? 600 : 1500}
         />
         {kind !== 'review' ? (
           <TextField
-            label="Sayfa"
+            label={t().compose.page}
             value={page}
             onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
-            placeholder={book?.page ? String(book.page) : 'Örn. 120'}
-            hint={pageProblem ?? 'Bu kitabı okuyup bu sayfaya henüz gelmemiş olanlar önce kapalı görür, dokununca açılır'}
+            placeholder={book?.page ? String(book.page) : t().compose.pageExample}
+            hint={pageProblem ?? t().compose.pageHint}
             error={!!pageProblem}
             maxLength={5}
           />
         ) : null}
 
         {preview ? (
-          <Section title="Önizleme">
+          <Section title={t().compose.preview}>
             <View pointerEvents="none">
               <FeedCard item={preview} detail />
             </View>
           </Section>
         ) : null}
 
-        <Button label="Paylaş" disabled={!!problem} onPress={share} />
+        <Button label={t().compose.share} disabled={!!problem} onPress={share} />
         {problem ? (
           <Text variant="caption" color="textMuted" align="center">
             {problem}
@@ -214,11 +211,11 @@ function BookPicker({ visible, onClose, onPick }: { visible: boolean; onClose: (
     .sort((a, b) => order[a.status] - order[b.status]);
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Kitap seç" subtitle="Rafındaki kitaplardan">
-      <TextField value={query} onChangeText={setQuery} placeholder="Rafında ara" autoCorrect={false} />
+    <Sheet visible={visible} onClose={onClose} title={t().compose.pickTitle} subtitle={t().compose.pickSubtitle}>
+      <TextField value={query} onChangeText={setQuery} placeholder={t().compose.searchShelf} autoCorrect={false} />
       <View style={styles.pickList}>
         {books.length === 0 ? (
-          <Text color="textSecondary">Rafında bu isimde bir kitap yok.</Text>
+          <Text color="textSecondary">{t().compose.noneOnShelf}</Text>
         ) : (
           books.map((b) => (
             <Pressable

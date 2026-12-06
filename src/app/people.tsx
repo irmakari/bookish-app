@@ -15,6 +15,7 @@ import {
 } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 type Tab = 'following' | 'followers' | 'find';
 
@@ -24,7 +25,7 @@ export default function PeopleScreen() {
   // "· şu an okuyor: X", when what they are reading is known.
   const nowReading = (id: string) => {
     const book = readingNow(id, social)[0];
-    return book ? ` · şu an okuyor: ${book.title}` : '';
+    return book ? t().people.readingNow(book.title) : '';
   };
   const [tab, setTab] = useState<Tab>(params.tab ?? 'following');
   const [query, setQuery] = useState('');
@@ -71,39 +72,39 @@ export default function PeopleScreen() {
   return (
     <Screen scroll onRefresh={refresh} contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} title="Okurlar" />
+      <PageHeader style={styles.header} title={t().people.title} />
       <Tabs
         options={[
-          { value: 'following', label: `Takip ettiklerin · ${social.following.length}` },
-          { value: 'followers', label: `Takipçiler · ${social.followers.length}` },
-          { value: 'find', label: 'Bul' },
+          { value: 'following', label: t().people.following(social.following.length) },
+          { value: 'followers', label: t().people.followers(social.followers.length) },
+          { value: 'find', label: t().people.find },
         ]}
         value={tab}
         onChange={setTab}
       />
 
       {tab === 'find' ? (
-        <TextField value={query} onChangeText={setQuery} placeholder="İsim ya da kullanıcı adı" autoCapitalize="none" autoCorrect={false} />
+        <TextField value={query} onChangeText={setQuery} placeholder={t().people.searchPlaceholder} autoCapitalize="none" autoCorrect={false} />
       ) : null}
       {tab === 'find' && !query.trim() && found?.length ? (
-        <SectionHeader title="Yeni katılanlar" />
+        <SectionHeader title={t().people.newcomers} />
       ) : null}
 
       {searching ? (
         <ActivityIndicator color={colors.textSecondary} />
       ) : failed ? (
-        <EmptyState title="Okurlar yüklenemedi." body="İnternetini kontrol et." />
+        <EmptyState title={t().people.loadFailed} body={t().people.checkInternet} />
       ) : list.length === 0 ? (
         tab === 'following' ? (
-          <EmptyState title="Henüz kimseyi takip etmiyorsun." body="“Bul” sekmesinden okurlar keşfet." />
+          <EmptyState title={t().people.noFollowing} body={t().people.noFollowingBody} />
         ) : tab === 'find' ? (
           query.trim() ? (
-            <EmptyState title="Bu isimde bir okur bulunamadı." />
+            <EmptyState title={t().people.noMatch} />
           ) : (
-            <EmptyState title="Henüz başka okur yok." body="Arkadaşlarını Bookish’e davet et." />
+            <EmptyState title={t().people.noReaders} body={t().people.noReadersBody} />
           )
         ) : (
-          <EmptyState title="Henüz takipçin yok." />
+          <EmptyState title={t().people.noFollowers} />
         )
       ) : (
         <View style={styles.list}>
@@ -115,7 +116,7 @@ export default function PeopleScreen() {
                 bare
                 leading={<Avatar uri={person.avatarUri} name={person.name} size={44} />}
                 title={person.name}
-                subtitle={`@${person.handle}${followsMe(person.id) && tab !== 'followers' ? ' · seni takip ediyor' : ''}${nowReading(person.id)}`}
+                subtitle={`@${person.handle}${followsMe(person.id) && tab !== 'followers' ? t().people.followsYou : ''}${nowReading(person.id)}`}
                 onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })}
                 trailing={
                   <Pressable
@@ -123,12 +124,12 @@ export default function PeopleScreen() {
                     onPress={() => {
                       tapFeedback();
                       toggleFollow(person);
-                      showToast(following ? `${person.name} takipten çıkarıldı` : `${person.name} takip ediliyor`);
+                      showToast(following ? t().people.unfollowed(person.name) : t().people.followed(person.name));
                     }}
                     style={[styles.follow, following && styles.following]}
                   >
                     <Text variant="label" color={following ? 'text' : 'textOnAccent'}>
-                      {following ? 'Takiptesin' : followsMe(person.id) ? 'Geri takip et' : 'Takip et'}
+                      {following ? t().people.followingButton : followsMe(person.id) ? t().people.followBack : t().people.follow}
                     </Text>
                   </Pressable>
                 }

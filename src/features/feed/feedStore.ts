@@ -114,7 +114,7 @@ function write(
     ({ error }) => {
       if (!error) return;
       console.warn(`Not saved: ${label}`, error.message);
-      showToast(explain?.(error) ?? 'Kaydedilemedi. İnternetini kontrol et.');
+      showToast(explain?.(error) ?? t().social.saveFailed);
       setTimeout(refreshSocial);
     },
     () => {},
@@ -382,9 +382,9 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
       ),
     (error) =>
       error.code === '42501'
-        ? 'Post-it yalnızca karşılıklı takipleştiğin arkadaşlarının rafındaki kitaplara bırakılabilir.'
+        ? t().postitPage.friendsOnlyError
         : error.message.includes('Too many post-its')
-          ? 'Bugün yeterince post-it bıraktın. Yarın yine bırakabilirsin.'
+          ? t().postitPage.tooMany
           : undefined,
   );
 }
@@ -492,7 +492,7 @@ export function friendNotesFor(bookId: string, current: State = state): PageNote
 export function lockedNotesFor(bookId: string, current: State = state): (Locked & { friend: Friend })[] {
   return (current.locked?.[bookId] ?? [])
     .filter((note) => isFriend(note.userId, current))
-    .map((note) => ({ ...note, friend: current.people[note.userId] ?? { id: note.userId, name: 'Bir arkadaşın', handle: '' } }))
+    .map((note) => ({ ...note, friend: current.people[note.userId] ?? { id: note.userId, name: t().social.aFriend, handle: '' } }))
     .sort((a, b) => a.page - b.page);
 }
 
@@ -819,7 +819,7 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   if (scope === 'following') query = query.in('user_id', state.following);
   const { data, error } = await query;
   if (error) {
-    showToast('Daha eski gönderiler yüklenemedi. İnternetini kontrol et.');
+    showToast(t().social.olderFailed);
     return 0;
   }
   const known = new Set(state.posts.map((item) => item.id));

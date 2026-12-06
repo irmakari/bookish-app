@@ -7,6 +7,7 @@ import { blockPerson, isBlocked, unblockPerson, useFeedState } from '@/features/
 import { spacing, themed } from '@/theme';
 
 import { REASONS, type ReportKind, type ReportReason, sendReport } from './reports';
+import { t } from '@/i18n';
 
 // What the reader may do about someone else's post, comment, post-it, club
 // message or profile: report it, and block its writer. One sheet for every
@@ -14,38 +15,31 @@ import { REASONS, type ReportKind, type ReportReason, sendReport } from './repor
 
 export type SafetyTarget = { kind: ReportKind; id: string; person: Friend };
 
-const NOUN: Record<ReportKind, string> = {
-  post: 'gönderiyi',
-  comment: 'yorumu',
-  postit: "post-it'i",
-  club_message: 'mesajı',
-  profile: 'profili',
-};
 
 // Asks, then blocks. Returns whether the reader went ahead.
 export async function confirmBlock(person: Friend): Promise<boolean> {
   const go = await confirm(
-    `${person.name} engellensin mi?`,
-    'Birbirinizin gönderilerini, yorumlarını, post-itlerini, notlarını, rafını ve kulüp mesajlarını görmezsiniz. Takip iki taraftan da kalkar. Engellendiğini ona söylemeyiz.',
-    'Engelle',
+    t().safety.blockTitle(person.name),
+    t().safety.blockBody,
+    t().visit.block,
   );
   if (go) {
     blockPerson(person.id);
-    showToast(`${person.name} engellendi`);
+    showToast(t().safety.blocked(person.name));
   }
   return go;
 }
 
 export async function confirmUnblock(person: Friend): Promise<boolean> {
   const go = await confirm(
-    `${person.name} engeli kalksın mı?`,
-    'Yeniden birbirinizin paylaştıklarını görebilirsiniz. Takip kendiliğinden geri gelmez.',
-    'Engeli kaldır',
+    t().safety.unblockTitle(person.name),
+    t().safety.unblockBody,
+    t().blocked.unblock,
     false,
   );
   if (go) {
     unblockPerson(person.id);
-    showToast('Engel kaldırıldı');
+    showToast(t().safety.unblocked);
   }
   return go;
 }
@@ -84,46 +78,46 @@ export function SafetySheet({ target, onClose }: SafetySheetProps) {
     <Sheet
       visible={!!target}
       onClose={close}
-      title={sent ? 'Şikâyetin bize ulaştı' : target ? `Bu ${NOUN[target.kind]} şikâyet et` : undefined}
-      subtitle={sent ? 'Bakıp gerekirse kaldıracağız. Teşekkürler.' : 'Kimin şikâyet ettiğini kimseye söylemeyiz.'}
+      title={sent ? t().safety.sent : target ? t().safety.reportTitle(t().safety.nouns[target.kind]) : undefined}
+      subtitle={sent ? t().safety.sentBody : t().safety.anonymous}
     >
       {target && sent ? (
         <View style={styles.body}>
           {blocked ? null : (
             <Button
               variant="secondary"
-              label={`${target.person.name} kişisini de engelle`}
+              label={t().safety.blockToo(target.person.name)}
               onPress={async () => {
                 if (await confirmBlock(target.person)) close();
               }}
             />
           )}
-          <Button label="Tamam" onPress={close} />
+          <Button label={t().common.ok} onPress={close} />
         </View>
       ) : target ? (
         <View style={styles.body}>
           <ListGroup>
             {REASONS.map((option) => (
               <ListRow
-                key={option.value}
-                title={option.label}
-                selected={reason === option.value}
+                key={option}
+                title={t().safety.reasons[option]}
+                selected={reason === option}
                 chevron={false}
-                onPress={() => setReason(option.value)}
+                onPress={() => setReason(option)}
               />
             ))}
           </ListGroup>
           <TextField
-            label="Eklemek istediğin (isteğe bağlı)"
+            label={t().safety.details}
             value={details}
             onChangeText={setDetails}
             maxLength={500}
             multiline
           />
-          <Button label="Şikâyet et" disabled={!reason} loading={sending} onPress={send} />
+          <Button label={t().safety.report} disabled={!reason} loading={sending} onPress={send} />
           {target.kind !== 'profile' && !blocked ? (
             <Text variant="caption" color="textMuted" align="center">
-              Yalnızca görmek istemiyorsan {target.person.name} kişisini engelleyebilirsin.
+              {t().safety.justBlock(target.person.name)}
             </Text>
           ) : null}
         </View>

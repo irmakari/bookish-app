@@ -1,5 +1,6 @@
 import { showToast } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/i18n';
 
 // Reporting a post, a comment, a post-it, a club message or a reader. The
 // report goes to the admins (the admin screen's Şikâyetler tab), who can
@@ -9,12 +10,7 @@ import { supabase } from '@/lib/supabase';
 export type ReportKind = 'post' | 'comment' | 'postit' | 'club_message' | 'profile';
 export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'other';
 
-export const REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'spam', label: 'Spam ya da reklam' },
-  { value: 'harassment', label: 'Taciz ya da zorbalık' },
-  { value: 'inappropriate', label: 'Uygunsuz ya da rahatsız edici' },
-  { value: 'other', label: 'Başka bir şey' },
-];
+export const REASONS: ReportReason[] = ['spam', 'harassment', 'inappropriate', 'other'];
 
 export async function sendReport(kind: ReportKind, targetId: string, reason: ReportReason, details: string) {
   const { error } = await supabase
@@ -24,10 +20,10 @@ export async function sendReport(kind: ReportKind, targetId: string, reason: Rep
   console.warn('Report not sent', error.message);
   showToast(
     error.message.includes('Too many reports')
-      ? 'Bugün yeterince şikâyet gönderdin. Yarın yine gönderebilirsin.'
+      ? t().safety.tooMany
       : error.message.includes('Nothing to report')
-        ? 'Bu içerik artık yok.'
-        : 'Gönderilemedi. İnternetini kontrol et.',
+        ? t().safety.goneContent
+        : t().safety.sendFailed,
   );
   return false;
 }

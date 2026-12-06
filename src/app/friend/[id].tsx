@@ -34,8 +34,8 @@ import { BookCover } from '@/features/book/BookCover';
 import { ListLedge } from '@/features/lists/ListLedge';
 import { listsOf, refreshListsOf, useLists } from '@/features/lists/listStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
-import { genitive } from '@/lib/turkish';
 import { colors, fonts, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 export default function FriendShelfScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -76,8 +76,8 @@ export default function FriendShelfScreen() {
           <ActivityIndicator color={colors.textSecondary} />
         ) : (
           <EmptyState
-            title={failed ? 'Raf yüklenemedi.' : 'Bu raf bulunamadı.'}
-            body={failed ? 'İnternetini kontrol et.' : undefined}
+            title={failed ? t().visit.loadFailed : t().visit.notFound}
+            body={failed ? t().people.checkInternet : undefined}
           />
         )}
       </Screen>
@@ -94,19 +94,19 @@ export default function FriendShelfScreen() {
       <Screen scroll contentStyle={styles.content}>
         <View style={styles.topRow}>
           <BackButton />
-          <IconButton plain icon="more" label="Seçenekler" onPress={() => setMenu(true)} />
+          <IconButton plain icon="more" label={t().visit.options} onPress={() => setMenu(true)} />
         </View>
         <View style={styles.header}>
           <Avatar uri={friend.avatarUri} name={friend.name} size={64} />
           <View style={styles.headerText}>
             <Text variant="eyebrow" color="textSecondary">
-              Raf ziyareti
+              {t().visit.eyebrow}
             </Text>
-            <Text variant="title">{genitive(friend.name)} rafı</Text>
+            <Text variant="title">{t().visit.title(friend.name)}</Text>
             <Text variant="small" color="textSecondary">
               @{friend.handle}
-              {shelf.visible ? ` · ${shelf.books} kitap` : ''} · {followers} takipçi
-              {followsMe(friend.id) ? ' · seni takip ediyor' : ''}
+              {t().visit.stats(shelf.visible ? shelf.books : null, followers)}
+              {followsMe(friend.id) ? t().people.followsYou : ''}
             </Text>
           </View>
         </View>
@@ -115,26 +115,26 @@ export default function FriendShelfScreen() {
           <Card style={styles.closed}>
             <Icon name="block" size={22} color="textSecondary" />
             <Text variant="subheading" align="center">
-              {friend.name} kişisini engelledin
+              {t().visit.youBlocked(friend.name)}
             </Text>
             <Text variant="small" color="textSecondary" align="center">
-              Birbirinizin paylaştıklarını görmüyorsunuz.
+              {t().visit.youBlockedBody}
             </Text>
-            <Button variant="secondary" label="Engeli kaldır" onPress={() => void confirmUnblock(friend)} />
+            <Button variant="secondary" label={t().blocked.unblock} onPress={() => void confirmUnblock(friend)} />
           </Card>
         ) : (
           <Button
             variant={following ? 'secondary' : 'primary'}
-            label={following ? 'Takiptesin' : 'Takip et'}
+            label={following ? t().people.followingButton : t().people.follow}
             onPress={() => {
               toggleFollow(friend);
-              showSimpleToast(following ? `${friend.name} takipten çıkarıldı` : `${friend.name} takip ediliyor`);
+              showSimpleToast(following ? t().people.unfollowed(friend.name) : t().people.followed(friend.name));
             }}
           />
         )}
 
         {!blocked && shelf.reading.length ? (
-          <Section title="Şu an okuyor" style={styles.readingList}>
+          <Section title={t().visit.readingNow} style={styles.readingList}>
             {shelf.reading.map((book) => (
               <Pressable
                 key={book.id}
@@ -161,26 +161,26 @@ export default function FriendShelfScreen() {
             <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
             <Text variant="small" color="textSecondary" align="center">
               {isFriend(friend.id, social)
-                ? 'Bir kitaba dokun; içine bak, beğendiysen post-it bırak.'
-                : 'Bir kitaba dokun; içine bak. Post-it’i birbirinizi takip edince bırakabilirsin.'}
+                ? t().visit.tapFriend
+                : t().visit.tapOther}
             </Text>
           </>
         ) : (
           <Card style={styles.closed}>
             <Icon name="lock" size={22} color="textSecondary" />
             <Text variant="subheading" align="center">
-              {shelf.visibility === 'friends' ? 'Bu raf arkadaşlara açık' : 'Bu raf gizli'}
+              {shelf.visibility === 'friends' ? t().visit.friendsShelf : t().visit.hiddenShelf}
             </Text>
             <Text variant="small" color="textSecondary" align="center">
               {shelf.visibility === 'friends'
-                ? `${friend.name} rafını yalnızca karşılıklı takipleştiği kişilere gösteriyor. Birbirinizi takip ettiğinizde görebilirsin.`
-                : `${friend.name} rafını yalnızca kendisine saklıyor.`}
+                ? t().visit.friendsShelfBody(friend.name)
+                : t().visit.hiddenShelfBody(friend.name)}
             </Text>
           </Card>
         )}
 
         {!blocked && lists.length ? (
-          <Section title="Listeleri" style={styles.lists}>
+          <Section title={t().visit.lists} style={styles.lists}>
             {lists.map((list) => (
               <ListLedge key={list.id} list={list} showVisibility={false} />
             ))}
@@ -188,7 +188,7 @@ export default function FriendShelfScreen() {
         ) : null}
 
         {left.length ? (
-          <Section title="Bıraktığın notlar">
+          <Section title={t().visit.yourNotes}>
             {left.map((note) => (
               <View key={note.id} style={[styles.leftNote, { backgroundColor: note.color }]}>
                 <RNText style={styles.leftText}>{note.text}</RNText>
@@ -211,7 +211,7 @@ export default function FriendShelfScreen() {
         <ListGroup>
           <ListRow
             leading="flag"
-            title="Şikâyet et"
+            title={t().visit.report}
             chevron={false}
             onPress={() => {
               setReportNext({ kind: 'profile', id: friend.id, person: friend });
@@ -220,7 +220,7 @@ export default function FriendShelfScreen() {
           />
           <ListRow
             leading="block"
-            title={blocked ? 'Engeli kaldır' : 'Engelle'}
+            title={blocked ? t().blocked.unblock : t().visit.block}
             danger={!blocked}
             chevron={false}
             onPress={() => {

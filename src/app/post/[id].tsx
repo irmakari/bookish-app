@@ -12,6 +12,7 @@ import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
+import { t } from '@/i18n';
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,9 +35,9 @@ export default function PostScreen() {
         <View style={styles.gone}>
           <BackButton />
           <EmptyState
-            title="Bu gönderi artık yok"
-            body="Silinmiş ya da gizlenmiş olabilir."
-            action={{ label: 'Akışa dön', onPress: () => router.navigate('/feed') }}
+            title={t().comments.gone}
+            body={t().comments.goneBody}
+            action={{ label: t().comments.backToFeed, onPress: () => router.navigate('/feed') }}
           />
         </View>
       </View>
@@ -66,9 +67,9 @@ export default function PostScreen() {
       >
         <BackButton />
         <FeedCard item={post} detail />
-        <SectionHeader title={comments.length ? `${comments.length} yorum` : 'Henüz yorum yok'} />
+        <SectionHeader title={comments.length ? t().comments.count(comments.length) : t().comments.none} />
         {comments.length === 0 ? (
-          <Text color="textSecondary">İlk yorumu sen yaz.</Text>
+          <Text color="textSecondary">{t().comments.first}</Text>
         ) : (
           comments.map((comment) => {
             const mine = isMe(comment.friend.id);
@@ -76,11 +77,11 @@ export default function PostScreen() {
               <Pressable
                 key={comment.id}
                 accessibilityRole="button"
-                accessibilityHint={mine ? 'Basılı tutarak sil' : 'Basılı tutarak şikâyet et ya da engelle'}
+                accessibilityHint={mine ? t().club.holdToDelete : t().comments.holdToReport}
                 onLongPress={
                   mine
                     ? async () => {
-                        if (await confirm('Yorum silinsin mi?', comment.text, 'Sil')) deleteComment(post.id, comment.id);
+                        if (await confirm(t().comments.deleteTitle, comment.text, t().common.delete)) deleteComment(post.id, comment.id);
                       }
                     : () => setMenuFor(comment)
                 }
@@ -89,7 +90,7 @@ export default function PostScreen() {
                 <Avatar uri={comment.friend.avatarUri} name={comment.friend.name} size={32} />
                 <View style={styles.commentBody}>
                   <View style={styles.commentHead}>
-                    <Text variant="label">{mine ? 'Sen' : comment.friend.name}</Text>
+                    <Text variant="label">{mine ? t().common.you : comment.friend.name}</Text>
                     <Text variant="caption" color="textMuted">
                       {comment.when}
                     </Text>
@@ -99,12 +100,12 @@ export default function PostScreen() {
                     <Pressable
                       accessibilityRole="button"
                       onPress={async () => {
-                        if (await confirm('Yorum silinsin mi?', comment.text, 'Sil')) deleteComment(post.id, comment.id);
+                        if (await confirm(t().comments.deleteTitle, comment.text, t().common.delete)) deleteComment(post.id, comment.id);
                       }}
                       hitSlop={6}
                     >
                       <Text variant="caption" color="textMuted">
-                        Sil
+                        {t().common.delete}
                       </Text>
                     </Pressable>
                   ) : null}
@@ -122,13 +123,13 @@ export default function PostScreen() {
           if (reportNext) setReporting(reportNext);
           setReportNext(null);
         }}
-        title={menuFor ? `${menuFor.friend.name} yorumu` : undefined}
+        title={menuFor ? t().comments.menuTitle(menuFor.friend.name) : undefined}
       >
         {menuFor ? (
           <ListGroup>
             <ListRow
               leading="flag"
-              title="Yorumu şikâyet et"
+              title={t().comments.report}
               chevron={false}
               onPress={() => {
                 setReportNext({ kind: 'comment', id: menuFor.id, person: menuFor.friend });
@@ -137,7 +138,7 @@ export default function PostScreen() {
             />
             <ListRow
               leading="block"
-              title={`${menuFor.friend.name} kişisini engelle`}
+              title={t().chat.block(menuFor.friend.name)}
               danger
               chevron={false}
               onPress={() => {
@@ -157,7 +158,7 @@ export default function PostScreen() {
           ref={inputRef}
           value={text}
           onChangeText={onChangeText}
-          placeholder="Yorum yaz…"
+          placeholder={t().comments.placeholder}
           placeholderTextColor={colors.placeholder}
           style={styles.input}
           multiline
@@ -169,7 +170,7 @@ export default function PostScreen() {
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Gönder"
+          accessibilityLabel={t().club.send}
           disabled={!text.trim()}
           onPress={send}
           style={[styles.send, !text.trim() && styles.sendOff]}
