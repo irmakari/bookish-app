@@ -1,3 +1,5 @@
+import { localized } from '@/i18n';
+
 // Mock catalogue for the prototype. Spine colours stand in for the colour
 // that will later be taken from each cover photo.
 
@@ -495,21 +497,9 @@ export function baseBook(id: string): Book | undefined {
   return catalogue.find((book) => book.id === id);
 }
 
-export const statusLabel: Record<BookStatus, string> = {
-  reading: 'Okuyorum',
-  tbr: 'Okuyacağım',
-  read: 'Okudum',
-  dnf: 'Yarım bıraktım',
-  none: 'Rafında değil',
-};
+export const statusLabel: Record<BookStatus, string> = localized((strings) => strings.status);
 
-export const moodLabel: Record<Mood, string> = {
-  huzunlu: 'Hüzünlü',
-  merak: 'Merak uyandıran',
-  hafif: 'Hafif',
-  yogun: 'Yoğun',
-  komik: 'Komik',
-};
+export const moodLabel: Record<Mood, string> = localized((strings) => strings.moods);
 
 // A to-read book untouched this long starts gathering dust.
 export const DUST_AFTER_DAYS = 60;

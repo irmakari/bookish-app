@@ -4,6 +4,7 @@ import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { colors } from '@/theme';
 
 import { CAT_WIDTH, ShelfCat, ShelfTabby, TABBY_WIDTH } from './ShelfCat';
+import { localized } from '@/i18n';
 
 // The things people keep between their books. Drawn flat and warm, so they
 // sit with the spines instead of competing with them.
@@ -60,25 +61,7 @@ const decorHeight: Record<Exclude<DecorKind, 'cat' | 'tabby' | 'ginger' | 'black
   nazar: 78,
 };
 
-export const decorLabel: Record<DecorKind, string> = {
-  plant: 'Saksı bitkisi',
-  globe: 'Küre',
-  candle: 'Mum',
-  cat: 'Beyaz kedi',
-  tabby: 'Tekir kedi',
-  ginger: 'Sarman',
-  blackcat: 'Siyah kedi',
-  tuxedo: 'Smokin kedi',
-  mug: 'Kupa',
-  frame: 'Çerçeve',
-  coffee: 'Türk kahvesi',
-  hourglass: 'Kum saati',
-  inkwell: 'Hokka ve kalem',
-  glasses: 'Gözlük',
-  snowglobe: 'Kar küresi',
-  ivy: 'Sarmaşık',
-  nazar: 'Nazar boncuğu',
-};
+export const decorLabel: Record<DecorKind, string> = localized((strings) => strings.decor);
 
 // Whether a thing hangs from the board above instead of standing on the shelf.
 export function hangs(kind: DecorKind): boolean {

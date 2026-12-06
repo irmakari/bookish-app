@@ -4,6 +4,7 @@ import { tapFeedback } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
 import { Icon } from './Icon';
+import { t } from '@/i18n';
 
 type StarRatingProps = {
   value: number | undefined;
@@ -24,7 +25,7 @@ export function StarRating({ value = 0, onChange, size = 28 }: StarRatingProps) 
           <Pressable
             key={star}
             accessibilityRole="button"
-            accessibilityLabel={`${star} yıldız`}
+            accessibilityLabel={t().common.stars(star)}
             accessibilityState={{ selected: filled }}
             hitSlop={4}
             onPress={() => {

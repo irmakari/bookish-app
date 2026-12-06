@@ -4,6 +4,7 @@ import { InputAccessoryView, Keyboard, Platform, Pressable, TextInput, type Text
 import { colors, fonts, radii, sizes, spacing, themed } from '@/theme';
 
 import { Text } from './Text';
+import { t } from '@/i18n';
 
 type TextFieldProps = TextInputProps & {
   label?: string;
@@ -50,12 +51,12 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           <View style={styles.accessory}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Klavyeyi kapat"
+              accessibilityLabel={t().common.hideKeyboard}
               onPress={() => Keyboard.dismiss()}
               hitSlop={spacing.sm}
             >
               <Text variant="label" color="accent">
-                Bitti
+                {t().common.done}
               </Text>
             </Pressable>
           </View>

@@ -15,6 +15,7 @@ import { useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { Text } from './Text';
+import { t } from '@/i18n';
 
 type SheetProps = {
   visible: boolean;
@@ -109,7 +110,7 @@ export function Sheet({ visible, onClose, title, subtitle, onHidden, children }:
       <GestureHandlerRootView style={styles.fill}>
         <Animated.View pointerEvents="none" style={[styles.scrim, dim]} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-          <Pressable accessibilityLabel="Kapat" style={styles.tapOut} onPress={onClose} />
+          <Pressable accessibilityLabel={t().common.close} style={styles.tapOut} onPress={onClose} />
           <Animated.View style={[styles.sheet, { paddingBottom: bottom }, follow]}>
             <GestureDetector gesture={pull}>
               <View style={styles.handle}>

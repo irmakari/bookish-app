@@ -5,6 +5,7 @@ import { successFeedback } from '@/lib/haptics';
 import { spacing, themed } from '@/theme';
 
 import { legacyNotes, settleLegacyNotes, useLibrary } from './libraryStore';
+import { t } from '@/i18n';
 
 // Asked once, of readers whose notes were written before notes became
 // private by default: should friends keep reading them? Gone once answered,
@@ -18,23 +19,21 @@ export function LegacyNotesCard() {
   const answer = (share: boolean) => {
     settleLegacyNotes(share);
     successFeedback();
-    showToast(share ? 'Eski notların arkadaşlarınla paylaşılıyor' : 'Eski notların yalnızca sende');
+    showToast(share ? t().legacyNotes.shared : t().legacyNotes.kept);
   };
 
   return (
     <Card style={styles.card}>
       <Text variant="eyebrow" color="textSecondary">
-        Not gizliliği
+        {t().legacyNotes.eyebrow}
       </Text>
-      <Text variant="heading">Eski notların ne olsun?</Text>
+      <Text variant="heading">{t().legacyNotes.title}</Text>
       <Text variant="small" color="textSecondary">
-        {count === 1 ? 'Yazdığın bir not' : `Yazdığın ${count} not`} şimdiye kadar takip edenlerine açıktı. Yeni notlar
-        artık yalnızca sende başlıyor; istersen her notu ayrı ayrı paylaşırsın. Paylaşılan notları yalnızca karşılıklı
-        takipleştiğin arkadaşların, o sayfaya geldiklerinde görür.
+        {t().legacyNotes.body(count)}
       </Text>
       <View style={styles.actions}>
-        <Button label="Arkadaşlarımla paylaşmaya devam et" onPress={() => answer(true)} />
-        <Button variant="secondary" label="Gizli tut" onPress={() => answer(false)} />
+        <Button label={t().legacyNotes.share} onPress={() => answer(true)} />
+        <Button variant="secondary" label={t().legacyNotes.keep} onPress={() => answer(false)} />
       </View>
     </Card>
   );

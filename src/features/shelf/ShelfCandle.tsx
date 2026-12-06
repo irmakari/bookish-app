@@ -16,6 +16,7 @@ import { showToast } from '@/components/ui';
 import { useAwake } from '@/lib/awake';
 import { tapFeedback } from '@/lib/haptics';
 import { colors } from '@/theme';
+import { t } from '@/i18n';
 
 const W = 30;
 const H = 62;
@@ -80,7 +81,7 @@ export function ShelfCandle({ streak, litToday }: ShelfCandleProps) {
     <View
       accessible
       accessibilityRole="button"
-      accessibilityLabel={litToday ? `Okuma mumu, ${streak} gündür yanıyor` : 'Okuma mumu, sönük'}
+      accessibilityLabel={litToday ? t().candle.label(streak) : t().candle.labelOut}
       onAccessibilityTap={explain}
       style={styles.root}
     >
@@ -144,10 +145,10 @@ const styles = StyleSheet.create({
 export function explainCandle(streak: number, litToday: boolean) {
   tapFeedback();
   if (litToday) {
-    showToast(streak > 1 ? `Mumun ${streak} gündür yanıyor` : 'Mumun bugün yandı');
+    showToast(streak > 1 ? t().candle.litFor(streak) : t().candle.litToday);
   } else if (streak > 0) {
-    showToast(`${streak} günlük mumun bekliyor. Bugün bir sayfa oku, sönmesin`);
+    showToast(t().candle.waiting(streak));
   } else {
-    showToast('Mum söndü. Bir sayfa okuyunca yeniden yanar');
+    showToast(t().candle.out);
   }
 }

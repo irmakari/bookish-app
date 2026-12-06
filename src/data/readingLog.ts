@@ -3,6 +3,7 @@ import { libraryState, myBooks } from '@/features/library/libraryStore';
 import { currentDay, onDayChange } from '@/lib/today';
 
 import { type Book, bookById } from './books';
+import { localized } from '@/i18n';
 
 // The reader's reading activity: every screen that shows a day, a streak, a
 // candle, a calendar or a painting reads it from here, so they all agree.
@@ -208,23 +209,10 @@ export function readingCandle(): Candle {
 
 // --- Months and weeks --------------------------------------------------------
 
-export const monthNames = [
-  'Ocak',
-  'Şubat',
-  'Mart',
-  'Nisan',
-  'Mayıs',
-  'Haziran',
-  'Temmuz',
-  'Ağustos',
-  'Eylül',
-  'Ekim',
-  'Kasım',
-  'Aralık',
-];
-
-export const weekdayInitials = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
-export const weekdayNames = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+// In the reader's language, read whenever they are used.
+export const monthNames: string[] = localized((strings) => strings.months);
+export const weekdayInitials: string[] = localized((strings) => strings.weekdayInitials);
+export const weekdayNames: string[] = localized((strings) => strings.weekdays);
 
 // "16 Mart", as written under a polaroid.
 export function shortDate(date: string): string {

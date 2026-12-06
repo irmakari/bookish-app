@@ -1,3 +1,5 @@
+import { currentLanguage } from '@/i18n/language';
+
 // Turkish suffixes follow the word's last vowel. Only what the app needs.
 
 const BACK = 'aıou';
@@ -21,8 +23,10 @@ export function genitive(name: string): string {
 // Names that are not Turkish keep their own capitals: Bookish, not Bookİsh.
 const NOT_TURKISH: [RegExp, string][] = [[/BOOKİSH/g, 'BOOKISH'], [/LİBRİS/g, 'LIBRIS']];
 
+// In English, plain capitals: i → I.
 export function upperTr<T>(node: T): T {
   if (typeof node === 'string') {
+    if (currentLanguage() !== 'tr') return node.toLocaleUpperCase('en') as T;
     return NOT_TURKISH.reduce((text, [from, to]) => text.replace(from, to), node.toLocaleUpperCase('tr-TR')) as T;
   }
   if (Array.isArray(node)) return node.map((child) => upperTr(child)) as T;

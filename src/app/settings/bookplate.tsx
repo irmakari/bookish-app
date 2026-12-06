@@ -11,6 +11,7 @@ import { updateProfile, useProfile } from '@/features/profile/profileStore';
 import { tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The ex libris editor: the reader's label on the inside of a book's cover,
 // changing as they choose a style, what it says and an ornament. The same
@@ -41,7 +42,7 @@ export default function BookplateScreen() {
     <Screen padded={false} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <BackButton />
-        <PageHeader title="Ex libris" subtitle="Kitaplarının kapağının içindeki etiket. Arkadaşların da rafındaki kitaplarda görür." />
+        <PageHeader title="Ex libris" subtitle={t().bookplate.subtitle} />
         {book ? (
           <View style={styles.stage}>
             <TitlePage book={book} width={pageWidth} preview={draft} />
@@ -50,7 +51,7 @@ export default function BookplateScreen() {
 
         <View style={styles.row}>
           <Text variant="label" color="textSecondary">
-            Stil
+            {t().bookplate.style}
           </Text>
           <View style={styles.chips}>
             {STYLES.map((option) => (
@@ -61,7 +62,7 @@ export default function BookplateScreen() {
 
         <View style={styles.row}>
           <Text variant="label" color="textSecondary">
-            Etikette yazan
+            {t().bookplate.onLabel}
           </Text>
           <View style={styles.chips}>
             {NAMES.map((option) => (
@@ -75,14 +76,14 @@ export default function BookplateScreen() {
           </View>
           {draft.name === 'handle' && !profile.handle ? (
             <Text variant="caption" color="textMuted">
-              Henüz bir kullanıcı adın yok; etikette adın yazar.
+              {t().bookplate.noHandle}
             </Text>
           ) : null}
         </View>
 
         <View style={styles.row}>
           <Text variant="label" color="textSecondary">
-            Süs
+            {t().bookplate.ornament}
           </Text>
           <View style={styles.ornaments}>
             {ORNAMENTS.map((option) => {
@@ -98,7 +99,7 @@ export default function BookplateScreen() {
                 >
                   {option.value === 'none' ? (
                     <Text variant="caption" color="textSecondary">
-                      Yok
+                      {t().common.none}
                     </Text>
                   ) : (
                     <Ornament kind={option.value} size={24} color={colors.text} />
@@ -111,11 +112,11 @@ export default function BookplateScreen() {
       </ScrollView>
       <View style={styles.footer}>
         <Button
-          label="Kaydet"
+          label={t().common.save}
           disabled={!changed}
           onPress={() => {
             updateProfile({ bookplate: draft });
-            showToast('Ex librisin kaydedildi');
+            showToast(t().bookplate.saved);
             goBack('/settings');
           }}
         />

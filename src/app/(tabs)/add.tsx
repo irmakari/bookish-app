@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { type IconName, ListRow, PageHeader, Screen, SectionHeader } from '@/components/ui';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { colors, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 type Way = { icon: IconName; title: string; detail: string; onPress: () => void };
 
@@ -17,35 +18,36 @@ async function coverPhoto(camera: boolean) {
 // A tab like the shelf and the feed: each way opens on top of this list, so
 // going back from it returns here.
 export default function AddScreen() {
+  const s = t().add;
   const books: Way[] = [
     {
       icon: 'search',
-      title: 'Ara',
-      detail: 'Kitap adı ya da yazarla bul',
+      title: s.search,
+      detail: s.searchDetail,
       onPress: () => router.push('/add/search'),
     },
     {
       icon: 'barcode',
-      title: 'Barkod tara',
-      detail: 'Arka kapaktaki ISBN ile saniyeler içinde',
+      title: s.scan,
+      detail: s.scanDetail,
       onPress: () => router.push('/add/scan'),
     },
     {
       icon: 'camera',
-      title: 'Kapağın fotoğrafını çek',
-      detail: 'Kendi baskının kapağıyla rafına ekle',
+      title: s.photo,
+      detail: s.photoDetail,
       onPress: () => coverPhoto(true),
     },
     {
       icon: 'photo',
-      title: 'Galeriden kapak seç',
-      detail: 'Daha önce çektiğin bir kapak fotoğrafı',
+      title: s.gallery,
+      detail: s.galleryDetail,
       onPress: () => coverPhoto(false),
     },
     {
       icon: 'edit',
-      title: 'Elle ekle',
-      detail: 'Katalogda olmayan bir kitap',
+      title: s.manual,
+      detail: s.manualDetail,
       onPress: () => router.push('/add/manual'),
     },
   ];
@@ -53,23 +55,23 @@ export default function AddScreen() {
   const more: Way[] = [
     {
       icon: 'quote',
-      title: 'Alıntı ekle',
-      detail: 'Okuduğun bir kitaptan altını çizdiğin satır',
+      title: s.quote,
+      detail: s.quoteDetail,
       onPress: () => router.push('/add/quote'),
     },
     {
       icon: 'feed',
-      title: 'Gönderi paylaş',
-      detail: 'Arkadaşlarının akışına bir inceleme ya da not',
+      title: s.post,
+      detail: s.postDetail,
       onPress: () => router.push('/compose'),
     },
   ];
 
   return (
     <Screen scroll contentStyle={styles.content}>
-      <PageHeader eyebrow="Rafına ekle" title="Yeni kitap" />
+      <PageHeader eyebrow={s.eyebrow} title={s.title} />
       <List ways={books} />
-      <SectionHeader title="Ya da" />
+      <SectionHeader title={s.or} />
       <List ways={more} />
     </Screen>
   );

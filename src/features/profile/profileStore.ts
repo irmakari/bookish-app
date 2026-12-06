@@ -5,6 +5,7 @@ import { showToast } from '@/components/ui';
 import { type Bookplate, bookplateFrom, DEFAULT_BOOKPLATE } from '@/features/bookplate/bookplate';
 import { isLocal, uploadPicture } from '@/features/library/libraryStore';
 import { supabase } from '@/lib/supabase';
+import { currentLanguage, t, useLanguage } from '@/i18n';
 
 // Who can see the reader's shelf: everyone signed in, friends (people who
 // follow each other) or only the reader.
@@ -137,7 +138,7 @@ function uploadAvatar(owner: string, uri: string) {
     })
     .catch((error: Error) => {
       console.warn('Avatar not saved', error.message);
-      showToast('Profil fotoğrafı kaydedilemedi. İnternetini kontrol et.');
+      showToast(t().editProfile.photoNotSaved);
     })
     .finally(() => {
       if (uploading === uri) uploading = null;
@@ -160,7 +161,7 @@ export function updateProfile(change: Partial<Profile>) {
     supabase.from('profiles').update(row).eq('id', owner).then(({ error }) => {
       if (error) {
         console.warn('Profile not saved', error.message);
-        showToast('Değişiklik kaydedilemedi. İnternetini kontrol et.');
+        showToast(t().editProfile.changeNotSaved);
       }
     });
   }
@@ -172,7 +173,7 @@ export function updateProfile(change: Partial<Profile>) {
 // reason comes back; null means saved. A new photo goes up afterwards.
 export async function saveProfile(change: Partial<Profile>): Promise<string | null> {
   const owner = profile.id;
-  if (!owner) return 'Profilin henüz yüklenmedi. Biraz sonra tekrar dene.';
+  if (!owner) return t().editProfile.notLoaded;
   const photoChanged = 'avatarUri' in change && change.avatarUri !== profile.avatarUri;
   const row = toRow(change);
   if (photoChanged && !change.avatarUri) row.avatar_path = null;
@@ -180,8 +181,8 @@ export async function saveProfile(change: Partial<Profile>): Promise<string | nu
     const { error } = await supabase.from('profiles').update(row).eq('id', owner);
     if (error) {
       // Taken by someone else since the check.
-      if (error.code === '23505') return `@${change.handle} alınmış`;
-      return 'Profilin kaydedilemedi. İnternetini kontrol et.';
+      if (error.code === '23505') return t().editProfile.handleTaken(change.handle ?? '');
+      return t().editProfile.notSaved;
     }
   }
   if (profile.id !== owner) return null;
@@ -193,10 +194,34 @@ export async function saveProfile(change: Partial<Profile>): Promise<string | nu
 
 // Swaps the profile for the signed-in reader's: the device's copy first,
 // then the account's. Signed out, the profile is empty.
+// The reader's language as the server holds it, for the texts it writes
+// (pushes, the inbox). Null until read, and while the column is not in the
+// database yet (docs/taslak/dil.sql): then nothing is sent.
+let serverLanguage: string | null = null;
+
+function sendLanguage(userId: string) {
+  const language = currentLanguage();
+  if (!serverLanguage || serverLanguage === language) return;
+  serverLanguage = language;
+  void supabase
+    .from('profiles')
+    .update({ language })
+    .eq('id', userId)
+    .then(({ error }) => {
+      if (error) serverLanguage = null;
+    });
+}
+
 export function useServerProfile(userId: string | null) {
+  const language = useLanguage();
+  useEffect(() => {
+    if (userId) sendLanguage(userId);
+  }, [userId, language]);
+
   useEffect(() => {
     if (!userId) {
       profile = initial;
+      serverLanguage = null;
       listeners.forEach((listener) => listener());
       return;
     }
@@ -237,6 +262,8 @@ export function useServerProfile(userId: string | null) {
         };
         save();
         if (waiting) uploadAvatar(userId, waiting);
+        serverLanguage = typeof data.language === 'string' ? data.language : null;
+        sendLanguage(userId);
       });
     return () => {
       current = false;
@@ -254,8 +281,8 @@ export function currentProfile(): Profile {
 
 // A handle is lower case letters, digits, dots and underscores, 3–20 long.
 export function handleProblem(handle: string): string | null {
-  if (handle.length < 3) return 'En az 3 karakter olmalı';
+  if (handle.length < 3) return t().editProfile.handleTooShort;
   if (handle.length > 20) return 'En fazla 20 karakter olabilir';
-  if (!/^[a-z0-9._]+$/.test(handle)) return 'Sadece küçük harf, rakam, nokta ve alt çizgi';
+  if (!/^[a-z0-9._]+$/.test(handle)) return t().editProfile.handleCharacters;
   return null;
 }

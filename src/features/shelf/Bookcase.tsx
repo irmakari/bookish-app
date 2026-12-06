@@ -49,6 +49,7 @@ import {
   spineHeight,
   STACK_WIDTH,
 } from './layout';
+import { t } from '@/i18n';
 
 const SHELF_HEIGHT = 138;
 // The front of a shelf board, and the strip of its top seen behind the books.
@@ -777,7 +778,7 @@ function Draggable({
           {removable && onRemove ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Kaldır"
+              accessibilityLabel={t().common.remove}
               onPress={() => onRemove(index)}
               hitSlop={8}
               style={styles.remove}

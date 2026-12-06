@@ -4,19 +4,21 @@ import { Avatar, BackButton, EmptyState, ListGroup, ListRow, PageHeader, Screen,
 import { useFeedState, usePeople } from '@/features/feed/feedStore';
 import { confirmUnblock } from '@/features/safety/SafetySheet';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The people the reader blocked, each with a way to undo it.
 export default function BlockedScreen() {
   const social = useFeedState();
+  const s = t().blocked;
   usePeople(social.blocked);
-  const people = social.blocked.map((id) => social.people[id] ?? { id, name: 'Bir okur', handle: '' });
+  const people = social.blocked.map((id) => social.people[id] ?? { id, name: t().common.someone, handle: '' });
 
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader title="Engellediklerin" subtitle="Engellediğin kişiyle birbirinizin paylaştıklarını görmezsiniz." />
+      <PageHeader title={s.title} subtitle={s.subtitle} />
       {people.length === 0 ? (
-        <EmptyState title="Kimseyi engellemedin" body="Bir profilin, gönderinin ya da mesajın menüsünden engelleyebilirsin." />
+        <EmptyState title={s.emptyTitle} body={s.emptyBody} />
       ) : (
         <ListGroup>
           {people.map((person) => (
@@ -26,11 +28,11 @@ export default function BlockedScreen() {
               title={person.name}
               subtitle={person.handle ? `@${person.handle}` : undefined}
               chevron={false}
-              accessibilityHint="Engeli kaldırmak için dokun"
+              accessibilityHint={s.hint}
               trailing={
                 <View style={styles.trailing}>
                   <Text variant="label" color="accent">
-                    Engeli kaldır
+                    {s.unblock}
                   </Text>
                 </View>
               }

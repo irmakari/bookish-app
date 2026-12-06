@@ -1,4 +1,5 @@
 import 'expo-sqlite/localStorage/install';
+import { localized } from '@/i18n';
 
 export const palette = {
   ink: '#1F2A22',
@@ -240,13 +241,7 @@ export const themes = {
   inkNight: { dark: true, colors: inkNight },
 } satisfies Record<string, Theme>;
 
-export const themeLabel: Record<keyof typeof themes, string> = {
-  paper: 'Kütüphane',
-  ink: 'Mürekkep',
-  burgundy: 'Bordo',
-  night: 'Gece okuması',
-  inkNight: 'Gece laciverdi',
-};
+export const themeLabel: Record<keyof typeof themes, string> = localized((strings) => strings.themes);
 
 // Each theme's own colour, for its swatch in settings.
 export function themeSwatch(name: keyof typeof themes): string {

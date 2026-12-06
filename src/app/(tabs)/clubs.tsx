@@ -4,6 +4,7 @@ import { PageHeader, Screen } from '@/components/ui';
 import { ClubList } from '@/features/club/ClubList';
 import { refreshClubs } from '@/features/club/clubStore';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The reader's book clubs.
 export default function ClubsScreen() {
@@ -16,7 +17,7 @@ export default function ClubsScreen() {
 
   return (
     <Screen scroll contentStyle={styles.content} onRefresh={refreshClubs}>
-      <PageHeader eyebrow="Birlikte okuyun" title="Kulüpler" />
+      <PageHeader eyebrow={t().clubs.eyebrow} title={t().clubs.title} />
       <ClubList />
     </Screen>
   );

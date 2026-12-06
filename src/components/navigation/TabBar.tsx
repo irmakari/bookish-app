@@ -5,12 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName, Text } from '@/components/ui';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, contentColumn, radii, sizes, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
-const tabs: Record<string, { icon: IconName; label: string }> = {
-  index: { icon: 'shelf', label: 'Raf' },
-  feed: { icon: 'feed', label: 'Akış' },
-  clubs: { icon: 'club', label: 'Kulüp' },
-  profile: { icon: 'profile', label: 'Profil' },
+const tabs: Record<string, { icon: IconName; label: () => string }> = {
+  index: { icon: 'shelf', label: () => t().tabs.shelf },
+  feed: { icon: 'feed', label: () => t().tabs.feed },
+  clubs: { icon: 'club', label: () => t().tabs.clubs },
+  profile: { icon: 'profile', label: () => t().tabs.profile },
 };
 
 // Adding a book is the one thing the app is for, so its tab sits in the
@@ -36,7 +37,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
                 <Pressable
                   accessibilityRole="tab"
                   accessibilityState={{ selected: focused }}
-                  accessibilityLabel="Kitap ekle"
+                  accessibilityLabel={t().tabs.addBook}
                   onPress={() => {
                     tapFeedback();
                     onPress();
@@ -57,13 +58,13 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={tab.label}
+              accessibilityLabel={tab.label()}
               onPress={onPress}
               style={styles.item}
             >
               <Icon name={tab.icon} size={22} color={tint} strokeWidth={focused ? 1.75 : 1.5} />
               <Text variant="caption" color={tint} maxFontSizeMultiplier={1.1}>
-                {tab.label}
+                {tab.label()}
               </Text>
             </Pressable>
           );

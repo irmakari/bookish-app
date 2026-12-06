@@ -27,6 +27,7 @@ import { useReadingActivity } from '@/features/club/readingActivity';
 import { useReminderSync } from '@/features/reminders/reminders';
 import { useTheme } from '@/features/theme';
 import { colors, fontAssets, isDarkTheme } from '@/theme';
+import { useLanguage } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -41,6 +42,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const theme = useTheme();
+  const language = useLanguage();
   const { session, loading } = useAuth();
   useServerProfile(session?.user.id ?? null);
   useLibrarySync(session?.user.id ?? null);
@@ -73,8 +75,9 @@ function RootNavigator() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Styles are read as screens draw, so a new theme redraws every screen. */}
-      <Fragment key={theme}>
+      {/* Styles and strings are read as screens draw, so a new theme or
+          language redraws every screen. */}
+      <Fragment key={`${theme}-${language}`}>
         <StatusBar style={isDarkTheme() ? 'light' : 'dark'} />
         <Stack
           screenOptions={{

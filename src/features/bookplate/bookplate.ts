@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { supabase } from '@/lib/supabase';
+import { t } from '@/i18n';
 
 // The reader's ex libris: the label on the inside of every book's cover
 // that says whose book it is. The reader picks its style, whether it shows
@@ -15,25 +16,26 @@ export type Bookplate = { style: BookplateStyle; name: BookplateName; ornament: 
 
 export const DEFAULT_BOOKPLATE: Bookplate = { style: 'classic', name: 'name', ornament: 'none' };
 
+// Labels in the reader's language, read when shown.
 export const STYLES: { value: BookplateStyle; label: string }[] = [
-  { value: 'classic', label: 'El yazısı' },
-  { value: 'framed', label: 'Çerçeveli' },
-  { value: 'stamp', label: 'Mühür' },
-  { value: 'label', label: 'Kütüphane etiketi' },
+  { value: 'classic', get label() { return t().bookplate.styles.classic; } },
+  { value: 'framed', get label() { return t().bookplate.styles.framed; } },
+  { value: 'stamp', get label() { return t().bookplate.styles.stamp; } },
+  { value: 'label', get label() { return t().bookplate.styles.label; } },
 ];
 
 export const NAMES: { value: BookplateName; label: string }[] = [
-  { value: 'name', label: 'Adın' },
-  { value: 'handle', label: '@kullanıcı adın' },
+  { value: 'name', get label() { return t().bookplate.names.name; } },
+  { value: 'handle', get label() { return t().bookplate.names.handle; } },
 ];
 
 export const ORNAMENTS: { value: BookplateOrnament; label: string }[] = [
-  { value: 'none', label: 'Süssüz' },
-  { value: 'flower', label: 'Çiçek' },
-  { value: 'star', label: 'Yıldız' },
-  { value: 'leaf', label: 'Yaprak' },
-  { value: 'moon', label: 'Ay' },
-  { value: 'cat', label: 'Kedi' },
+  { value: 'none', get label() { return t().bookplate.ornaments.none; } },
+  { value: 'flower', get label() { return t().bookplate.ornaments.flower; } },
+  { value: 'star', get label() { return t().bookplate.ornaments.star; } },
+  { value: 'leaf', get label() { return t().bookplate.ornaments.leaf; } },
+  { value: 'moon', get label() { return t().bookplate.ornaments.moon; } },
+  { value: 'cat', get label() { return t().bookplate.ornaments.cat; } },
 ];
 
 const pick = <T extends string>(value: unknown, options: { value: T }[], fallback: T): T =>

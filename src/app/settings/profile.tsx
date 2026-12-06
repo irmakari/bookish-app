@@ -8,9 +8,11 @@ import { handleProblem, saveProfile, useProfile } from '@/features/profile/profi
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 export default function EditProfileScreen() {
   const profile = useProfile();
+  const s = t().editProfile;
   const [name, setName] = useState(profile.name);
   const [handle, setHandle] = useState(profile.handle);
   const [bio, setBio] = useState(profile.bio);
@@ -18,7 +20,7 @@ export default function EditProfileScreen() {
   const [avatar, setAvatar] = useState(profile.avatarUri);
   const [saving, setSaving] = useState(false);
 
-  const nameProblem = !name.trim() ? 'Bir isim yaz' : null;
+  const nameProblem = !name.trim() ? s.nameMissing : null;
   const handleIssue = handle === profile.handle ? null : handleProblem(handle);
   const changed =
     name !== profile.name ||
@@ -30,9 +32,9 @@ export default function EditProfileScreen() {
 
   // Leaving with unsaved changes asks first, the edge swipe included.
   const allowLeave = useConfirmLeave(changed, {
-    title: 'Değişiklikler kaydedilmedi',
-    message: 'Çıkarsan yaptığın değişiklikler kaybolur.',
-    confirmLabel: 'Çık',
+    title: t().confirm.leaveTitle,
+    message: t().confirm.leaveMessage,
+    confirmLabel: t().confirm.leave,
   });
 
   const pick = async () => {
@@ -51,7 +53,7 @@ export default function EditProfileScreen() {
     // A new handle must still be free on the server.
     if (handle !== profile.handle && (await isUsernameAvailable(handle)) === false) {
       setSaving(false);
-      showToast(`@${handle} alınmış`);
+      showToast(s.handleTaken(handle));
       return;
     }
     const problem = await saveProfile({ name: name.trim(), handle, bio: bio.trim(), city: city.trim(), avatarUri: avatar });
@@ -59,7 +61,7 @@ export default function EditProfileScreen() {
     // Not saved: the page stays open with the edits, so nothing is lost.
     if (problem) return showToast(problem);
     successFeedback();
-    showToast('Profilin güncellendi');
+    showToast(s.saved);
     allowLeave();
     goBack('/profile');
   };
@@ -67,24 +69,24 @@ export default function EditProfileScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.title} title="Profili düzenle" />
+      <PageHeader style={styles.title} title={s.title} />
 
       <View style={styles.avatarBlock}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Profil fotoğrafını değiştir" onPress={pick}>
+        <Pressable accessibilityRole="button" accessibilityLabel={s.changePhoto} onPress={pick}>
           <Avatar uri={avatar} name={name || profile.name} size={96} />
           <View style={styles.camera}>
             <Icon name="camera" size={16} color="textOnAccent" />
           </View>
         </Pressable>
         <View style={styles.avatarActions}>
-          <Button variant="quiet" label="Fotoğraf seç" onPress={pick} />
-          {avatar ? <Button variant="quiet" label="Kaldır" onPress={() => setAvatar(undefined)} /> : null}
+          <Button variant="quiet" label={s.pickPhoto} onPress={pick} />
+          {avatar ? <Button variant="quiet" label={t().common.remove} onPress={() => setAvatar(undefined)} /> : null}
         </View>
       </View>
 
-      <TextField label="İsim" value={name} onChangeText={setName} maxLength={40} error={!!nameProblem} hint={nameProblem ?? undefined} />
+      <TextField label={s.name} value={name} onChangeText={setName} maxLength={40} error={!!nameProblem} hint={nameProblem ?? undefined} />
       <TextField
-        label="Kullanıcı adı"
+        label={s.handle}
         value={handle}
         onChangeText={(text) => setHandle(text.toLocaleLowerCase('tr-TR').replace(/\s/g, ''))}
         autoCapitalize="none"
@@ -94,17 +96,17 @@ export default function EditProfileScreen() {
         hint={handleIssue ?? `bookish.app/@${handle || '…'}`}
       />
       <TextField
-        label="Hakkında"
+        label={s.bio}
         value={bio}
         onChangeText={setBio}
         multiline
         maxLength={160}
-        placeholder="Nasıl bir okursun?"
+        placeholder={s.bioPlaceholder}
         hint={`${bio.length}/160`}
       />
-      <TextField label="Şehir" value={city} onChangeText={setCity} maxLength={40} />
+      <TextField label={s.city} value={city} onChangeText={setCity} maxLength={40} />
 
-      <Button label="Kaydet" loading={saving} disabled={!changed || !valid || saving} onPress={save} />
+      <Button label={t().common.save} loading={saving} disabled={!changed || !valid || saving} onPress={save} />
     </Screen>
   );
 }

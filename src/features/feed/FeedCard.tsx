@@ -12,6 +12,7 @@ import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/
 import { isAhead, sealedLine } from '@/features/spoiler/spoiler';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 const openBook = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 const openPost = (item: FeedItem) => router.push({ pathname: '/post/[id]', params: { id: item.id } });
@@ -39,7 +40,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
   switch (item.kind) {
     case 'finished':
       return (
-        <Shell item={item} action={isMine(item) ? 'bir inceleme paylaştı' : 'bir kitabı bitirdi'} detail={detail}>
+        <Shell item={item} action={isMine(item) ? t().post.sharedReview : t().post.finished} detail={detail}>
           <Pressable accessibilityRole="button" onPress={() => openBook(item.book)} style={styles.bookRow}>
             <BookCover book={item.book} width={size.cover} />
             <View style={styles.bookText}>
@@ -59,7 +60,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'quote':
       return (
-        <Shell item={item} action="bir alıntı paylaştı" detail={detail}>
+        <Shell item={item} action={t().post.sharedQuote} detail={detail}>
           {seal ?? (
             <Pressable
               accessibilityRole="button"
@@ -73,7 +74,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
               <View style={styles.quoteFoot}>
                 <View style={[styles.quoteRule, { backgroundColor: item.book.ink }]} />
                 <Text variant={detail ? 'small' : 'label'} style={{ color: item.book.ink, opacity: 0.9 }}>
-                  {item.book.title} · s. {item.page}
+                  {item.book.title} · {t().common.page(item.page)}
                 </Text>
               </View>
             </Pressable>
@@ -84,7 +85,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'update':
       return (
-        <Shell item={item} action="okuduğu kitaptan yazdı" detail={detail}>
+        <Shell item={item} action={t().post.update} detail={detail}>
           <Pressable accessibilityRole="button" onPress={() => openBook(item.book)} style={styles.bookRow}>
             <BookCover book={item.book} width={size.coverSmall} />
             <View style={styles.bookText}>
@@ -92,7 +93,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
                 {item.book.title}
               </Text>
               <Text variant={size.meta} color="textSecondary">
-                Sayfa {item.page} / {item.book.pages}
+                {t().post.pageOf(item.page, item.book.pages)}
               </Text>
               <View style={styles.updateTrack}>
                 <View
@@ -111,7 +112,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'shelf':
       return (
-        <Shell item={item} action={`rafına ${item.books.length} kitap ekledi`} detail={detail}>
+        <Shell item={item} action={t().post.addedBooks(item.books.length)} detail={detail}>
           <MiniShelf books={item.books} />
           <Actions item={item} detail={detail} />
         </Shell>
@@ -119,7 +120,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'started':
       return (
-        <Shell item={item} action="yeni bir kitaba başladı" detail={detail}>
+        <Shell item={item} action={t().post.started} detail={detail}>
           <View style={styles.bookRow}>
             <Pressable accessibilityRole="button" onPress={() => openBook(item.book)}>
               <BookCover book={item.book} width={size.cover} />
@@ -129,7 +130,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
                 {item.book.title}
               </Text>
               <Text variant={size.meta} color="textSecondary">
-                {item.book.author} · {item.book.pages} sayfa
+                {t().post.authorPages(item.book.author, item.book.pages)}
               </Text>
             </View>
           </View>
@@ -153,7 +154,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
                   </Text>
                 </Text>
                 <Text variant="small" color="textSecondary">
-                  senin rafına bir not bıraktı
+                  {t().post.leftPostit}
                 </Text>
               </Pressable>
               <PostItMenu id={item.id} friend={item.friend} />
@@ -188,7 +189,7 @@ function PostItMenu({ id, friend }: { id: string; friend: Friend }) {
   const [reporting, setReporting] = useState<SafetyTarget | null>(null);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Post-it seçenekleri" hitSlop={10} onPress={() => setMenu(true)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t().post.postitOptions} hitSlop={10} onPress={() => setMenu(true)}>
         <Icon name="more" size={18} color="textMuted" />
       </Pressable>
       <Sheet
@@ -198,12 +199,12 @@ function PostItMenu({ id, friend }: { id: string; friend: Friend }) {
           if (reportNext) setReporting(reportNext);
           setReportNext(null);
         }}
-        title="Post-it"
+        title={t().post.postit}
       >
         <ListGroup>
           <ListRow
             leading="flag"
-            title="Post-it'i şikâyet et"
+            title={t().post.reportPostit}
             chevron={false}
             onPress={() => {
               setReportNext({ kind: 'postit', id, person: friend });
@@ -212,7 +213,7 @@ function PostItMenu({ id, friend }: { id: string; friend: Friend }) {
           />
           <ListRow
             leading="block"
-            title={`${friend.name} kişisini engelle`}
+            title={t().post.block(friend.name)}
             danger
             chevron={false}
             onPress={() => {
@@ -232,7 +233,7 @@ function Sealed({ page, onOpen }: { page: number; onOpen: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Sayfa ${page}, senden ileride. Göstermek için dokun.`}
+      accessibilityLabel={t().post.sealedA11y(page)}
       onPress={onOpen}
       style={({ pressed }) => [styles.sealed, pressed && styles.sealedPressed]}
     >
@@ -243,7 +244,7 @@ function Sealed({ page, onOpen }: { page: number; onOpen: () => void }) {
         </Text>
       </View>
       <Text variant="caption" color="accent">
-        Göstermek için dokun
+        {t().post.tapToShow}
       </Text>
     </Pressable>
   );
@@ -273,7 +274,7 @@ function Shell({
   const avatar = (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={mine ? 'Profiline git' : 'Rafını ziyaret et'}
+      accessibilityHint={mine ? t().post.goToProfile : t().post.visitShelf}
       onPress={() => visit(friend)}
       // Only as big as the picture: stretched down the post's left side, it
       // took taps on the empty space under it to the person too.
@@ -294,7 +295,7 @@ function Shell({
         </View>
       )}
       <Pressable
-        accessibilityHint={detail ? undefined : 'Gönderiyi aç'}
+        accessibilityHint={detail ? undefined : t().post.openPost}
         disabled={detail}
         onPress={() => openPost(item)}
         style={[styles.postBody, detail && styles.postBodyDetail]}
@@ -304,7 +305,7 @@ function Shell({
           <View style={styles.headText}>
             <Pressable onPress={() => visit(friend)} style={styles.name}>
               <Text variant={detail ? 'subheading' : 'label'} numberOfLines={1}>
-                {mine ? 'Sen' : friend.name}{' '}
+                {mine ? t().common.you : friend.name}{' '}
                 <Text variant={detail ? 'small' : 'label'} color="textMuted">
                   @{friend.handle} · {item.when}
                 </Text>
@@ -314,14 +315,14 @@ function Shell({
               {action}
               {reading ? (
                 <Text variant={detail ? 'body' : 'small'} color="accent">
-                  {mine ? ' · şu an okuyorsun' : ' · şu an okuyor'}
+                  {mine ? t().post.readingNowMine : t().post.readingNow}
                 </Text>
               ) : null}
             </Text>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Gönderi seçenekleri"
+            accessibilityLabel={t().post.options}
             hitSlop={10}
             onPress={() => setMenu(true)}
           >
@@ -337,19 +338,19 @@ function Shell({
           if (reportNext) setReporting(reportNext);
           setReportNext(null);
         }}
-        title="Gönderi"
+        title={t().post.menuTitle}
       >
         <ListGroup>
           {mine ? (
             <ListRow
               leading="close"
-              title="Gönderiyi sil"
+              title={t().post.deletePost}
               danger
               onPress={async () => {
                 setMenu(false);
-                if (await confirm('Gönderi silinsin mi?', 'Bu gönderi akıştan kalıcı olarak kalkar.', 'Sil')) {
+                if (await confirm(t().post.deleteTitle, t().post.deleteBody, t().common.delete)) {
                   deletePost(item.id);
-                  showToast('Gönderi silindi');
+                  showToast(t().post.deleted);
                   if (router.canGoBack() && router.canDismiss?.()) router.back();
                 }
               }}
@@ -358,7 +359,7 @@ function Shell({
             <>
               <ListRow
                 leading="shelf"
-                title={`${friend.name} rafını ziyaret et`}
+                title={t().post.visitNamed(friend.name)}
                 chevron={false}
                 onPress={() => {
                   setMenu(false);
@@ -367,17 +368,17 @@ function Shell({
               />
               <ListRow
                 leading="close"
-                title="Bu gönderiyi gizle"
+                title={t().post.hide}
                 chevron={false}
                 onPress={() => {
                   setMenu(false);
                   hidePost(item.id);
-                  showToast('Gönderi akışından gizlendi');
+                  showToast(t().post.hidden);
                 }}
               />
               <ListRow
                 leading="flag"
-                title={item.kind === 'postit' ? "Post-it'i şikâyet et" : 'Gönderiyi şikâyet et'}
+                title={item.kind === 'postit' ? t().post.reportPostit : t().post.report}
                 chevron={false}
                 onPress={() => {
                   setMenu(false);
@@ -386,7 +387,7 @@ function Shell({
               />
               <ListRow
                 leading="block"
-                title={`${friend.name} kişisini engelle`}
+                title={t().post.block(friend.name)}
                 danger
                 chevron={false}
                 onPress={() => {
@@ -439,7 +440,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
     <View style={[styles.actions, detail && styles.actionsDetail]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={liked ? 'Beğeniyi geri al' : 'Beğen'}
+        accessibilityLabel={liked ? t().post.unlike : t().post.like}
         accessibilityState={{ selected: liked }}
         onPress={() => {
           tapFeedback();
@@ -455,7 +456,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Yorumlar"
+        accessibilityLabel={t().post.comments}
         onPress={openComments}
         style={styles.action}
         hitSlop={8}
@@ -477,7 +478,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
               return;
             }
             setStatus(book.id, 'tbr');
-            showToast(`${book.title} rafına eklendi`);
+            showToast(t().post.addedToShelf(book.title));
           }}
           style={({ pressed }) => [styles.save, pressed && styles.pressed]}
           hitSlop={8}
@@ -489,7 +490,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
             filled={false}
           />
           <Text variant={detail ? 'bodyStrong' : 'label'} color={owned ? 'accent' : 'textSecondary'}>
-            {owned ? 'Rafında' : 'Rafıma ekle'}
+            {owned ? t().post.onShelf : t().post.addToShelf}
           </Text>
         </Pressable>
       ) : null}

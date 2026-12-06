@@ -1,6 +1,7 @@
 import { libraryState, myBooks } from '@/features/library/libraryStore';
 
 import { type Book, bookById, catalogue, discoverBooks } from './books';
+import { t } from '@/i18n';
 
 // Every suggestion says why, from a fixed template filled with the reader's
 // own data. Book titles are followed by "kitabı" so no suffix ever has to be
@@ -19,9 +20,9 @@ export function forYou(): Suggestion[] {
     const loved = sameAuthor.find((own) => (own.rating ?? 0) >= 4);
     const reading = sameAuthor.find((own) => own.status === 'reading');
     if (loved) {
-      out.push({ book: candidate, reason: `Çünkü aynı yazarın ${loved.title} kitabına ${loved.rating} yıldız verdin` });
+      out.push({ book: candidate, reason: t().discover.becauseLoved(loved.title, loved.rating ?? 0) });
     } else if (reading) {
-      out.push({ book: candidate, reason: `Şu an aynı yazarın ${reading.title} kitabını okuyorsun` });
+      out.push({ book: candidate, reason: t().discover.becauseReading(reading.title) });
     }
   }
   // Then books that share a mood with the reader's five-star reads.
@@ -30,7 +31,7 @@ export function forYou(): Suggestion[] {
     if (owned[candidate.id] || out.some((pick) => pick.book.id === candidate.id)) continue;
     // Only said when the reader really gave Dönüşüm five stars.
     const basis = candidate.id === 'yabanci' ? fiveStars.find((own) => own.id === 'donusum') : undefined;
-    if (basis) out.push({ book: candidate, reason: `${basis.title} kitabını sevdiysen bunu da sevebilirsin` });
+    if (basis) out.push({ book: candidate, reason: t().discover.ifYouLiked(basis.title) });
   }
   return out;
 }

@@ -4,10 +4,11 @@ import { AppState, Platform } from 'react-native';
 
 import { monthNames, readOn, streakEndingOn } from '@/data/readingLog';
 import { STILL_READING_ID } from '@/features/club/stillReading';
-import { type Challenge, daysLeft, phaseOf, unitLabel, useChallenges, valueOf } from '@/features/challenges/challengeStore';
+import { type Challenge, daysLeft, phaseOf, useChallenges, valueOf } from '@/features/challenges/challengeStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { localIso } from '@/lib/dates';
+import { locale, t, useLanguage } from '@/i18n';
 
 // Reminders made on the phone itself, no server involved, all at the
 // reader's chosen time and at most one a day:
@@ -135,30 +136,24 @@ export async function allowReminders(): Promise<boolean> {
 
 // --- Laying them out ----------------------------------------------------
 
-const quiet = [
-  'Bugün bir sayfa okumaya ne dersin?',
-  'Kitabın seni bekliyor. Bir sayfa bile yeter.',
-  'Çayını al, birkaç sayfa okuyalım mı?',
-  'Bugünün sayfası hâlâ boş.',
-];
-
 function messageFor(day: Date, index: number, streak: number, alive: boolean) {
+  const s = t().reminders;
   // On the day the run of reading days can still be kept going.
   if (alive && streak > 0) {
     return {
-      title: 'Mumun bekliyor',
-      body: `${streak} günlük serin bugün sönmesin. Bir sayfa yeter.`,
+      title: s.candleTitle,
+      body: s.candleBody(streak),
     };
   }
   // Three days before the month ends, the month's painting.
   const last = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
   if (day.getDate() === last - 2) {
     return {
-      title: `${monthNames[day.getMonth()]} tablon`,
-      body: 'Ay bitmeden tabloya birkaç parça daha ekleyebilirsin.',
+      title: s.paintingTitle(monthNames[day.getMonth()]),
+      body: s.paintingBody,
     };
   }
-  return { title: 'Okuma vakti', body: quiet[index % quiet.length] };
+  return { title: s.readingTitle, body: s.quiet[index % s.quiet.length] };
 }
 
 type Message = { title: string; body: string };
@@ -169,16 +164,17 @@ type Message = { title: string; body: string };
 function challengeMessage(challenge: Challenge, iso: string, userId: string): { message: Message; urgent: boolean } | null {
   const value = valueOf(challenge, userId);
   if (value >= challenge.target) return null;
-  const unit = unitLabel[challenge.kind];
-  const left = (challenge.target - value).toLocaleString('tr-TR');
+  const s = t().reminders;
+  const count = challenge.target - value;
+  const left = t().units[challenge.kind](count, count.toLocaleString(locale()));
   if (iso === challenge.startsOn && phaseOf(challenge, iso) === 'running') {
-    return { message: { title: challenge.title, body: 'Bugün başlıyor. İlk sayfa için iyi bir gün.' }, urgent: false };
+    return { message: { title: challenge.title, body: s.challengeStarts }, urgent: false };
   }
   if (iso === challenge.endsOn) {
-    return { message: { title: `Son gün: ${challenge.title}`, body: `${left} ${unit} kaldı. Ne kadar yetişirse.` }, urgent: true };
+    return { message: { title: s.challengeLastDayTitle(challenge.title), body: s.challengeLastDayBody(left) }, urgent: true };
   }
   if (daysLeft(challenge, iso) === 3) {
-    return { message: { title: challenge.title, body: `Bitmesine 3 gün var, ${left} ${unit} daha.` }, urgent: false };
+    return { message: { title: challenge.title, body: s.challengeThreeDays(left) }, urgent: false };
   }
   return null;
 }
@@ -256,6 +252,8 @@ export function useReminderSync(signedIn: boolean) {
   const at = useReminderTime();
   const chosen = useReminderKinds();
   const challengeState = useChallenges();
+  // The texts are written when laid out, so a new language lays them out again.
+  const language = useLanguage();
   const daily = signedIn && profile.notifications.reminders;
   const candle = signedIn && chosen.candle;
   const live = signedIn && chosen.challenges ? challengeState.challenges.filter((c) => phaseOf(c) !== 'over') : [];
@@ -272,7 +270,7 @@ export function useReminderSync(signedIn: boolean) {
     if (!supported) return;
     const timer = setTimeout(() => reschedule(plan.current), 600);
     return () => clearTimeout(timer);
-  }, [daily, candle, at, library, challengeKey, challengeState.picked]);
+  }, [daily, candle, at, library, challengeKey, challengeState.picked, language]);
 
   // Back in the app on another day: lay the next two weeks out again.
   useEffect(() => {

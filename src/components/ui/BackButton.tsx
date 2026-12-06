@@ -4,6 +4,7 @@ import { goBack } from '@/lib/navigation';
 import { sizes, spacing } from '@/theme';
 
 import { Icon } from './Icon';
+import { t } from '@/i18n';
 
 const GLYPH = 24;
 
@@ -14,7 +15,7 @@ export function BackButton({ onPress }: { onPress?: () => void } = {}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Geri"
+      accessibilityLabel={t().common.back}
       onPress={onPress ?? (() => goBack())}
       hitSlop={spacing.sm}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}

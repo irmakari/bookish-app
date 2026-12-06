@@ -9,14 +9,15 @@ import { daysBetween, todayIso } from '@/lib/dates';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { type Club, clubPerson, pageOf, unreadIn, useClubs } from './clubStore';
+import { t } from '@/i18n';
 
 export function daysLeftLabel(endsOn?: string): string | null {
   if (!endsOn) return null;
   const left = daysBetween(todayIso(), endsOn);
-  if (left > 1) return `${left} gün kaldı`;
-  if (left === 1) return 'Yarın bitiyor';
-  if (left === 0) return 'Bugün bitiyor';
-  return 'Süre doldu';
+  if (left > 1) return t().clubs.daysLeft(left);
+  if (left === 1) return t().clubs.endsTomorrow;
+  if (left === 0) return t().clubs.endsToday;
+  return t().clubs.ended;
 }
 
 // The reader's clubs, on the Kulüp tab.
@@ -34,22 +35,22 @@ export function ClubList() {
         </View>
       ) : (
         <EmptyState
-          title={state.loaded ? 'Henüz bir kulübün yok' : 'Kulüpler yükleniyor…'}
-          body="Birkaç arkadaşınla aynı kitabı oku. Kimin hangi sayfada olduğunu görün, notlar sayfasına gelene kadar mühürlü kalsın."
+          title={state.loaded ? t().clubs.emptyTitle : t().clubs.loading}
+          body={t().clubs.emptyBody}
         />
       )}
 
       <ListGroup>
         <ListRow
           leading="plus"
-          title="Kulüp kur"
-          subtitle="Bir kitap seç, arkadaşlarını çağır"
+          title={t().clubs.create}
+          subtitle={t().clubs.createDetail}
           onPress={() => router.push('/club/new')}
         />
         <ListRow
           leading="friends"
-          title="Davet koduyla katıl"
-          subtitle="Arkadaşının paylaştığı kodu gir"
+          title={t().clubs.join}
+          subtitle={t().clubs.joinDetail}
           onPress={() => router.push('/club/join')}
         />
       </ListGroup>
@@ -67,7 +68,7 @@ function ClubCard({ club }: { club: Club }) {
 
   return (
     <Card
-      accessibilityLabel={`${club.name} kulübü${unread ? `, ${unread} yeni mesaj` : ''}`}
+      accessibilityLabel={t().clubs.cardA11y(club.name, unread)}
       onPress={() => router.push({ pathname: '/club/[id]', params: { id: club.id } })}
       style={styles.card}
     >
@@ -80,7 +81,7 @@ function ClubCard({ club }: { club: Club }) {
           {/* The interface's own sans here, not the book serif: the card is
               about the club reading together, not the book alone. */}
           <Text variant="subheading" numberOfLines={2}>
-            {book?.title ?? 'Sıradaki kitap seçilmedi'}
+            {book?.title ?? t().clubs.noBook}
           </Text>
           {book ? (
             <Text variant="small" color="textSecondary" numberOfLines={1}>
@@ -117,12 +118,12 @@ function ClubCard({ club }: { club: Club }) {
             );
           })}
           <Text variant="caption" color="textMuted" style={styles.count}>
-            {club.members.length} okur
+            {t().clubs.readers(club.members.length)}
           </Text>
         </View>
         {book ? (
           <Text variant="caption" color="textSecondary">
-            {[`s. ${myPage} / ${book.pages}`, left].filter(Boolean).join(' · ')}
+            {[t().common.pageOf(myPage, book.pages), left].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
       </View>

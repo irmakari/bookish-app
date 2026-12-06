@@ -1,4 +1,5 @@
 import type { Entry } from '@/features/library/libraryStore';
+import { t } from '@/i18n';
 
 // The one spoiler rule, for everything written at a page of a book: a club
 // message, a post from someone's reading. It is further on than the reader
@@ -22,4 +23,4 @@ export function isAhead(
 }
 
 // What a sealed item says before it is opened.
-export const sealedLine = (page: number) => `s. ${page} · senden ileride, spoiler olabilir`;
+export const sealedLine = (page: number) => t().post.sealedLine(page);

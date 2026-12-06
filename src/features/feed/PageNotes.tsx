@@ -7,8 +7,8 @@ import { friendNotesFor, lockedNotesFor, useFeedState, useLockedNotes } from '@/
 import { bookViewById, useLibrary } from '@/features/library/libraryStore';
 import { BookCover } from '@/features/book/BookCover';
 import { tapFeedback } from '@/lib/haptics';
-import { genitive } from '@/lib/turkish';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Friends' notes on the book you are reading, pinned to the page they were
 // written at. The ones further on than you stay sealed until you get there.
@@ -38,13 +38,13 @@ export function PageNotes({ bookId }: { bookId: string }) {
         <BookCover book={book} width={44} />
         <View style={styles.headText}>
           <Text variant="eyebrow" color="textSecondary">
-            {book.status === 'read' ? 'Bitirdin · tüm notlar açık' : `Şu an sayfa ${page}`}
+            {book.status === 'read' ? t().pageNotes.finished : t().pageNotes.atPage(page)}
           </Text>
           <Text variant="bookTitleSmall" color="text">
             {book.title}
           </Text>
           <Text variant="small" color="textSecondary">
-            {sealed.length ? `${open.length} not açık · ${sealed.length} not ilerde seni bekliyor` : `${open.length} arkadaş notu`}
+            {sealed.length ? t().pageNotes.openAndSealed(open.length, sealed.length) : t().pageNotes.friendNotes(open.length)}
           </Text>
         </View>
       </Pressable>
@@ -59,7 +59,7 @@ export function PageNotes({ bookId }: { bookId: string }) {
             }}
           >
             <Text variant="label" color="accent" style={styles.moreLink}>
-              Önceki {open.length - shown.length} notu göster
+              {t().pageNotes.showEarlier(open.length - shown.length)}
             </Text>
           </Pressable>
         ) : null}
@@ -70,7 +70,7 @@ export function PageNotes({ bookId }: { bookId: string }) {
               <View style={styles.noteMeta}>
                 <Text variant="label">{note.friend.name}</Text>
                 <Text variant="hand" color="textSecondary" style={styles.page}>
-                  s. {note.page}
+                  {t().common.page(note.page)}
                 </Text>
               </View>
               <Text variant="small">{note.text}</Text>
@@ -89,7 +89,7 @@ export function PageNotes({ bookId }: { bookId: string }) {
                 <View style={styles.lockTag}>
                   <Icon name="lock" size={12} color="textSecondary" strokeWidth={1.75} />
                   <Text variant="caption" color="textSecondary">
-                    s. {note.page} · kilitli
+                    {t().pageNotes.locked(note.page)}
                   </Text>
                 </View>
               </View>
@@ -115,14 +115,14 @@ export function PageNotes({ bookId }: { bookId: string }) {
             ))}
           </View>
           <Text variant="small" color="textSecondary" style={styles.moreText}>
-            {sealed.length - 1} not daha ilerdeki sayfalarda kilitli
+            {t().pageNotes.moreLocked(sealed.length - 1)}
           </Text>
         </View>
       ) : null}
 
       {next ? (
         <Text variant="small" color="textSecondary" align="center">
-          {next.page - page} sayfa sonra {genitive(next.friend.name)} notu açılacak
+          {t().pageNotes.nextOpens(next.page - page, next.friend.name)}
         </Text>
       ) : null}
     </View>

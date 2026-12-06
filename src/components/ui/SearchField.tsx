@@ -3,6 +3,7 @@ import { Pressable, TextInput, type TextInputProps, View } from 'react-native';
 import { colors, radii, sizes, spacing, themed, typography } from '@/theme';
 
 import { Icon } from './Icon';
+import { t } from '@/i18n';
 
 type SearchFieldProps = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
   value: string;
@@ -26,7 +27,7 @@ export function SearchField({ value, onChangeText, placeholder, ...rest }: Searc
         style={styles.input}
       />
       {value ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Aramayı temizle" hitSlop={spacing.sm} onPress={() => onChangeText('')}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t().common.clearSearch} hitSlop={spacing.sm} onPress={() => onChangeText('')}>
           <Icon name="close" size={18} color="textMuted" />
         </Pressable>
       ) : null}

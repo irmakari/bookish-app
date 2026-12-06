@@ -10,6 +10,7 @@ import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/i18n';
 
 // Everything between the reader and other readers: who they follow, the
 // feed, likes and comments, post-its and the notes friends left in books.
@@ -262,7 +263,7 @@ export function toggleLike(id: string) {
 export function addComment(postId: string, text: string) {
   const owner = state.userId;
   if (!owner) return;
-  const comment: Comment = { id: newId(), friend: me(), text, when: 'şimdi' };
+  const comment: Comment = { id: newId(), friend: me(), text, when: t().time.now };
   commit({ ...state, comments: { ...state.comments, [postId]: [...(state.comments[postId] ?? []), comment] } });
   write('comment', supabase.from('comments').insert({ id: comment.id, post_id: postId, user_id: owner, body: text }));
 }
@@ -283,7 +284,7 @@ type Draft =
 export function publish(draft: Draft): string {
   const id = newId();
   const owner = state.userId;
-  const base = { id, friend: me(), when: 'şimdi', likes: 0, comments: 0 };
+  const base = { id, friend: me(), when: t().time.now, likes: 0, comments: 0 };
   const item: FeedItem =
     draft.kind === 'quote'
       ? { ...base, kind: 'quote', book: draft.book, page: draft.page, quote: draft.quote }

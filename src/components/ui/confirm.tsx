@@ -7,6 +7,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 
 import { Button } from './Button';
 import { Text } from './Text';
+import { t } from '@/i18n';
 
 type Question = {
   id: number;
@@ -66,7 +67,7 @@ export function ConfirmHost() {
   const card = question ? (
     <View style={styles.root}>
       <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={styles.scrim}>
-        <Pressable accessibilityLabel="Vazgeç" style={styles.fill} onPress={() => answer(false)} />
+        <Pressable accessibilityLabel={t().common.cancel} style={styles.fill} onPress={() => answer(false)} />
       </Animated.View>
       <Animated.View
         key={question.id}
@@ -92,7 +93,7 @@ export function ConfirmHost() {
             variant={question.destructive ? 'danger' : 'primary'}
             onPress={() => answer(true)}
           />
-          <Button label="Vazgeç" variant="secondary" onPress={() => answer(false)} />
+          <Button label={t().common.cancel} variant="secondary" onPress={() => answer(false)} />
         </View>
       </Animated.View>
     </View>

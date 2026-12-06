@@ -9,6 +9,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { readingWithFriends, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 const open = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 
@@ -24,21 +25,21 @@ export function DiscoverView() {
 
   return (
     <View style={styles.content}>
-      <SearchField value={query} onChangeText={setQuery} placeholder="Kitap ya da yazar ara" />
+      <SearchField value={query} onChangeText={setQuery} placeholder={t().discover.search} />
 
       {query ? (
-        <Section title={results.length ? `${results.length} sonuç` : 'Sonuç yok'}>
+        <Section title={results.length ? t().discover.results(results.length) : t().discover.noResults}>
           {results.map((book) => (
             <BookRow key={book.id} book={book} detail={book.author} />
           ))}
           {results.length === 0 ? (
-            <Text color="textSecondary">Aradığını bulamadıysan barkodla ya da kapağın fotoğrafıyla ekleyebilirsin.</Text>
+            <Text color="textSecondary">{t().discover.notFound}</Text>
           ) : null}
         </Section>
       ) : (
         <>
           {suggestions.length ? (
-          <Section title="Senin için">
+          <Section title={t().discover.forYou}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -69,7 +70,7 @@ export function DiscoverView() {
           ) : null}
 
           {rising.length ? (
-          <Section title="Arkadaşların şu an okuyor">
+          <Section title={t().discover.friendsReading}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -95,8 +96,8 @@ export function DiscoverView() {
                   </View>
                   <Text variant="caption" color="textSecondary" numberOfLines={2}>
                     {entry.readers.length === 1
-                      ? `${entry.readers[0].name} okuyor`
-                      : `${entry.readers[0].name} ve ${entry.readers.length - 1} arkadaşın`}
+                      ? t().discover.oneReading(entry.readers[0].name)
+                      : t().discover.manyReading(entry.readers[0].name, entry.readers.length - 1)}
                   </Text>
                 </Pressable>
               ))}
@@ -106,7 +107,7 @@ export function DiscoverView() {
 
           <View style={styles.section}>
             <View>
-              <SectionHeader title="Türk edebiyatının klasikleri" subtitle="Editörün rafından" />
+              <SectionHeader title={t().discover.classics} subtitle={t().discover.editorsShelf} />
             </View>
             <View style={styles.editorShelf}>
               {[classics.slice(0, 4), classics.slice(4)].map((row, index) => (

@@ -9,6 +9,7 @@ import { spacing, themed } from '@/theme';
 
 import { PaintingCanvas, PaintingPicker } from './MonthPainting';
 import { choosePainting, useHasChosen, usePaintings } from './paintingChoice';
+import { t } from '@/i18n';
 
 const THUMB = 46;
 
@@ -33,13 +34,14 @@ export function PaintingNudge() {
   const asking = picking || (!chosen && painted === 0);
 
   const name = monthNames[month];
+  const s = t().painting;
   const line = complete
-    ? 'Bu ay her gün okudun. Tablonu rafına koyabilirsin.'
+    ? s.lineComplete
     : painted === 0
-      ? 'Okuduğun her gün tablonun bir parçası boyanır.'
+      ? s.lineStart
       : readToday
-        ? `${painted} / ${days.length} parça boyandı. Bugünün parçası yerinde.`
-        : `${painted} / ${days.length} parça boyandı. Bugün okursan sıradaki boyanır.`;
+        ? s.lineToday(painted, days.length)
+        : s.lineNext(painted, days.length);
 
   const thumb = <PaintingCanvas painting={painting} days={days.length} painted={painted} width={THUMB} small label="" />;
 
@@ -49,8 +51,8 @@ export function PaintingNudge() {
         <ListRow
           bare
           leading={thumb}
-          title={`${name} tablonu seç`}
-          subtitle="Bu ay hangi tabloyla başlamak istersin? Ayın tablosu ya da özel bir tablo."
+          title={s.pickTitle(name)}
+          subtitle={s.pickBody}
           subtitleLines={2}
           onPress={() => setPicking(true)}
         />
@@ -58,9 +60,9 @@ export function PaintingNudge() {
         <ListRow
           bare
           leading={thumb}
-          title={complete ? `${name} tablon tamamlandı` : `${name} tablonu tamamla`}
+          title={complete ? s.complete(name) : s.finish(name)}
           subtitle={line}
-          accessibilityLabel={`${name} tablosu, ${days.length} parçadan ${painted} tanesi boyandı`}
+          accessibilityLabel={s.a11y(name, painted, days.length)}
           onPress={() => router.push('/painting')}
         />
       )}
@@ -68,13 +70,13 @@ export function PaintingNudge() {
       <Sheet
         visible={picking}
         onClose={() => setPicking(false)}
-        title={`${name} tablosu`}
-        subtitle="Okuduğun her gün seçtiğin tablonun bir parçası boyanır. Ay içinde de değiştirebilirsin."
+        title={s.sheetTitle(name)}
+        subtitle={s.sheetBody}
       >
         <View style={styles.sheet}>
           <PaintingPicker year={year} month={month} />
           <Button
-            label={chosen ? 'Bu tabloyla başla' : 'Ayın tablosuyla başla'}
+            label={chosen ? s.startChosen : s.startMonth}
             onPress={() => {
               if (!chosen) choosePainting(year, month, null);
               setPicking(false);

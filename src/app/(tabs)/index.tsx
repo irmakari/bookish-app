@@ -17,6 +17,7 @@ import { useDustyCount } from '@/features/shelf/dustStore';
 import { PaintingNudge } from '@/features/year/PaintingNudge';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 const filters: (BookStatus | null)[] = [null, 'reading', 'tbr', 'read', 'dnf'];
 
@@ -37,29 +38,30 @@ export default function ShelfScreen() {
     .filter((book) => book.status === 'reading')
     .sort((a, b) => a.idleDays - b.idleDays);
   const current = reading[0];
+  const s = t().shelf;
 
   return (
     <Screen scroll scrollRef={scrollRef} contentStyle={styles.content}>
       <PageHeader
-        eyebrow="Kitaplığın"
-        title="Rafım"
-        subtitle={`${books.length} kitap · ${reading.length} tanesi okunuyor`}
+        eyebrow={s.eyebrow}
+        title={s.title}
+        subtitle={s.subtitle(books.length, reading.length)}
         actions={
           <>
             {books.length > 0 && !editing ? (
-              <IconButton plain icon="expand" label="Sergi modu" onPress={() => router.push('/exhibit')} />
+              <IconButton plain icon="expand" label={s.exhibit} onPress={() => router.push('/exhibit')} />
             ) : null}
             <IconButton
               plain
               icon="lamp"
               filled={lit}
-              label={lit ? 'Işıkları kapat' : 'Işıkları aç'}
+              label={lit ? s.lightsOff : s.lightsOn}
               onPress={() => setLit(!lit)}
             />
             <IconButton
               plain
               icon={editing ? 'check' : 'edit'}
-              label={editing ? 'Düzenlemeyi bitir' : 'Rafı düzenle'}
+              label={editing ? s.finishEditing : s.edit}
               onPress={() => {
                 setEditing(!editing);
                 setFilter(null);
@@ -75,17 +77,17 @@ export default function ShelfScreen() {
         <ListRow
           bare
           leading={<Icon name="bookmark" size={20} color="textSecondary" />}
-          title="Şu an bir kitap okumuyorsun"
-          subtitle="Okuyacaklarından birini seç; ayracı sırtında görünsün."
+          title={s.notReadingTitle}
+          subtitle={s.notReadingBody}
           onPress={() => setFilter('tbr')}
         />
       ) : null}
 
       {books.length === 0 && library.loaded && !editing ? (
         <EmptyState
-          title="Rafın seni bekliyor"
-          body="İlk kitabını ekle; sırtı kapağından, kalınlığı sayfa sayısından gelsin."
-          action={{ label: 'Kitap ekle', onPress: () => router.navigate('/add') }}
+          title={s.emptyTitle}
+          body={s.emptyBody}
+          action={{ label: t().tabs.addBook, onPress: () => router.navigate('/add') }}
         />
       ) : null}
 
@@ -93,14 +95,14 @@ export default function ShelfScreen() {
         <View style={styles.editHint}>
           <Icon name="sparkle" size={18} color="textSecondary" />
           <Text variant="small" color="textSecondary" style={styles.editHintText}>
-            Süs ekle ya da kaldır. Kitapları düzenleme modu olmadan da basılı tutup istediğin rafa sürükleyebilirsin.
+            {s.editHint}
           </Text>
         </View>
       ) : null}
 
       {editing ? null : (
         <Tabs
-          options={filters.map((value) => ({ value, label: value ? statusLabel[value] : 'Tümü' }))}
+          options={filters.map((value) => ({ value, label: value ? statusLabel[value] : t().common.all }))}
           value={filter}
           onChange={setFilter}
         />
@@ -121,7 +123,7 @@ export default function ShelfScreen() {
       {/* What is being read, under the shelf: slim rows, the ribbon on the
           spine already marks them on the shelf itself. */}
       {reading.length && !editing ? (
-        <Section title="Şu an okuyorsun" style={styles.readingList}>
+        <Section title={s.readingNow} style={styles.readingList}>
           {reading.map((book) => {
             const pct = Math.round(progress(book) * 100);
             return (
@@ -140,18 +142,18 @@ export default function ShelfScreen() {
                     <View style={[styles.progressFill, { width: `${pct}%` }]} />
                   </View>
                   <Text variant="caption" color="textSecondary">
-                    s. {book.page} / {book.pages} · %{pct}
+                    {s.progress(book.page ?? 0, book.pages, pct)}
                   </Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${book.title} okumaya devam et`}
+                  accessibilityLabel={s.continueReading(book.title)}
                   hitSlop={8}
                   onPress={() => router.push({ pathname: '/session/[id]', params: { id: book.id } })}
                   style={({ pressed }) => [styles.continue, pressed && styles.nudgePressed]}
                 >
                   <Text variant="label" color="textOnAccent">
-                    Devam
+                    {s.continue}
                   </Text>
                 </Pressable>
               </Pressable>
@@ -168,8 +170,8 @@ export default function ShelfScreen() {
         <ListRow
           bare
           leading={<Icon name="book" size={20} color="textSecondary" />}
-          title="Rafında toz birikiyor"
-          subtitle={`${dusty} kitap iki aydan uzun süredir seni bekliyor. Birini açınca tozu silinir.`}
+          title={s.dustTitle}
+          subtitle={s.dustBody(dusty)}
           onPress={() => setFilter('tbr')}
         />
       ) : null}

@@ -22,18 +22,19 @@ import {
 import { setTheme, useTheme } from '@/features/theme';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, themeLabel, themeNames, themes } from '@/theme';
+import { languageName, languages, setLanguage, t, useLanguage } from '@/i18n';
 
-// Who can see the reader's shelf, and what each choice means.
-const visibilityChoices: { value: LibraryVisibility; label: string; detail: string }[] = [
-  { value: 'public', label: 'Herkes', detail: 'Bookish’te giriş yapan herkes rafını ve okuduklarını görebilir' },
-  { value: 'friends', label: 'Arkadaşlarım', detail: 'Yalnızca karşılıklı takipleştiğin kişiler görebilir' },
-  { value: 'private', label: 'Yalnızca ben', detail: 'Rafın kimseye görünmez. Kulüplerde yalnızca kulübün kitabındaki ilerlemen görünür' },
-];
+// Who can see the reader's shelf; what each choice means is in the strings.
+const visibilityValues: LibraryVisibility[] = ['public', 'friends', 'private'];
 
 export default function SettingsScreen() {
   const profile = useProfile();
   const social = useFeedState();
   const theme = useTheme();
+  const language = useLanguage();
+  const s = t().settings;
+  const visibilityChoices = visibilityValues.map((value) => ({ value, ...s.visibility[value] }));
+  const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [importing, setImporting] = useState(false);
   const [choosingVisibility, setChoosingVisibility] = useState(false);
   const visibility = visibilityChoices.find((choice) => choice.value === profile.libraryVisibility) ?? visibilityChoices[2];
@@ -44,16 +45,12 @@ export default function SettingsScreen() {
   // screen takes over on its own.
   const removeAccount = async () => {
     if (deleting) return;
-    const sure = await confirm(
-      'Hesabın silinsin mi?',
-      'Rafın, notların, alıntıların, defterin, okuma seansların, gönderilerin ve takipleşmelerin kalıcı olarak silinir. Bu geri alınamaz.',
-      'Hesabı sil',
-    );
+    const sure = await confirm(s.deleteTitle, s.deleteBody, s.deleteAccount);
     if (!sure) return;
     setDeleting(true);
     const result = await deleteAccount();
     setDeleting(false);
-    showToast(result.ok ? 'Hesabın silindi' : result.message);
+    showToast(result.ok ? s.deleted : result.message);
   };
 
   const goal = (by: number) => {
@@ -71,11 +68,7 @@ export default function SettingsScreen() {
   // Asks for notifications once; says where to turn them on if refused.
   const askToRemind = async () => {
     if (await allowReminders()) return true;
-    showToast(
-      remindersSupported
-        ? 'Bildirim izni kapalı. Telefonun Ayarlar > Bookish bölümünden açabilirsin.'
-        : 'Hatırlatmalar telefondaki uygulamada çalışır.',
-    );
+    showToast(remindersSupported ? s.notificationsOff : s.remindersPhoneOnly);
     return false;
   };
 
@@ -93,33 +86,33 @@ export default function SettingsScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} title="Ayarlar" />
+      <PageHeader style={styles.header} title={s.title} />
 
-      <ListGroup title="Hesap">
-        <Row icon="profile" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
+      <ListGroup title={s.account}>
+        <Row icon="profile" label={s.editProfile} onPress={() => router.push('/settings/profile')} />
         {/* How the reader looks in their clubs' reading rooms. */}
-        <Row icon="edit" label="Avatarı düzenle" detail="Okuma odası" onPress={() => router.push('/avatar')} />
-        <Row icon="friends" label="Takip ettiklerin" detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
-        <Row icon="lock" label="Rafımı kimler görebilir" detail={visibility.label} onPress={() => setChoosingVisibility(true)} />
+        <Row icon="edit" label={s.editAvatar} detail={s.readingRoom} onPress={() => router.push('/avatar')} />
+        <Row icon="friends" label={s.following} detail={String(social.following.length)} onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })} />
+        <Row icon="lock" label={s.whoSeesShelf} detail={visibility.label} onPress={() => setChoosingVisibility(true)} />
         <Row
           icon="block"
-          label="Engellediklerin"
+          label={s.blocked}
           detail={social.blocked.length ? String(social.blocked.length) : undefined}
           onPress={() => router.push('/settings/blocked')}
         />
       </ListGroup>
 
-      <ListGroup title="Okuma">
+      <ListGroup title={s.reading}>
         <ListRow
           leading="bookmark"
-          title="Yıllık hedef"
-          subtitle={`${profile.goal} kitap`}
+          title={s.yearlyGoal}
+          subtitle={t().common.books(profile.goal)}
           trailing={
             <View style={styles.stepper}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Azalt" onPress={() => goal(-1)} style={styles.step}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t().common.decrease} onPress={() => goal(-1)} style={styles.step}>
                 <Icon name="minus" size={16} />
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Artır" onPress={() => goal(1)} style={styles.step}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t().common.increase} onPress={() => goal(1)} style={styles.step}>
                 <Icon name="plus" size={16} />
               </Pressable>
             </View>
@@ -127,32 +120,32 @@ export default function SettingsScreen() {
         />
         <ListRow
           leading="calendar"
-          title="Aylık hedef"
-          subtitle={profile.monthlyGoal ? `Ayda ${profile.monthlyGoal} kitap` : 'Yok. İstersen bir sayı koy'}
+          title={s.monthlyGoal}
+          subtitle={profile.monthlyGoal ? s.perMonth(profile.monthlyGoal) : s.noMonthlyGoal}
           trailing={
             <View style={styles.stepper}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={profile.monthlyGoal === 1 ? 'Aylık hedefi kaldır' : 'Azalt'}
+                accessibilityLabel={profile.monthlyGoal === 1 ? s.removeMonthlyGoal : t().common.decrease}
                 disabled={!profile.monthlyGoal}
                 onPress={() => monthlyGoal(-1)}
                 style={[styles.step, !profile.monthlyGoal && styles.stepOff]}
               >
                 <Icon name="minus" size={16} color={profile.monthlyGoal ? 'text' : 'placeholder'} />
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Artır" onPress={() => monthlyGoal(1)} style={styles.step}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t().common.increase} onPress={() => monthlyGoal(1)} style={styles.step}>
                 <Icon name="plus" size={16} />
               </Pressable>
             </View>
           }
         />
-        <Row icon="calendar" label="Okuma takvimi" onPress={() => router.push('/calendar')} />
-        <Row icon="star" label="İstatistikler" onPress={() => router.push('/stats')} />
-        <Row icon="sparkle" label="Yılın özeti" onPress={() => router.push('/wrapped')} />
-        <Row icon="book" label="Tanıtımı tekrar izle" onPress={() => router.push('/onboarding')} />
+        <Row icon="calendar" label={s.calendar} onPress={() => router.push('/calendar')} />
+        <Row icon="star" label={s.stats} onPress={() => router.push('/stats')} />
+        <Row icon="sparkle" label={s.wrapped} onPress={() => router.push('/wrapped')} />
+        <Row icon="book" label={s.replayIntro} onPress={() => router.push('/onboarding')} />
       </ListGroup>
 
-      <ListGroup title="Görünüm">
+      <ListGroup title={s.appearance}>
         <View style={styles.themeGrid}>
           {themeNames.map((name) => {
             const selected = theme === name;
@@ -182,14 +175,15 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        <Row icon="book" label="Ex libris etiketi" detail={bookplateLabel} onPress={() => router.push('/settings/bookplate')} />
+        <Row icon="book" label={s.bookplate} detail={bookplateLabel} onPress={() => router.push('/settings/bookplate')} />
+        <Row icon="comment" label={s.language} detail={languageName[language]} onPress={() => setChoosingLanguage(true)} />
       </ListGroup>
 
       {/* The reminders the phone sets itself. */}
-      <ListGroup title="Bildirimler">
+      <ListGroup title={s.notifications}>
         <Toggle
-          label="Okuma hatırlatıcısı"
-          detail="O gün okumadıysan nazik bir dürtme. Mum sönerse ceza yok"
+          label={s.readingReminder}
+          detail={s.readingReminderDetail}
           value={profile.notifications.reminders}
           onChange={async (value) => {
             if (value && !(await askToRemind())) return;
@@ -200,8 +194,8 @@ export default function SettingsScreen() {
             would go out; without it, the candle can still be kept alone. */}
         {profile.notifications.reminders ? null : (
           <Toggle
-            label="Mum sönmesin"
-            detail="Her gün değil; yalnızca serin sönmek üzereyken"
+            label={s.candle}
+            detail={s.candleDetail}
             value={reminderKinds.candle}
             onChange={async (value) => {
               if (value && !(await askToRemind())) return;
@@ -210,8 +204,8 @@ export default function SettingsScreen() {
           />
         )}
         <Toggle
-          label="Meydan okumalar"
-          detail="Başladığı gün, bitmesine 3 gün kala ve son gün; hedefini tutturduysan sessiz"
+          label={s.challenges}
+          detail={s.challengesDetail}
           value={reminderKinds.challenges}
           onChange={async (value) => {
             if (value && !(await askToRemind())) return;
@@ -220,14 +214,14 @@ export default function SettingsScreen() {
         />
         {profile.notifications.reminders || reminderKinds.candle || reminderKinds.challenges ? (
           <ListRow
-            title="Hatırlatma saati"
+            title={s.reminderTime}
             subtitle={timeLabel(reminderTime)}
             trailing={
               <View style={styles.stepper}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Yarım saat önce" onPress={() => moveReminder(-30)} style={styles.step}>
+                <Pressable accessibilityRole="button" accessibilityLabel={s.halfHourEarlier} onPress={() => moveReminder(-30)} style={styles.step}>
                   <Icon name="minus" size={16} />
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Yarım saat sonra" onPress={() => moveReminder(30)} style={styles.step}>
+                <Pressable accessibilityRole="button" accessibilityLabel={s.halfHourLater} onPress={() => moveReminder(30)} style={styles.step}>
                   <Icon name="plus" size={16} />
                 </Pressable>
               </View>
@@ -239,53 +233,53 @@ export default function SettingsScreen() {
       {/* What friends do, sent by the server. Only on a phone that can get
           push: elsewhere these switches would change nothing. */}
       {pushReady ? (
-        <ListGroup title="Arkadaşlarından">
+        <ListGroup title={s.fromFriends}>
           <Toggle
-            label="Meydan okumalar"
-            detail="Seni bir meydan okumaya çağırdıklarında ya da seninkine katıldıklarında"
+            label={s.challenges}
+            detail={s.friendChallengesDetail}
             value={profile.notifications.friends}
             onChange={(value) => notify('friends', value)}
           />
           <Toggle
-            label="Kulüp sohbeti"
-            detail="Kulübünde yeni mesaj olunca; birkaç dakikada en çok bir kez"
+            label={s.clubChat}
+            detail={s.clubChatDetail}
             value={profile.notifyChat}
             onChange={(value) => updateProfile({ notifyChat: value })}
           />
           <Toggle
-            label="Notlar ve post-it’ler"
-            detail="Sana post-it bıraktıklarında ya da rafındaki bir kitaba not düştüklerinde"
+            label={s.notes}
+            detail={s.notesDetail}
             value={profile.notifications.notes}
             onChange={(value) => notify('notes', value)}
           />
         </ListGroup>
       ) : null}
 
-      <ListGroup title="Veriler">
-        <Row icon="share" label="Goodreads’ten içe aktar" onPress={() => setImporting(true)} />
+      <ListGroup title={s.data}>
+        <Row icon="share" label={s.goodreads} onPress={() => setImporting(true)} />
       </ListGroup>
 
       <ListGroup title="Bookish">
-        <Row icon="book" label="Sürüm" detail={Constants.expoConfig?.version ?? '—'} />
+        <Row icon="book" label={s.version} detail={Constants.expoConfig?.version ?? '—'} />
         <Row
           icon="close"
-          label="Çıkış yap"
+          label={s.signOut}
           danger
           onPress={async () => {
-            if (await confirm('Çıkış yapılsın mı?', 'Bu cihazdan hesabından çıkış yapılır.', 'Çıkış yap')) {
+            if (await confirm(s.signOutTitle, s.signOutBody, s.signOut)) {
               const result = await signOut();
               if (!result.ok) showToast(result.message);
             }
           }}
         />
-        <Row icon="close" label={deleting ? 'Hesap siliniyor…' : 'Hesabı sil'} danger onPress={deleting ? undefined : removeAccount} />
+        <Row icon="close" label={deleting ? s.deletingAccount : s.deleteAccount} danger onPress={deleting ? undefined : removeAccount} />
       </ListGroup>
 
       <Sheet
         visible={choosingVisibility}
         onClose={() => setChoosingVisibility(false)}
-        title="Rafımı kimler görebilir"
-        subtitle="Notların bu seçimden ayrı: her not, sen paylaşmadıkça yalnızca sende kalır."
+        title={s.whoSeesShelf}
+        subtitle={s.visibilityNote}
       >
         <ListGroup>
           {visibilityChoices.map((choice) => (
@@ -304,7 +298,25 @@ export default function SettingsScreen() {
         </ListGroup>
       </Sheet>
 
-      <Sheet visible={importing} onClose={() => setImporting(false)} title="Goodreads’ten içe aktar">
+      {/* Each language in its own name. Choosing one redraws the app in it. */}
+      <Sheet visible={choosingLanguage} onClose={() => setChoosingLanguage(false)} title={s.language} subtitle={s.languageSubtitle}>
+        <ListGroup>
+          {languages.map((value) => (
+            <ListRow
+              key={value}
+              title={languageName[value]}
+              selected={value === language}
+              onPress={() => {
+                tapFeedback();
+                setChoosingLanguage(false);
+                setLanguage(value);
+              }}
+            />
+          ))}
+        </ListGroup>
+      </Sheet>
+
+      <Sheet visible={importing} onClose={() => setImporting(false)} title={s.goodreads}>
         <GoodreadsImport onClose={() => setImporting(false)} />
       </Sheet>
     </Screen>

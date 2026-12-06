@@ -9,6 +9,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 
 import { Decor, type DecorKind, decorLabel } from './decor';
 import { addDecor, addPainting, resetShelf, useArrangement } from './shelfStore';
+import { t } from '@/i18n';
 
 export const decorKinds: DecorKind[] = [
   'plant',
@@ -40,13 +41,13 @@ export function DecorTray() {
 
   return (
     <View style={styles.tray}>
-      <SectionHeader title="Süs ekle" />
+      <SectionHeader title={t().shelf.addDecor} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.items}>
         {decorKinds.map((kind) => (
           <Pressable
             key={kind}
             accessibilityRole="button"
-            accessibilityLabel={`${decorLabel[kind]} ekle`}
+            accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
             onPress={() => addDecor(kind)}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
@@ -61,7 +62,7 @@ export function DecorTray() {
       </ScrollView>
       {/* Paintings are earned, not picked: a month read every day gives
           its own to stand on the shelf. */}
-      <SectionHeader title="Tablolarım" />
+      <SectionHeader title={t().shelf.myPaintings} />
       {finished.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.items}>
           {finished.map(({ painting, year, month }) => {
@@ -70,7 +71,7 @@ export function DecorTray() {
               <Pressable
                 key={painting.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${painting.title} tablosunu rafa koy`}
+                accessibilityLabel={t().shelf.putPainting(painting.title)}
                 accessibilityState={{ disabled: onShelf }}
                 disabled={onShelf}
                 onPress={() => addPainting(painting.id)}
@@ -88,10 +89,10 @@ export function DecorTray() {
         </ScrollView>
       ) : (
         <Text variant="small" color="textSecondary">
-          Bir ayı her gün okuyunca o ayın tablosu burada belirir; rafına koyabilirsin.
+          {t().shelf.noPaintings}
         </Text>
       )}
-      <Button variant="quiet" label="Varsayılan düzene dön" onPress={() => resetShelf(myBooks().map((book) => book.id))} />
+      <Button variant="quiet" label={t().shelf.resetLayout} onPress={() => resetShelf(myBooks().map((book) => book.id))} />
     </View>
   );
 }
