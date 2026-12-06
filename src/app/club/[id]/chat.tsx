@@ -36,6 +36,7 @@ import { isBlocked, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { isAhead as aheadOfReader, sealedLine } from '@/features/spoiler/spoiler';
+import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
@@ -124,7 +125,7 @@ export default function ClubChatScreen() {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
   const list = useRef<ScrollView>(null);
-  const [text, setText] = useState('');
+  const { inputRef, text, onChangeText, take } = useComposer();
   const [shown, setShown] = useState<Set<string>>(new Set());
   const club = clubById(id, state);
   const clubBook = club?.current;
@@ -137,7 +138,6 @@ export default function ClubChatScreen() {
   const [reporting, setReporting] = useState<SafetyTarget | null>(null);
   const byId = new Map(messages.map((message) => [message.id, message]));
   const lastId = messages.at(-1)?.id;
-  const input = useRef<TextInput>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const replying = replyTo ? byId.get(replyTo) : undefined;
@@ -151,7 +151,7 @@ export default function ClubChatScreen() {
     !shown.has(message.id);
   const startReply = (messageId: string) => {
     setReplyTo(messageId);
-    input.current?.focus();
+    inputRef.current?.focus();
   };
 
   useFocusEffect(
@@ -177,11 +177,10 @@ export default function ClubChatScreen() {
   }
 
   const send = () => {
-    const clean = text.trim();
+    const clean = take();
     if (!clean) return;
     tapFeedback();
     sendClubMessage(club, clean, replyTo ?? undefined);
-    setText('');
     setReplyTo(null);
   };
 
@@ -339,9 +338,9 @@ export default function ClubChatScreen() {
         ) : null}
         <View style={styles.composerRow}>
           <TextInput
-            ref={input}
+            ref={inputRef}
             value={text}
-            onChangeText={setText}
+            onChangeText={onChangeText}
             placeholder={book ? `Mesaj yaz (s. ${myPage})` : 'Mesaj yaz'}
             placeholderTextColor={colors.placeholder}
             style={styles.input}

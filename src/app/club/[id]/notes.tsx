@@ -15,6 +15,7 @@ import {
   useClubs,
 } from '@/features/club/clubStore';
 import { useLibrary } from '@/features/library/libraryStore';
+import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
 import { colors, radii, spacing, themed, typography } from '@/theme';
@@ -32,7 +33,7 @@ export default function ClubNotesScreen() {
   const clubBook = club?.current;
   const book = clubBook ? bookById(clubBook.bookId) : undefined;
   const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
-  const [text, setText] = useState('');
+  const { inputRef, text, onChangeText, take } = useComposer();
   const [page, setPage] = useState<string | null>(null);
   const notePage = Math.max(0, Math.min(book?.pages ?? 0, Number(page ?? myPage) || 0));
 
@@ -55,11 +56,10 @@ export default function ClubNotesScreen() {
   const notes = notesFor(clubBook.id, state);
 
   const send = () => {
-    const clean = text.trim();
+    const clean = take();
     if (!clean) return;
     tapFeedback();
     addClubNote(clubBook.id, notePage, clean);
-    setText('');
     setPage(null);
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
   };
@@ -153,8 +153,9 @@ export default function ClubNotesScreen() {
           />
         </View>
         <TextInput
+          ref={inputRef}
           value={text}
-          onChangeText={setText}
+          onChangeText={onChangeText}
           placeholder="Bu sayfada aklına gelen…"
           placeholderTextColor={colors.placeholder}
           style={styles.input}
