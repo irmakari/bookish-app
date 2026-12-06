@@ -4,7 +4,15 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Avatar, BackButton, EmptyState, ListRow, PageHeader, Screen, SectionHeader, showToast, Tabs, Text, TextField } from '@/components/ui';
 import type { Friend } from '@/data/feed';
-import { followsMe, readingNow, searchPeople, toggleFollow, useFeedState, usePeople } from '@/features/feed/feedStore';
+import {
+  followsMe,
+  readingNow,
+  refreshSocial,
+  searchPeople,
+  toggleFollow,
+  useFeedState,
+  usePeople,
+} from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
@@ -44,12 +52,24 @@ export default function PeopleScreen() {
     };
   }, [query, tab]);
 
+  // Pulling down asks again: who follows whom, or the search.
+  const refresh = () =>
+    tab === 'find'
+      ? searchPeople(query).then(
+          (people) => {
+            setFound(people);
+            setFailed(false);
+          },
+          () => setFailed(true),
+        )
+      : refreshSocial();
+
   const known = (ids: string[]) => ids.map((id) => social.people[id]).filter((p): p is Friend => !!p);
   const list = tab === 'following' ? known(social.following) : tab === 'followers' ? known(social.followers) : found ?? [];
   const searching = tab === 'find' && found === null && !failed;
 
   return (
-    <Screen scroll contentStyle={styles.content}>
+    <Screen scroll onRefresh={refresh} contentStyle={styles.content}>
       <BackButton />
       <PageHeader style={styles.header} title="Okurlar" />
       <Tabs
