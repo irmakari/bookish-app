@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -28,6 +28,24 @@ type SheetProps = {
   onHidden?: () => void;
   children: ReactNode;
 };
+
+// What comes after a sheet, held until it has gone. iOS shows one modal at
+// a time: a second sheet, a photo picker or a modal screen opened while a
+// sheet is still sliding away is refused, and the screen stops taking
+// touches. `after` keeps the next step and `run`, given to the sheet's
+// `onHidden`, does it once the sheet is out of sight.
+export function useAfterSheet() {
+  const next = useRef<(() => void) | null>(null);
+  const after = useCallback((action: () => void) => {
+    next.current = action;
+  }, []);
+  const run = useCallback(() => {
+    const action = next.current;
+    next.current = null;
+    action?.();
+  }, []);
+  return { after, run };
+}
 
 // How far, or how fast, the sheet must be pulled down to let it go.
 const DISMISS_DISTANCE = 110;

@@ -12,7 +12,7 @@ export { PageHeader, type PageHeaderTab } from './PageHeader';
 export { Screen } from './Screen';
 export { SearchField } from './SearchField';
 export { Section, SectionHeader } from './Section';
-export { Sheet } from './Sheet';
+export { Sheet, useAfterSheet } from './Sheet';
 export { StarRating } from './StarRating';
 export { StatTile } from './StatTile';
 export { type TabOption, Tabs } from './Tabs';

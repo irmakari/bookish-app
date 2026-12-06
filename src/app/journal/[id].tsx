@@ -6,7 +6,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Chip, confirm, EmptyState, Icon, IconButton, type IconName, Sheet, showToast, Text, TopBar } from '@/components/ui';
+import { Button, Chip, confirm, EmptyState, Icon, IconButton, type IconName, Sheet, showToast, Text, TopBar, useAfterSheet } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { moodsForBook } from '@/data/readingLog';
 import { type JournalItem, buildJournal, PAGE_RATIO, paperLabel, placementFor } from '@/features/journal/journalModel';
@@ -55,6 +55,13 @@ export default function JournalScreen() {
   const [selected, setSelected] = useState<JournalItem | null>(null);
   const [editNote, setEditNote] = useState<string | null>(null);
   const [editQuote, setEditQuote] = useState<string | null>(null);
+  // What a tile or a button chose waits until its sheet has gone: iOS
+  // shows one sheet, picker or modal screen at a time.
+  const { after, run } = useAfterSheet();
+  const thenAdding = (action: () => void) => {
+    after(action);
+    setAdding(false);
+  };
 
   const journal = useMemo(() => {
     const own = bookById(id);
@@ -122,7 +129,6 @@ export default function JournalScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/book/[id]', params: { id } }));
 
   const addPicture = async (camera: boolean) => {
-    setAdding(false);
     if (camera) {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
@@ -235,13 +241,13 @@ export default function JournalScreen() {
         <Round icon="plus" label={t().journal.add} onPress={() => setAdding(true)} primary />
       </View>
 
-      <Sheet visible={adding} onClose={() => setAdding(false)} title={t().journal.addTitle} subtitle={t().journal.page(current + 1)}>
+      <Sheet visible={adding} onClose={() => setAdding(false)} onHidden={run} title={t().journal.addTitle} subtitle={t().journal.page(current + 1)}>
         <View style={styles.addGrid}>
-          <AddTile icon="edit" label={t().journal.kinds.note} onPress={() => { setAdding(false); setNoteOpen(true); }} />
-          <AddTile icon="quote" label={t().journal.kinds.quote} onPress={() => { setAdding(false); setQuoteOpen(true); }} />
-          <AddTile icon="photo" label={t().journal.kinds.photo} onPress={() => addPicture(false)} />
-          <AddTile icon="camera" label={t().journal.camera} onPress={() => addPicture(true)} />
-          <AddTile icon="sparkle" label={t().journal.kinds.sticker} onPress={() => { setAdding(false); setStickers(true); }} />
+          <AddTile icon="edit" label={t().journal.kinds.note} onPress={() => thenAdding(() => setNoteOpen(true))} />
+          <AddTile icon="quote" label={t().journal.kinds.quote} onPress={() => thenAdding(() => setQuoteOpen(true))} />
+          <AddTile icon="photo" label={t().journal.kinds.photo} onPress={() => thenAdding(() => addPicture(false))} />
+          <AddTile icon="camera" label={t().journal.camera} onPress={() => thenAdding(() => addPicture(true))} />
+          <AddTile icon="sparkle" label={t().journal.kinds.sticker} onPress={() => thenAdding(() => setStickers(true))} />
         </View>
       </Sheet>
 
@@ -307,6 +313,7 @@ export default function JournalScreen() {
           setEditQuote(null);
         }}
         onSaved={placeNew}
+        onHidden={run}
         footer={
           editingQuote ? (
             <View style={styles.quoteExtras}>
@@ -315,16 +322,18 @@ export default function JournalScreen() {
                 variant="secondary"
                 label={t().journal.quoteCard}
                 onPress={() => {
+                  const quoteId = editingQuote.id;
+                  after(() => router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId } }));
                   setEditQuote(null);
-                  router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: editingQuote.id } });
                 }}
               />
               <Button
                 variant="secondary"
                 label={t().journal.shareInFeed}
                 onPress={() => {
+                  const quoteId = editingQuote.id;
+                  after(() => router.push({ pathname: '/compose', params: { kind: 'quote', bookId: book.id, quoteId } }));
                   setEditQuote(null);
-                  router.push({ pathname: '/compose', params: { kind: 'quote', bookId: book.id, quoteId: editingQuote.id } });
                 }}
               />
             </View>

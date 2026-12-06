@@ -1,0 +1,159 @@
+# Rafım: uçtan uca test senaryoları
+
+Kapsam: alt menüdeki **Rafım** sekmesi ve oradan gidilen her sayfa (kitap detayı, okuma oturumu, okuma günlüğü, sergi modu, tablo, paylaşım/inceleme, sheet'ler).
+Ortam: iPhone 16 simülatörü (iOS 18.1), dev client + Metro, **canlı Supabase** (yazan senaryolar gerçek hesaba yazar; geri alınmayanlar en altta).
+Test tarihi: 2026-12-06. Test kitabı: "Test Kitabı QA" (100 sayfa), test sonunda raftan kaldırıldı.
+
+İşaretler: `[x]` geçti · `[!]` hata bulundu · `[-]` atlandı (neden yanında) · `[ ]` henüz yok
+Tür: **K** = kodsal test · **S** = simülatörde kullanıcı gözüyle
+Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
+
+## 0. Kodsal kontroller
+- [x] K0.1 TypeScript (`npm run typecheck`) hatasız
+- [!] K0.2 Lint (`npm run lint`) hatasız → **2 hata, Rafım dışı:** `tr.ts:1246` ve `en.ts:1251`'de `challenges.finished` iki kez tanımlı; ikincisi ("Biten meydan okumalar") birincisini ("Bitenler") eziyor. Commit'lenmemiş meydan okuma değişikliğinden geliyor (B10).
+- [x] K0.3 Veritabanı testleri (`supabase/tests/run.sh`) yeşil (failures: 0)
+- [x] K0.4 Sayfa / yüzde ayrıştırma (`parsePage`, yüzde ↔ sayfa) sınır değerleri: boş, 0, son sayfa, son sayfa+1, negatif yok, %0, %100, %101
+- [x] K0.5 Rafım ekranındaki her `router.push` hedefinin route dosyası var (`/exhibit`, `/book/[id]`, `/session/[id]`, `/journal/[id]`, `/painting`, `/compose`, `/share/card`, `/add`)
+- [x] K0.6 TR ve EN çevirilerinde anahtarlar eşit (`en.ts` tipini `tr.ts`'ten alıyor; typecheck geçti)
+
+## 1. Rafım ana ekranı (S)
+- [x] S1.1 Alt menüden Rafım açılıyor, sekme seçili görünüyor
+- [x] S1.2 Başlık: "Kitaplığın" / "Rafım" ve alt başlık "N kitap · M tanesi okunuyor" doğru sayıyla (kitap kaldırınca 7→6, 5→4 güncellendi)
+- [x] S1.3 Raf çiziliyor: kitap sırtları, raflar, süsler, mum; boş/kırık görsel yok
+- [x] S1.4 Filtre sekmeleri: seçilmeyenler soluklaşıyor, rafın şekli bozulmuyor (UX notları: boş filtrede mesaj yok, filtre satırı kesik)
+- [x] S1.5 Lamba düğmesi: ışıklar kapanıyor / açılıyor
+- [x] S1.6 Mum'a dokununca seri açıklaması çıkıyor
+- [x] S1.7 "Şu an okuyorsun" listesi: ilerleme çubuğu, "s. X / Y · %Z" doğru
+- [x] S1.8 Okunan kitap satırına dokununca kitap detayı açılıyor
+- [x] S1.9 "Devam" düğmesi doğru kitabın okuma oturumunu açıyor
+- [-] S1.10 Toz / "okumuyorsun" satırları: hesapta bayat kitap yok, satır çıkmadı (veriyle denenemedi)
+- [x] S1.11 Ay tablosu kartı görünüyor ("Aralık tablonu tamamla · 6/31") ve tablo sayfasını açıyor
+- [x] S1.12 Sayfa kaydırması akıcı; son içerik alt menünün üstünde kalıyor
+
+## 2. Rafı düzenleme (S)
+- [x] S2.1 Düzenle → ipucu kartı + süs tepsisi; filtreler, alt bölümler ve sergi düğmesi gizleniyor
+- [x] S2.2 Süs eklenince rafa geliyor (yeni rafa, ~1 sn gecikmeyle); çarpı siliyor
+- [-] S2.3 Tablolarım: henüz biten ay tablosu yok, liste boş ("Bir ayı her gün okuyunca…" mesajı doğru)
+- [x] S2.4 Kitabı basılı tutup başka rafa sürükleme → yeni yerinde kalıyor (Rafım ve Sergi aynı düzeni paylaşıyor)
+- [!] S2.5 "Varsayılan düzene dön" **gerçek hesapta basılmadı**: kodda onay da geri alma da yok, tek dokunuş tüm düzeni siliyor (B5)
+- [x] S2.6 Bitti (tik) → normal görünüm, filtre "Okuyorum"dan "Tümü"ne sıfırlandı
+- [x] S2.7 Uygulama yeniden açılınca düzen korunuyor
+
+## 3. Sergi modu (S)
+- [x] S3.1 Genişlet düğmesi sergi modunu açıyor ("Irmak Arı'nın kitaplığı · 7 kitap · Aralık 2026")
+- [x] S3.2 Işık aç/kapa, düzenle (süs ekle/kaldır, sürükle), paylaş (iOS paylaşım menüsü açıldı, paylaşılmadan kapatıldı). Notlar: menü ~2 sn sonra açılıyor ve arada gösterge yok; dosya adı UUID (B16)
+- [x] S3.3 Kapat → Rafım'a dönüyor, sergide yapılan düzen Rafım'da görünüyor
+
+## 4. Kitap detayı (S)
+- [x] S4.1 Sırta dokununca kitap raftan çıkıp açılıyor (animasyon), detay sayfası geliyor
+- [x] S4.2 Geri düğmesi kitabı rafa geri koyuyor (aynı yuvaya), Rafım'a dönülüyor
+- [x] S4.3 Soldan kenar kaydırması geri götürüyor: listeden açılınca sistem hareketi, raftan açılınca sayfanın kendi hareketi (kitap rafa kapanarak dönüyor)
+- [x] S4.4 Bilgiler: sayfa, yıl, yayınevi; durum etiketi doğru (yayınevi kelime ortasından kırılıyor, B11)
+- [x] S4.5 Durum etiketi → durum sheet'i; mevcut durum tikli
+- [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; **ama** Okuyacağım'a almak sayfayı sessizce sıfırlıyor (B2)
+- [x] S4.7 "Okudum" seçince bitiş tarihi soruluyor (ardından gelen "o gün kaç sayfa" sorusu için B6)
+- [x] S4.8 Okudum / Yarım bıraktım kitapta yıldız puanı verilebiliyor ve değişiyor
+- [x] S4.9 İlerleme kartı: yüzde, "Sayfa X / Y · N sayfa kaldı" doğru
+- [x] S4.10 Ayraç rengi değişiyor, raftaki sırtta yansıyor
+- [x] S4.11 "Sayfa gir": geçersiz sayfada hata, Kaydet kapalı; geçerli sayfada ilerleme güncelleniyor
+- [x] S4.12 Sayfa ↔ Yüzde modu aynı yeri koruyor (mod kitaba kalıcı yazılıyor, UX notu)
+- [x] S4.13 Son sayfa girilince "Bitirdin mi?" açılıyor; "Okudum olarak işaretle" kitabı Okudum'a taşıyor (B1 düzeltildi, 2026-12-07)
+- [x] S4.14 Zaman çizelgesi: başlama / bitiş düzenlenebiliyor; bitiş başlamadan önce seçilemiyor
+- [x] S4.15 "…" menüsü: İnceleme paylaş, Durumu değiştir, Kapağın fotoğrafını çek, Kapağı galeriden seç, Raftan kaldır. Galeri → kırpma ekranı açıldı, Vazgeç temiz döndü. "Kullan" basılmadı: kapak herkese açık `covers` kovasına yükleniyor ve kitap silinince dosya kalıyor (B8). Karışık fotoğrafta sırt rengi siyah çıktı (B17)
+- [x] S4.16 İnceleme paylaş → compose doğru kitapla açılıyor; yayınlandı (sonra Akış'a atıyor, UX notu)
+- [x] S4.17 Raftan kaldır → onay; Vazgeç kitabı bıraktı, Kaldır sildi, "Raftan kaldırıldı" toast'ı, Rafım'a dönüldü, sayılar güncellendi
+- [x] S4.18 Arkadaş post-it'i (Gece Yarısı Kütüphanesi, themartinipolice) görünüyor, dokununca büyüyor, boşluğa dokununca kapanıyor. İlerideki sayfaların kilidi: veride örnek yok, denenemedi
+- [x] S4.19 Var olmayan kitap id'si → "bulunamadı" + Rafa dön
+
+## 5. Okuma oturumu (S)
+- [x] S5.1 Oturum ekranı: mum sönük, 00:00, "Hazır olduğunda başla"
+- [x] S5.2 Başla / Duraklat / Sürdür doğru
+- [x] S5.3 Süre varken Kapat → "kaydetmeden çık" onayı; vazgeçince ekranda kalıyor
+- [x] S5.4 Bitir → "Nereye geldin?", okunan sayfa ipucu, ruh hali
+- [x] S5.5 Kaydet → toast, geri dönüş, ilerleme ve mum güncel (12 sn → "1 dk", B9). Son sayfada kaydedince "Bitirdin mi?" açılıyor, "Henüz değil" kitaba döndürüyor (B1 düzeltildi)
+- [x] S5.6 Süre yokken "Sadece sayfa gir" → sayfa sheet'i, kaydedince geri (son sayfa da aynı düzeltmeden geçiyor, B1)
+- [x] S5.7 Okuyacağım kitapta Başla → durum Okuyorum oluyor
+
+## 6. Okuma günlüğü (S)
+- [x] S6.1 Kitap detayındaki defter günlüğü açıyor
+- [x] S6.2 + → ekleme sheet'i (not, alıntı, fotoğraf, kamera, çıkartma)
+- [x] S6.3 Not ekle / düzenle / sil (onaylı) çalışıyor; + menüsünden Not artık açılıyor (B1 düzeltildi)
+- [x] S6.4 Alıntı + menüsünden eklendi; "Alıntı kartı yap" kart ekranını, "Akışta paylaş" gönderi ekranını açıyor (B1 düzeltildi; paylaşılmadı)
+- [x] S6.5 Çıkartma seçici + menüsünden açılıyor; Fotoğraf seçici de sheet kapanınca açılıyor, Vazgeç temiz dönüyor (B1 düzeltildi)
+- [x] S6.6 Kâğıt türü değişiyor
+- [x] S6.7 Sayfalar arası geçiş (silme sonrası başlık hatası B13)
+- [x] S6.8 Sayfayı paylaş → paylaşım kartı açılıyor
+- [x] S6.9 Kapat → kitap detayına dönüyor
+
+## 7. Genel
+- [x] S7.1 Değişiklikler uygulama yeniden açılınca korunuyor
+- [x] S7.2 Cihaz loglarında JS hatası yok; tek kırmızı satır B1'in "already presenting" uyarısıydı; düzeltmeden sonra o da yok. (Metro arka planda çalıştığı için konsolu okunamadı; ekranda kırmızı hata çıkmadı.)
+
+---
+
+## Bulgular
+
+### Kritik
+- **B1 — DÜZELTİLDİ (2026-12-07).** Sheet'ten sheet'e geçiş ekranı donduruyordu (iOS). `Sheet` bir RN `<Modal>`; kapanma animasyonu bitmeden ikinci Modal açılınca iOS "Attempt to present RCTFabricModalHostViewController … which is already presenting" diyor ve ekran hiçbir dokunuşu almıyor (çıkış: uygulamayı kapatmak). Yerler:
+  - `src/features/library/editors.tsx` PageForm Kaydet → `onClose(); onFinished()` (kitap detayı ve oturumda son sayfa → "Bitirdin mi?")
+  - `src/app/session/[id].tsx` `save()` son sayfada `setEnding(false); setFinishing(true)` ve PageSheet `onFinished`
+  - `src/app/journal/[id].tsx` + menüsü → Not / Alıntı / Çıkartma / Fotoğraf; alıntı kartı → `/share/card`
+  - `src/app/club/[id]/room.tsx` (3 yer), `src/app/gallery.tsx:68` + `MonthPainting.tsx:113`
+  - Doğru kalıp zaten var: kitap "…" menüsü, sonraki işi state'te bekletip `onHidden`'da çalıştırıyor.
+  - **Düzeltme:** `Sheet.tsx`'e `useAfterSheet()` eklendi (sonraki adımı tutar, `onHidden`'da çalıştırır). PageSheet, oturum, defter (+ menüsü, fotoğraf seçici, alıntı kartı, akışta paylaş) ve tablo paylaşımı buna geçti. Kulüp odası "aynı anda tek sheet" kuralına geçti: "Hâlâ okuyor musun?" oda boşalınca ağ cevabından önce kapandığı için kuyruk orada yetmiyordu.
+  - **Simülatörde doğrulandı:** defter + menüsünün dört seçeneği, alıntı kartı, akışta paylaş, oturumda ve kitap detayında son sayfa → "Bitirdin mi?". Cihaz logunda "already presenting" yok.
+  - **Yalnızca kodda (tip kontrolü + lint):** kulüp odası (oturup ≥1 dk okumak ve 2 saat beklemek gerekiyor) ve tablo paylaşımı (tamamlanmış ay tablosu yok).
+
+### Yüksek
+- **B2** Okuyacağım'a almak sayfayı sessizce 0'lıyor; yeniden sayfa girilince aynı sayfalar ikinci kez sayılıyor (100 sayfalık kitapta "Bugün 125 sayfa okudun"). İstatistik, mum ve ay tablosu şişiyor.
+- **B3** Okudum → Okuyorum'a dönünce sayfa %100'de kalıyor.
+- **B4** %100'deki kitap Yarım bıraktım yapılınca "0 sayfa kaldı" yazıyor.
+- **B5** "Varsayılan düzene dön" onaysız ve geri alınamaz; tek dokunuş süsleri, yerleşimi ve rafa konan tabloları siliyor (`DecorTray.tsx:95`).
+
+### Orta
+- **B6** Okudum seçince "O gün kaç sayfa okudun?" bugünün sayfası zaten girilmişken de soruluyor (çift sayım riski); toast giriş alanını örtüyor.
+- **B7** Zaman çizelgesi "dün bitirdi" ile "bugün okuyor"u aynı anda gösterebiliyor.
+- **B8** Kitap kaldırılınca `reading_sessions` kalıyor (istatistikte hayalet okuma); `covers` (herkese açık) ve `journal` kovasındaki dosyalar da silinmiyor (`libraryStore.ts:377`). Onay metni "Notların ve alıntıların da silinir" diyor; aslında defter (çıkartma, fotoğraf) de siliniyor, okuma geçmişi kalıyor.
+- **B9** 12 saniyelik oturum "1 dk" olarak kaydediliyor (`Math.max(1, …)`).
+- **B10** `challenges.finished` TR/EN'de çift tanım (lint hatası, Rafım dışı).
+
+### Düşük
+- **B11** Yayınevi ("HarperCollins") kelime ortasından kırılıyor.
+- **B12** Katalog başlıklarında Türkçe harf yok ("Gece Yarisi", "Hayvan Ciftligi").
+- **B13** Günlükte silmeden sonra başlık "Sayfa 2 / 1".
+- **B14** Diğer sayfalarda içerik varken boş 1. sayfa "Defterin boş" diyor.
+- **B15** Alıntı formundaki ikonlar dolu leke gibi görünüyor.
+- **B16** Sergi paylaşımı: iOS'ta `fileName` kullanılmıyor, dosya "DD738D63-….png" adıyla gidiyor; menü ~2 sn gecikmeyle açılıyor, arada yükleniyor göstergesi yok.
+- **B17** Kapak kırpma: sırt rengi en sık 16'lık renk kovası; karışık fotoğrafta gölgeler kazanıyor ve sırt siyah çıkıyor.
+- **B18** Süs eklemek ~1 sn gecikmeli; yeni süs hep en sona (gerekirse yeni rafa) gidiyor, kullanıcı nereye geldiğini aramak zorunda.
+
+## UX taraması (Rafım ve çevresi)
+
+**Eksik**
+- Boş filtrede (ör. Yarım bıraktım'da kitap yoksa) mesaj yok; raf sadece soluk.
+- Başlıktaki üç ikonun (genişlet, lamba, kalem) etiketi yok; ilk kullanımda ne yaptıkları belli değil.
+- Lamba durumu kalıcı değil; Sergi de her açılışta ışıklar açık başlıyor.
+- Sheet'lerde Vazgeç düğmesi yok (sadece aşağı kaydırma).
+- Oturumdan çıkış diyaloğunda "Kaydet ve çık" yok; birincil düğme "Kaydetme".
+- Raftan kaldırma toast'ında "Geri al" yok; "Varsayılan düzene dön"de onay yok (B5).
+- Paylaşım hazırlanırken gösterge yok (B16).
+
+**Fazla / gereksiz**
+- Yüzde/sayfa çipi kitabın modunu kalıcı değiştiriyor; tek seferlik bir bakış için fazla etkili.
+- İnceleme yayınlandıktan sonra Akış'a atması, kullanıcıyı kitaptan koparıyor.
+
+**Kafa karıştıran**
+- Sekme "Raf", sayfa başlığı "Rafım".
+- Filtre satırı ekranın sağında kesik ("Yarım br…") ve kaydırılabildiğine dair ipucu yok.
+- "Şu an okuyorsun" listesi seçili filtreyi izlemiyor.
+- Mumun anlamı ancak dokununca öğreniliyor.
+- Ruh hali satırı sheet'in en altında, gözden kaçıyor.
+- Tablo sayfasında iki aynı "<" var: biri geri, biri önceki ay.
+- Düzenleme ipucu Rafım'da ve Sergi'de farklı metinle anlatılıyor.
+- Menü → compose geçişinde belirgin gecikme var.
+
+## Canlıda kalan test verisi
+- 1984 üzerinde "Test incelemesi (silinecek)" inceleme gönderisi (Akış'tan silinmeli).
+- "Test Kitabı QA"nın `reading_sessions` kayıtları (bugün, toplam ~125 sayfa): kitap kaldırma bunları silmiyor (B8), bugünkü istatistikte görünebilir.
+- Kitap, alıntısı ("QA test alıntısı (silinecek)"), defteri ve Kareli kâğıt ayarı kitapla birlikte silindi. Raf düzeni testten önceki haline döndü.
+- B1 doğrulaması (2026-12-07): "Test Kitabı B1" (10 sayfa) eklendi, okundu olarak işaretlendi ve kaldırıldı. Alıntısı kitapla silindi; bugünkü `reading_sessions` kayıtları (~10 sayfa, 1 dk) kalıyor (B8).

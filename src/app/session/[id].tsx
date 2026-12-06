@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TopBar } from '@/components/ui';
+import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TopBar, useAfterSheet } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import type { ReadingMood } from '@/data/readingMoods';
@@ -54,6 +54,8 @@ export default function SessionScreen() {
   const [paging, setPaging] = useState(false);
   const [mood, setMood] = useState<ReadingMood | null>(null);
   const percent = usePercentMode(id ?? '', book?.pages ?? 0);
+  // The finish sheet waits until the one asking for the page has gone.
+  const { after, run } = useAfterSheet();
   const startedAt = useRef<number | null>(null);
   const banked = useRef(0);
 
@@ -113,11 +115,12 @@ export default function SessionScreen() {
     logSession({ date: today(), bookId: book.id, pages, minutes, mood: mood ?? undefined });
     setPage(book.id, pageValue, { log: false });
     successFeedback();
-    setEnding(false);
     if (pageValue >= book.pages) {
-      setFinishing(true);
+      after(() => setFinishing(true));
+      setEnding(false);
       return;
     }
+    setEnding(false);
     showToast(pages ? t().session.savedPages(minutes, pages) : t().session.savedMinutes(minutes));
     goBack();
   };
@@ -162,7 +165,7 @@ export default function SessionScreen() {
         </View>
       </Screen>
 
-      <Sheet visible={ending} onClose={() => setEnding(false)} title={t().progress.whereTitle} subtitle={t().session.readFor(clock(elapsed))}>
+      <Sheet visible={ending} onClose={() => setEnding(false)} onHidden={run} title={t().progress.whereTitle} subtitle={t().session.readFor(clock(elapsed))}>
         {ending ? <EndForm book={book} startPage={startPage} mood={mood} onMood={setMood} onSave={save} /> : null}
       </Sheet>
 
@@ -174,14 +177,7 @@ export default function SessionScreen() {
         onFinished={() => setFinishing(true)}
       />
 
-      <FinishSheet
-        book={book}
-        visible={finishing}
-        onClose={() => {
-          setFinishing(false);
-          goBack();
-        }}
-      />
+      <FinishSheet book={book} visible={finishing} onClose={() => setFinishing(false)} onHidden={() => goBack()} />
     </View>
   );
 }
