@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type ImageSourcePropType, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   FadeIn,
@@ -13,7 +13,10 @@ import Animated, {
 import Svg, { Defs, Mask, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Avatar, Text } from '@/components/ui';
+import { Avatar as Photo, Text } from '@/components/ui';
+import type { Avatar } from '@/features/avatar/avatar';
+import type { Figure } from '@/features/avatar/figures';
+import { FigureImage } from '@/features/avatar/FigureImage';
 
 import {
   CHAIR_SPRITE,
@@ -33,12 +36,25 @@ import {
 export type RoomReader = {
   id: string;
   seatId: string;
-  look: number;
+  avatar: Avatar;
   name: string;
   avatarUri?: string;
   // Reading, or away on a short break.
   status: 'reading' | 'break';
   mine: boolean;
+};
+
+// One thing drawn in the room: a reader (a figure in their colours) or a
+// plain picture (an empty chair, a table top).
+type Drawn = {
+  key: string;
+  depth: number;
+  source?: ImageSourcePropType;
+  figure?: Figure;
+  avatar?: Avatar;
+  box: { left: number; top: number; width: number; height: number };
+  shown: number;
+  mirrored: boolean;
 };
 
 type CafeRoomProps = {
@@ -97,7 +113,7 @@ export function CafeRoom({
 
   // What answers a tap, nearest first: readers, then free chairs.
   const box = (seat: Seat) => {
-    const { sprite, shown } = readerPicture(seat, 0);
+    const { sprite, shown } = readerPicture(seat, 'woman');
     const b = spriteBox(sprite, seat.x, seat.y, seat.mirrored);
     return {
       left: b.left,
@@ -261,12 +277,13 @@ export function CafeRoom({
               sit behind, from the back of the room to the front. */}
               {[
                 ...seated.map(({ reader, seat }) => {
-                  const { sprite, shown } = readerPicture(seat, reader.look);
+                  const { sprite, shown } = readerPicture(seat, reader.avatar.body);
                   const b = spriteBox(sprite, seat.x, seat.y, seat.mirrored);
                   return {
                     key: reader.id,
                     depth: seat.depth ?? seat.y,
-                    source: sprite.source,
+                    figure: sprite.figure,
+                    avatar: reader.avatar,
                     box: b,
                     shown,
                     mirrored: seat.mirrored,
@@ -295,7 +312,7 @@ export function CafeRoom({
                 })),
               ]
                 .sort((a, b) => a.depth - b.depth)
-                .map(({ key, source, box: b, shown, mirrored }) => (
+                .map(({ key, source, figure, avatar, box: b, shown, mirrored }: Drawn) => (
                   // A reader behind a table is cut at the waist, under the table top.
                   <View
                     key={key}
@@ -310,11 +327,21 @@ export function CafeRoom({
                       },
                     ]}
                   >
-                    <Image
-                      source={source}
-                      contentFit="fill"
-                      style={[{ width: b.width, height: b.height }, mirrored && styles.mirrored]}
-                    />
+                    {figure && avatar ? (
+                      <FigureImage
+                        figure={figure}
+                        avatar={avatar}
+                        width={b.width}
+                        height={b.height}
+                        style={mirrored && styles.mirrored}
+                      />
+                    ) : (
+                      <Image
+                        source={source}
+                        contentFit="fill"
+                        style={[{ width: b.width, height: b.height }, mirrored && styles.mirrored]}
+                      />
+                    )}
                   </View>
                 ))}
               {evening ? <EveningLight seats={seated.map((entry) => entry.seat)} /> : null}
@@ -393,7 +420,7 @@ function ReaderTag({
   y: SharedValue<number>;
   nameZoom: number;
 }) {
-  const { sprite } = readerPicture(seat, reader.look);
+  const { sprite } = readerPicture(seat, reader.avatar.body);
   const b = spriteBox(sprite, seat.x, seat.y, seat.mirrored);
   const across = sprite.headX ?? 0.5;
   const headX = b.left + b.width * (seat.mirrored ? 1 - across : across);
@@ -414,7 +441,7 @@ function ReaderTag({
   return (
     <Animated.View pointerEvents="none" style={[styles.tagSlot, place]}>
       <View style={[styles.bubble, { borderColor: ring }]}>
-        <Avatar uri={reader.avatarUri} name={reader.name} size={BUBBLE - 4} />
+        <Photo uri={reader.avatarUri} name={reader.name} size={BUBBLE - 4} />
       </View>
       <Animated.View style={[styles.nameSlot, seat.nameSide === 'right' ? styles.nameRight : styles.nameLeft, named]}>
         <View style={styles.name}>

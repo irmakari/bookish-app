@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Icon, type IconName, Sheet, showToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
-import { pickFor, READER_SPRITES, SEATS, SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
+import { avatarFor, type Body, DEFAULT_AVATAR, useSavedAvatar } from '@/features/avatar/avatar';
+import { pickFor, SEATS, SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
 import { CafeRoom, type RoomReader } from '@/features/club/CafeRoom';
 import { clubById, clubPerson, pageOf, useClubs } from '@/features/club/clubStore';
 import { tapFeedback } from '@/lib/haptics';
@@ -112,6 +113,11 @@ export default function ClubRoomScreen() {
   };
 
   const myId = state.userId ?? 'me';
+  // The reader's own avatar, as made in the avatar editor.
+  const savedAvatar = useSavedAvatar();
+  const myAvatar = savedAvatar ?? DEFAULT_AVATAR;
+  // Readers make their avatar on the way in the first time (see the club
+  // page); until then, or if they skipped it, they sit as a default one.
   // Everyone but the reader, nearest seats first, topped up with samples.
   const others = (club?.members ?? []).filter((member) => member.userId !== state.userId);
   const sampleCount = Math.min(SAMPLE_NAMES.length, Math.max(0, LIVELY - others.length));
@@ -152,19 +158,40 @@ export default function ClubRoomScreen() {
     const subscription = AppState.addEventListener('change', onAppState);
     return () => subscription.remove();
   }, []);
-  const firstLook = pickFor(id ?? '', READER_SPRITES.length);
-  // Each reader takes the nearest free seat that suits their look.
-  const used = new Set(session ? [session.seatId] : []);
+  // Women and men in turn, so the room is mixed. Prototype: nobody else has
+  // made an avatar yet, so each gets steady made-up colours.
+  const firstBody = pickFor(id ?? '', 2);
+  const bodyOf = (index: number): Body => ((firstBody + index) % 2 === 0 ? 'woman' : 'man');
+  const fitsMe = (seatId: string) => {
+    const seat = SEATS.find((candidate) => candidate.id === seatId);
+    return !!seat && seatFits(seat, myAvatar.body);
+  };
+  // Where the reader sits: their seat, unless they came back from the avatar
+  // editor as someone not drawn for it (a man on a bar stool); then the
+  // nearest seat that suits them, the session carrying on.
+  const sessionSeat = SEATS.find((seat) => seat.id === session?.seatId);
+  const mySeatId =
+    sessionSeat && !seatFits(sessionSeat, myAvatar.body)
+      ? [...SEATS]
+          .filter((seat) => seatFits(seat, myAvatar.body))
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - sessionSeat.x, a.y - sessionSeat.y) -
+              Math.hypot(b.x - sessionSeat.x, b.y - sessionSeat.y),
+          )[0]?.id
+      : session?.seatId;
+  // Each reader takes the nearest free seat they are drawn for.
+  const used = new Set(mySeatId ? [mySeatId] : []);
   const readers: Reader[] = people.flatMap((person, index) => {
-    const look = firstLook + index;
-    const seat = SEATS_BY_NEARNESS.find((candidate) => !used.has(candidate.id) && seatFits(candidate, look));
+    const avatar = avatarFor(person.id, bodyOf(index));
+    const seat = SEATS_BY_NEARNESS.find((candidate) => !used.has(candidate.id) && seatFits(candidate, avatar.body));
     if (!seat) return [];
     used.add(seat.id);
     return [
       {
         id: person.id,
         seatId: seat.id,
-        look,
+        avatar,
         name: person.name,
         avatarUri: person.avatarUri,
         status: person.sample && pickFor(`${person.id}-break`, 4) === 0 ? 'break' : 'reading',
@@ -179,19 +206,16 @@ export default function ClubRoomScreen() {
       },
     ];
   });
-  // Prototype: the reader's own look is a woman's, the one drawn in every
-  // pose, so any free seat suits them.
-  const myLook = (firstLook + people.length) % 2 === 0 ? firstLook + people.length : firstLook + people.length + 1;
 
   const elapsed = session
     ? Math.max(0, Math.floor(((session.pausedAt ?? now) - session.startedAt - session.pausedFor) / 1000))
     : 0;
-  if (session) {
+  if (session && mySeatId) {
     const me = clubPerson(myId, state);
     readers.push({
       id: myId,
-      seatId: session.seatId,
-      look: myLook,
+      seatId: mySeatId,
+      avatar: myAvatar,
       name: 'Sen',
       avatarUri: me.avatarUri,
       status: session.pausedAt ? 'break' : 'reading',
@@ -203,6 +227,7 @@ export default function ClubRoomScreen() {
   }
 
   const taken = new Set(readers.map((reader) => reader.seatId));
+
   const open = readers.find((reader) => reader.id === openId);
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
 
@@ -260,7 +285,9 @@ export default function ClubRoomScreen() {
           setOpenId(readerId);
         }}
         onPressSeat={(seatId) => {
-          if (!session && !taken.has(seatId)) sit(seatId);
+          if (session || taken.has(seatId)) return;
+          if (fitsMe(seatId)) sit(seatId);
+          else showToast('Taburelere şimdilik yalnız kadın avatarlar oturabiliyor');
         }}
       />
 
@@ -307,7 +334,7 @@ export default function ClubRoomScreen() {
           label={session ? 'Beni bul' : 'Okuyanlara dön'}
           onPress={() => {
             tapFeedback();
-            if (session) lookAt(session.seatId);
+            if (mySeatId) lookAt(mySeatId);
             else lookAt(SEATS_BY_NEARNESS[0].id);
           }}
         />
@@ -341,7 +368,7 @@ export default function ClubRoomScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                const seat = SEATS_BY_NEARNESS.find((candidate) => !taken.has(candidate.id));
+                const seat = SEATS_BY_NEARNESS.find((candidate) => !taken.has(candidate.id) && fitsMe(candidate.id));
                 if (seat) sit(seat.id);
               }}
               style={({ pressed }) => [styles.sit, pressed && styles.pressed]}
@@ -440,6 +467,17 @@ export default function ClubRoomScreen() {
                     : 'Yeni oturdun'
                   : `${open.minutes} dakikadır okuyor`}
             </Text>
+            {open.mine ? (
+              <Button
+                variant="secondary"
+                label={savedAvatar ? 'Avatarını düzenle' : 'Avatarını oluştur'}
+                style={styles.cardAction}
+                onPress={() => {
+                  setOpenId(null);
+                  router.push('/avatar');
+                }}
+              />
+            ) : null}
             {open.sample ? (
               <Text variant="caption" color="textMuted">
                 Örnek okur: prototipte oda boş görünmesin diye burada.
@@ -516,6 +554,7 @@ const styles = StyleSheet.create({
   side: {
     position: 'absolute',
     right: spacing.screen,
+    gap: spacing.sm,
   },
   ink: {
     color: INK,
@@ -586,6 +625,9 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: spacing.xs,
+  },
+  cardAction: {
+    marginTop: spacing.md,
   },
   // On the reading screen the bars step aside: the time is said once, in the
   // middle, and a touch anywhere brings them back.

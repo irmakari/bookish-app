@@ -22,6 +22,7 @@ import {
   Text,
 } from '@/components/ui';
 import { bookById } from '@/data/books';
+import { useSavedAvatar } from '@/features/avatar/avatar';
 import { BookCover } from '@/features/book/BookCover';
 import { daysLeftLabel } from '@/features/club/ClubList';
 import {
@@ -62,6 +63,7 @@ async function invite(club: Club) {
 export default function ClubScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useClubs();
+  const savedAvatar = useSavedAvatar();
   const library = useLibrary();
   const club = clubById(id, state);
   const [inviting, setInviting] = useState(false);
@@ -143,7 +145,12 @@ export default function ClubScreen() {
             leading="lamp"
             title="Okuma odası (deneme)"
             subtitle="Kulübün kitap kafesi, prototip"
-            onPress={() => router.push({ pathname: '/club/[id]/room', params: { id: club.id } })}
+            // The first time, the reader makes their avatar on the way in.
+            onPress={() =>
+              savedAvatar
+                ? router.push({ pathname: '/club/[id]/room', params: { id: club.id } })
+                : router.push({ pathname: '/avatar', params: { first: '1', club: club.id } })
+            }
           />
         </ListGroup>
       ) : null}

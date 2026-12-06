@@ -95,6 +95,7 @@ function RootNavigator() {
           <Stack.Screen name="exhibit" options={{ animation: 'fade' }} />
           {/* Dragging the café sideways must not swipe the page away. */}
           <Stack.Screen name="club/[id]/room" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="avatar" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="painting" />
           <Stack.Screen name="board" />
