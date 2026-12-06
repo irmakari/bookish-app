@@ -47,3 +47,13 @@ export function inYear(year: number): string {
   const hard = /[çfhkpsşt]$/.test(word);
   return `${year}’${hard ? 't' : 'd'}${BACK.includes(vowel) ? 'a' : 'e'}`;
 }
+
+// The dative ending for a number as it is read aloud: 120’ye, 40’a, 100’e,
+// 3’e. Follows the last word spoken, with a buffer y after a vowel.
+export function toNumber(value: number): string {
+  const n = Math.abs(Math.round(value));
+  const word =
+    n === 0 ? 'sıfır' : n % 10 ? ONES[n % 10] : n % 100 ? TENS[Math.floor(n / 10) % 10] : n % 1000 ? 'yüz' : 'bin';
+  const vowel = BACK.includes(lastVowel(word)) ? 'a' : 'e';
+  return `${value}’${/[aeıioöuü]$/.test(word) ? 'y' : ''}${vowel}`;
+}
