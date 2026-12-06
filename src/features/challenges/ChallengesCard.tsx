@@ -11,15 +11,17 @@ import { colors, radii, spacing, themed } from '@/theme';
 
 import {
   acceptInvite,
+  amountOf,
   type Challenge,
   type ChallengeInvite,
   daysLeft,
   declineInvite,
   phaseOf,
-  unitLabel,
+  unitOf,
   useChallenges,
   valueOf,
 } from './challengeStore';
+import { locale, t } from '@/i18n';
 
 // The reader's challenges on their profile: the ones still running or about
 // to start, each with how far the reader has got. Finished ones move to
@@ -34,7 +36,7 @@ export function ChallengesCard() {
 
   return (
     <Card style={styles.card}>
-      <CardHeader kicker="Kendine ya da arkadaşlarına" title="Meydan okumalar" />
+      <CardHeader kicker={t().challenge.cardKicker} title={t().challenge.cardTitle} />
       {state.invites.map((invite) => (
         <Invite key={invite.challengeId} invite={invite} />
       ))}
@@ -42,13 +44,12 @@ export function ChallengesCard() {
         live.map((challenge) => <Row key={challenge.id} challenge={challenge} value={valueOf(challenge, state.userId ?? '', state)} />)
       ) : (
         <Text variant="small" color="textSecondary">
-          Bir hedef koy ve bir süre seç: “Bu ay 4 kitap”, “30 günün 20’sinde oku”, “Yıl sonuna kadar 5 klasik”. İstersen
-          arkadaşlarını çağır; birbirinizin yalnızca sayısını görürsünüz.
+          {t().challenge.cardEmpty}
         </Text>
       )}
       <View style={styles.actions}>
-        <Button variant="secondary" size="sm" icon="plus" label="Başlat" onPress={() => router.push('/challenge/new')} />
-        <Button variant="quiet" size="sm" label="Kodla katıl" onPress={() => router.push('/challenge/join')} />
+        <Button variant="secondary" size="sm" icon="plus" label={t().challenge.start} onPress={() => router.push('/challenge/new')} />
+        <Button variant="quiet" size="sm" label={t().challenge.joinByCode} onPress={() => router.push('/challenge/join')} />
       </View>
     </Card>
   );
@@ -66,28 +67,29 @@ function Invite({ invite }: { invite: ChallengeInvite }) {
     } catch (error) {
       const message = (error as Error).message;
       showToast(
-        message.includes('full') ? 'Bu meydan okuma dolmuş.' : message.includes('over') ? 'Bu meydan okuma bitmiş.' : 'Katılamadın. İnternetini kontrol et.',
+        message.includes('full') ? t().challenge.full : message.includes('over') ? t().challenge.ended : t().challenge.joinFailed,
       );
       setBusy(false);
     }
   };
-  const pass = () => declineInvite(invite.challengeId).catch(() => showToast('Kaldırılamadı. İnternetini kontrol et.'));
+  const pass = () => declineInvite(invite.challengeId).catch(() => showToast(t().challenge.removeFailed));
   return (
     <View style={styles.invite}>
       <View style={styles.inviteHead}>
         <Avatar uri={invite.from.avatarUri} name={invite.from.name} size={32} />
         <Text variant="small" color="textSecondary" style={styles.title}>
-          <Text variant="small">{invite.from.name}</Text> seni davet etti
+          <Text variant="small">{invite.from.name}</Text>
+          {t().challenge.invitedYou}
         </Text>
       </View>
       <Text variant="bodyStrong">{invite.title}</Text>
       <Text variant="caption" color="textSecondary">
-        {invite.target.toLocaleString('tr-TR')} {unitLabel[invite.kind]} · {dayLabel(invite.startsOn)} – {dayLabel(invite.endsOn)} ·{' '}
-        {invite.members} kişi
+        {amountOf(invite.kind, invite.target)} · {dayLabel(invite.startsOn)} – {dayLabel(invite.endsOn)} ·{' '}
+        {t().challenge.people(invite.members)}
       </Text>
       <View style={styles.actions}>
-        <Button size="sm" label="Katıl" onPress={join} loading={busy} disabled={busy} />
-        <Button variant="quiet" size="sm" label="Geç" onPress={pass} disabled={busy} />
+        <Button size="sm" label={t().challenge.join} onPress={join} loading={busy} disabled={busy} />
+        <Button variant="quiet" size="sm" label={t().challenge.notNow} onPress={pass} disabled={busy} />
       </View>
     </View>
   );
@@ -99,16 +101,17 @@ function Row({ challenge, value }: { challenge: Challenge; value: number }) {
   const left = daysLeft(challenge);
   const note =
     phase === 'upcoming'
-      ? 'Henüz başlamadı'
+      ? t().challenge.notStarted
       : value >= challenge.target
-        ? 'Tamamladın'
+        ? t().challenge.completed
         : left === 1
-          ? 'Son gün'
-          : `${left} gün kaldı`;
+          ? t().challenge.lastDay
+          : t().challenge.daysLeft(left);
+  const unit = unitOf(challenge.kind, challenge.target);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${challenge.title}, ${value} / ${challenge.target} ${unitLabel[challenge.kind]}, ${note}`}
+      accessibilityLabel={`${challenge.title}, ${value} / ${challenge.target} ${unit}, ${note}`}
       onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -122,8 +125,8 @@ function Row({ challenge, value }: { challenge: Challenge; value: number }) {
         <View style={[styles.fill, { width: `${share * 100}%` }]} />
       </View>
       <Text variant="caption" color="textSecondary">
-        {value.toLocaleString('tr-TR')} / {challenge.target.toLocaleString('tr-TR')} {unitLabel[challenge.kind]} · {note}
-        {challenge.members.length > 1 ? ` · ${challenge.members.length} kişi` : ''}
+        {value.toLocaleString(locale())} / {challenge.target.toLocaleString(locale())} {unit} · {note}
+        {challenge.members.length > 1 ? ` · ${t().challenge.people(challenge.members.length)}` : ''}
       </Text>
     </Pressable>
   );

@@ -5,7 +5,8 @@ import { Icon, Section, Text } from '@/components/ui';
 import { dayLabel } from '@/features/library/DayPicker';
 import { spacing, themed } from '@/theme';
 
-import { phaseOf, unitLabel, useChallenges, valueOf } from './challengeStore';
+import { phaseOf, unitOf, useChallenges, valueOf } from './challengeStore';
+import { locale, t } from '@/i18n';
 
 // Finished challenges, newest first, for Stats: what the reader set out to
 // do and how far they got.
@@ -14,7 +15,7 @@ export function EndedChallenges() {
   const ended = state.challenges.filter((challenge) => phaseOf(challenge) === 'over');
   if (!ended.length) return null;
   return (
-    <Section title="Biten meydan okumalar" note={`${ended.length}`}>
+    <Section title={t().challenge.finished} note={`${ended.length}`}>
       <View style={styles.list}>
         {ended.map((challenge) => {
           const value = valueOf(challenge, state.userId ?? '', state);
@@ -32,7 +33,7 @@ export function EndedChallenges() {
                   {challenge.title}
                 </Text>
                 <Text variant="caption" color="textSecondary">
-                  {value.toLocaleString('tr-TR')} / {challenge.target.toLocaleString('tr-TR')} {unitLabel[challenge.kind]} ·{' '}
+                  {value.toLocaleString(locale())} / {challenge.target.toLocaleString(locale())} {unitOf(challenge.kind, challenge.target)} ·{' '}
                   {dayLabel(challenge.startsOn)} – {dayLabel(challenge.endsOn)}
                 </Text>
               </View>

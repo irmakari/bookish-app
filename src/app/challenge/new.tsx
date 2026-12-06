@@ -5,31 +5,21 @@ import { Pressable, View } from 'react-native';
 import { BackButton, Button, Card, Chip, Icon, ListGroup, ListRow, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
 import { monthNames } from '@/data/readingLog';
 import { FriendPicker, useChallengeFriends } from '@/features/challenges/FriendPicker';
-import { type ChallengeKind, createChallenge, inviteFriends, kindLabel, unitLabel } from '@/features/challenges/challengeStore';
+import { amountOf, type ChallengeKind, createChallenge, inviteFriends, kindLabel, unitOf } from '@/features/challenges/challengeStore';
 import { dayLabel } from '@/features/library/DayPicker';
 import { todayIso } from '@/lib/dates';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
-import { inWord } from '@/lib/turkish';
 import { colors, radii, spacing, themed } from '@/theme';
+import { locale, t } from '@/i18n';
 
 // A new challenge, one question at a time: who with, what counts, until
 // when and how many, and last what it is called, with names to pick from.
 
-const kinds: { kind: ChallengeKind; detail: string; example: string }[] = [
-  { kind: 'books', detail: 'Bu sürede bitirdiğin kitaplar', example: 'Aralık’ta 4 kitap' },
-  { kind: 'pages', detail: 'Bu sürede okuduğun sayfalar', example: 'Bu hafta 500 sayfa' },
-  { kind: 'days', detail: 'Okuduğun günler: mumun yandığı günler', example: '30 günün 20 gününde oku' },
-  { kind: 'picked', detail: 'Hangi kitapların sayılacağını sen işaretlersin', example: 'Yıl sonuna kadar 5 klasik' },
-];
+const kinds: ChallengeKind[] = ['books', 'pages', 'days', 'picked'];
 
 type Period = 'week' | 'month' | 'thirty' | 'year';
-const periods: { period: Period; label: string }[] = [
-  { period: 'week', label: 'Bu hafta' },
-  { period: 'month', label: 'Bu ay' },
-  { period: 'thirty', label: '30 gün' },
-  { period: 'year', label: 'Yıl sonuna kadar' },
-];
+const periods: Period[] = ['week', 'month', 'thirty', 'year'];
 
 type Step = 'who' | 'what' | 'when' | 'name';
 const steps: Step[] = ['who', 'what', 'when', 'name'];
@@ -60,7 +50,8 @@ function daysIn(range: { startsOn: string; endsOn: string }): number {
 }
 
 // Three targets to choose from for the days there are: easy, steady, bold.
-function levels(kind: ChallengeKind, days: number): { label: string; value: number }[] {
+type Level = 'easy' | 'steady' | 'bold';
+function levels(kind: ChallengeKind, days: number): { level: Level; value: number }[] {
   const base =
     kind === 'books'
       ? Math.max(1, Math.round(days / 7))
@@ -74,48 +65,44 @@ function levels(kind: ChallengeKind, days: number): { label: string; value: numb
     return kind === 'days' ? Math.min(days, whole) : whole;
   };
   const all = [
-    { label: 'Rahat', value: shape(base * 0.5) },
-    { label: 'Dengeli', value: shape(base) },
-    { label: 'İddialı', value: shape(base * 1.5) },
+    { level: 'easy' as const, value: shape(base * 0.5) },
+    { level: 'steady' as const, value: shape(base) },
+    { level: 'bold' as const, value: shape(base * 1.5) },
   ];
-  return all.filter((level, index) => all.findIndex((each) => each.value === level.value) === index);
+  return all.filter((each, index) => all.findIndex((other) => other.value === each.value) === index);
 }
 
 // Names to pick from, made from what was chosen.
 function nameIdeas(kind: ChallengeKind, period: Period, target: number, days: number, startsOn: string, friendNames: string[]): string[] {
-  const unit = unitLabel[kind];
+  const words = t().challenge;
   const month = monthNames[Number(startsOn.slice(5, 7)) - 1];
-  const amount = target.toLocaleString('tr-TR');
+  const number = target.toLocaleString(locale());
+  const amount = amountOf(kind, target);
   const dated =
     kind === 'days'
       ? period === 'month'
-        ? `${inWord(month)} ${amount} gün oku`
+        ? words.ideaMonthDays(month, number)
         : period === 'week'
-          ? `Bu hafta ${amount} gün oku`
-          : `${days} günün ${amount} gününde oku`
+          ? words.ideaWeekDays(number)
+          : words.ideaSpanDays(days, number)
       : period === 'month'
-        ? `${inWord(month)} ${amount} ${unit}`
+        ? words.ideaMonth(month, amount)
         : period === 'week'
-          ? `Bu hafta ${amount} ${unit}`
+          ? words.ideaWeek(amount)
           : period === 'thirty'
-            ? `30 günde ${amount} ${unit}`
-            : `Yıl sonuna kadar ${amount} ${unit}`;
+            ? words.ideaThirty(amount)
+            : words.ideaYear(amount);
 
   const monthIndex = Number(startsOn.slice(5, 7)) - 1;
-  const season = monthIndex <= 1 || monthIndex === 11 ? 'Kış' : monthIndex <= 4 ? 'Bahar' : monthIndex <= 7 ? 'Yaz' : 'Güz';
-  const flavour: Record<ChallengeKind, string[]> = {
-    books: [`${season} okumaları`, 'Kitap maratonu'],
-    pages: ['Sayfa avı', 'Sayfa sayfa'],
-    days: ['Mum sönmesin', 'Her gün biraz'],
-    picked: ['Klasikler', 'Yarım kalanlar', 'Raftakileri bitiriyorum'],
-  };
+  const season = monthIndex <= 1 || monthIndex === 11 ? 'winter' : monthIndex <= 4 ? 'spring' : monthIndex <= 7 ? 'summer' : 'autumn';
+  const flavour = kind === 'books' ? [words.seasonReads[season], ...words.flavour.books] : words.flavour[kind];
   const together =
     friendNames.length === 1
-      ? [`${friendNames[0]} ile ${kind === 'days' ? 'okuma günleri' : 'kitap yarışı'}`]
+      ? [kind === 'days' ? words.readingDaysWith(friendNames[0]) : words.bookRaceWith(friendNames[0])]
       : friendNames.length > 1
-        ? ['Okuma ekibi']
+        ? [words.readingCrew]
         : [];
-  return [...new Set([dated, ...together, ...flavour[kind]])].filter((idea) => idea.length <= 60);
+  return [...new Set([dated, ...together, ...flavour])].filter((idea) => idea.length <= 60);
 }
 
 export default function NewChallengeScreen() {
@@ -135,15 +122,15 @@ export default function NewChallengeScreen() {
   const range = rangeOf(period, todayIso());
   const days = daysIn(range);
   const amount = Number(target);
-  const unit = kind ? unitLabel[kind] : '';
+  const words = t().challenge;
   const max = kind === 'days' ? days : kind === 'pages' ? 100000 : 1000;
   const problem =
     target === '' || !Number.isInteger(amount) || amount < 1
-      ? 'Bir sayı seç ya da yaz'
+      ? words.pickNumber
       : amount > max
         ? kind === 'days'
-          ? `Bu sürede ${days} gün var`
-          : `En çok ${max.toLocaleString('tr-TR')}`
+          ? words.daysInPeriod(days)
+          : words.atMost(max.toLocaleString(locale()))
         : null;
   const invited = withFriends ? friends.filter((friend) => chosen.includes(friend.id)) : [];
   const firstNames = invited.map((friend) => friend.name.split(' ')[0]);
@@ -154,9 +141,9 @@ export default function NewChallengeScreen() {
   const name = fromIdea && !ideas.includes(title) ? '' : title;
 
   const allowLeave = useConfirmLeave(index > 0 || chosen.length > 0, {
-    title: 'Meydan okuma başlamadı',
-    message: 'Seçtiklerin silinecek.',
-    confirmLabel: 'Çık',
+    title: words.notStartedTitle,
+    message: words.notStartedMessage,
+    confirmLabel: t().confirm.leave,
   });
 
   const go = (next: Step) => {
@@ -190,7 +177,7 @@ export default function NewChallengeScreen() {
       id = await createChallenge({ title: name, kind, target: amount, ...range });
     } catch (error) {
       console.warn('Challenge not made', (error as Error).message);
-      showToast('Meydan okuma başlatılamadı. İnternetini kontrol et.');
+      showToast(t().challenge.startFailed);
       setSaving(false);
       return;
     }
@@ -200,10 +187,10 @@ export default function NewChallengeScreen() {
           id,
           invited.map((friend) => friend.id),
         );
-        showToast(asked === 1 ? `${invited[0].name} davet edildi` : `${asked} arkadaşına davet gitti`);
+        showToast(asked === 1 ? t().challenge.invitedOne(invited[0].name) : t().challenge.invitesSent(asked));
       } catch (error) {
         console.warn('Invites not sent', (error as Error).message);
-        showToast('Başladı ama davetler gitmedi. Davet kodunu paylaşabilirsin.');
+        showToast(t().challenge.startedNoInvites);
       }
     }
     successFeedback();
@@ -215,7 +202,7 @@ export default function NewChallengeScreen() {
     <Screen scroll contentStyle={styles.content}>
       <View style={styles.topRow}>
         <BackButton onPress={back} />
-        <View style={styles.progress} accessibilityLabel={`Adım ${index + 1} / ${steps.length}`}>
+        <View style={styles.progress} accessibilityLabel={words.step(index + 1, steps.length)}>
           {steps.map((each, at) => (
             <View key={each} style={[styles.segment, at <= index && styles.segmentOn]} />
           ))}
@@ -229,21 +216,21 @@ export default function NewChallengeScreen() {
         <>
           <PageHeader
             style={styles.header}
-            eyebrow="Yeni meydan okuma"
-            title="Kiminle?"
-            subtitle="Kendine koyabilir ya da arkadaşlarını çağırabilirsin."
+            eyebrow={words.newChallenge}
+            title={words.whoWith}
+            subtitle={words.whoWithHint}
           />
           <ListGroup>
             <ListRow
-              title="Yalnız, kendim için"
-              subtitle="Yalnızca sen görürsün. Sonra istersen kodla arkadaş çağırırsın."
+              title={words.alone}
+              subtitle={words.aloneHint}
               leading="profile"
               selected={!withFriends}
               onPress={() => setWithFriends(false)}
             />
             <ListRow
-              title="Arkadaşlarımla"
-              subtitle="Seçtiklerine davet gider; kabul edenler katılır."
+              title={words.withFriends}
+              subtitle={words.withFriendsHint}
               leading="friends"
               selected={withFriends}
               onPress={() => setWithFriends(true)}
@@ -251,13 +238,13 @@ export default function NewChallengeScreen() {
           </ListGroup>
           {withFriends ? <FriendPicker friends={friends} selected={chosen} onChange={setChosen} /> : null}
           <Button
-            label={withFriends && invited.length ? `${invited.length} arkadaşla devam et` : 'Devam et'}
+            label={withFriends && invited.length ? words.continueWith(invited.length) : words.continue}
             disabled={withFriends && friends.length > 0 && !invited.length}
             onPress={() => go('what')}
           />
           {withFriends ? (
             <Text variant="small" color="textSecondary" align="center">
-              Katılanlar birbirinin yalnızca sayısını görür; hangi kitabı ya da hangi gün okuduğunu görmez.
+              {words.onlyNumbers}
             </Text>
           ) : null}
         </>
@@ -265,48 +252,48 @@ export default function NewChallengeScreen() {
 
       {step === 'what' ? (
         <>
-          <PageHeader style={styles.header} eyebrow="Yeni meydan okuma" title="Ne sayılsın?" />
+          <PageHeader style={styles.header} eyebrow={words.newChallenge} title={words.whatCounts} />
           <ListGroup>
             {kinds.map((each) => (
               <ListRow
-                key={each.kind}
-                title={kindLabel[each.kind]}
-                subtitle={`${each.detail}. Ör. “${each.example}”`}
-                selected={kind === each.kind}
-                onPress={() => pickKind(each.kind)}
+                key={each}
+                title={kindLabel[each]}
+                subtitle={words.kindLine(words.kindInfo[each].detail, words.kindInfo[each].example)}
+                selected={kind === each}
+                onPress={() => pickKind(each)}
               />
             ))}
           </ListGroup>
-          <Button label="Devam et" disabled={!kind} onPress={() => go('when')} />
+          <Button label={words.continue} disabled={!kind} onPress={() => go('when')} />
         </>
       ) : null}
 
       {step === 'when' && kind ? (
         <>
-          <PageHeader style={styles.header} eyebrow={kindLabel[kind]} title="Ne zamana kadar, kaç tane?" />
+          <PageHeader style={styles.header} eyebrow={kindLabel[kind]} title={words.untilWhen} />
           <View style={styles.section}>
             <Text variant="label" color="textSecondary">
-              Süre
+              {words.period}
             </Text>
             <View style={styles.chips}>
               {periods.map((each) => (
-                <Chip key={each.period} label={each.label} selected={period === each.period} onPress={() => pickPeriod(each.period)} />
+                <Chip key={each} label={words.periods[each]} selected={period === each} onPress={() => pickPeriod(each)} />
               ))}
             </View>
             <Text variant="small" color="textSecondary">
-              {dayLabel(range.startsOn)} – {dayLabel(range.endsOn)} · {days} gün. Yalnızca bu günlerde okudukların sayılır.
+              {words.periodLine(dayLabel(range.startsOn), dayLabel(range.endsOn), days)}
             </Text>
           </View>
           <View style={styles.section}>
             <Text variant="label" color="textSecondary">
-              Hedef
+              {words.target}
             </Text>
             <View style={styles.levels}>
               {levels(kind, days).map((level) => {
                 const on = amount === level.value;
                 return (
                   <Pressable
-                    key={level.label}
+                    key={level.level}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
                     onPress={() => {
@@ -316,17 +303,17 @@ export default function NewChallengeScreen() {
                     style={({ pressed }) => [styles.level, on && styles.levelOn, pressed && styles.pressed]}
                   >
                     <Text variant="title" color={on ? 'accent' : 'text'}>
-                      {level.value.toLocaleString('tr-TR')}
+                      {level.value.toLocaleString(locale())}
                     </Text>
                     <Text variant="caption" color="textSecondary">
-                      {unit} · {level.label}
+                      {unitOf(kind, level.value)} · {words.levels[level.level]}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
             <TextField
-              label={`Ya da kendin yaz (${unit})`}
+              label={words.typeYourOwn(unitOf(kind, 2))}
               value={target}
               onChangeText={(value) => setTarget(value.replace(/[^0-9]/g, ''))}
               keyboardType="number-pad"
@@ -335,13 +322,13 @@ export default function NewChallengeScreen() {
               error={!!problem && target !== ''}
             />
           </View>
-          <Button label="Devam et" disabled={!!problem} onPress={() => go('name')} />
+          <Button label={words.continue} disabled={!!problem} onPress={() => go('name')} />
         </>
       ) : null}
 
       {step === 'name' && kind ? (
         <>
-          <PageHeader style={styles.header} eyebrow="Son adım" title="Adı ne olsun?" subtitle="Birini seç ya da kendin yaz." />
+          <PageHeader style={styles.header} eyebrow={words.lastStep} title={words.whatName} subtitle={words.whatNameHint} />
           <View style={styles.chips}>
             {ideas.map((idea) => (
               <Chip
@@ -356,34 +343,34 @@ export default function NewChallengeScreen() {
             ))}
           </View>
           <TextField
-            label="Adı"
+            label={words.name}
             value={name}
             onChangeText={(value) => {
               setTitle(value);
               setFromIdea(false);
             }}
-            placeholder="Meydan okumanın adı" maxLength={60} />
+            placeholder={words.namePlaceholder}
+            maxLength={60}
+          />
 
           <Card style={styles.summary}>
             <SummaryRow
-              label="Kiminle"
-              value={invited.length ? `Sen, ${listNames(firstNames)}` : 'Yalnız'}
+              label={words.who}
+              value={invited.length ? words.youAnd(listNames(firstNames)) : words.justYou}
               onPress={() => setStep('who')}
             />
-            <SummaryRow label="Hedef" value={goalPhrase(kind, amount)} onPress={() => setStep('what')} />
-            <SummaryRow label="Ne zaman" value={`${dayLabel(range.startsOn)} – ${dayLabel(range.endsOn)}`} onPress={() => setStep('when')} />
+            <SummaryRow label={words.target} value={goalPhrase(kind, amount)} onPress={() => setStep('what')} />
+            <SummaryRow label={words.when} value={`${dayLabel(range.startsOn)} – ${dayLabel(range.endsOn)}`} onPress={() => setStep('when')} />
           </Card>
 
           <Button
-            label={invited.length ? 'Başlat ve davet gönder' : 'Başlat'}
+            label={invited.length ? words.startAndInvite : words.start}
             onPress={save}
             loading={saving}
             disabled={!name.trim() || saving}
           />
           <Text variant="small" color="textSecondary" align="center">
-            {invited.length
-              ? 'Davet ettiklerin profilinde görür, kabul ederse katılır. Davet kodunu da paylaşabilirsin.'
-              : 'Başlattıktan sonra istersen arkadaş davet eder ya da kodu paylaşırsın.'}
+            {invited.length ? words.invitedSeeIt : words.inviteLater}
           </Text>
         </>
       ) : null}
@@ -391,33 +378,23 @@ export default function NewChallengeScreen() {
   );
 }
 
-// What the reader sets out to do: "4 kitap bitirmek", "20 gün okumak".
+// What the reader sets out to do: "4 kitap bitirmek", "Finish 4 books".
 function goalPhrase(kind: ChallengeKind, amount: number): string {
-  const n = amount.toLocaleString('tr-TR');
-  switch (kind) {
-    case 'books':
-      return `${n} kitap bitirmek`;
-    case 'pages':
-      return `${n} sayfa okumak`;
-    case 'days':
-      return `${n} gün okumak`;
-    case 'picked':
-      return `Seçtiğin ${n} kitabı bitirmek`;
-  }
+  return t().challenge.goal[kind](amount, amount.toLocaleString(locale()));
 }
 
 // "Elif", "Elif ve Can", "Elif, Can ve 2 kişi".
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
-  if (names.length === 2) return `${names[0]} ve ${names[1]}`;
-  return `${names[0]}, ${names[1]} ve ${names.length - 2} kişi`;
+  if (names.length === 2) return t().challenge.twoNames(names[0], names[1]);
+  return t().challenge.manyNames(names[0], names[1], names.length - 2);
 }
 
 function SummaryRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Değiştirmek için geri döner"
+      accessibilityHint={t().challenge.goesBack}
       onPress={onPress}
       style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
     >

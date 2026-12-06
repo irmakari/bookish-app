@@ -7,6 +7,7 @@ import type { Friend } from '@/data/feed';
 import { isFriend, useFeedState, usePeople } from '@/features/feed/feedStore';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Friends who can be asked into a challenge: readers who follow each other.
 export function useChallengeFriends(): Friend[] {
@@ -42,9 +43,9 @@ export function FriendPicker({ friends, selected, onChange, taken = {} }: Friend
     return (
       <View style={styles.none}>
         <Text variant="small" color="textSecondary">
-          Henüz karşılıklı takipleştiğin biri yok. Yalnız başlayabilir, sonra davet kodunu paylaşabilirsin.
+          {t().challenge.noFriends}
         </Text>
-        <Button variant="secondary" size="sm" label="Okur bul" onPress={() => router.push({ pathname: '/people', params: { tab: 'find' } })} />
+        <Button variant="secondary" size="sm" label={t().feed.findReaders} onPress={() => router.push({ pathname: '/people', params: { tab: 'find' } })} />
       </View>
     );
   }
@@ -56,7 +57,7 @@ export function FriendPicker({ friends, selected, onChange, taken = {} }: Friend
 
   return (
     <View style={styles.root}>
-      {friends.length > 6 ? <SearchField value={query} onChangeText={setQuery} placeholder="İsim ya da @kullanıcı" /> : null}
+      {friends.length > 6 ? <SearchField value={query} onChangeText={setQuery} placeholder={t().challenge.searchFriends} /> : null}
       {shown.map((friend) => {
         const already = taken[friend.id];
         const on = !!already || selected.includes(friend.id);
@@ -87,7 +88,7 @@ export function FriendPicker({ friends, selected, onChange, taken = {} }: Friend
       })}
       {needle && !shown.length ? (
         <Text variant="small" color="textSecondary">
-          Bu adla bir arkadaşın yok.
+          {t().challenge.noFriendByName}
         </Text>
       ) : null}
     </View>

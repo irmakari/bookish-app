@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { BackButton, Button, Card, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
-import { type ChallengePreview, joinChallenge, kindLabel, previewChallenge, unitLabel } from '@/features/challenges/challengeStore';
+import { amountOf, type ChallengePreview, joinChallenge, kindLabel, previewChallenge } from '@/features/challenges/challengeStore';
 import { dayLabel } from '@/features/library/DayPicker';
 import { todayIso } from '@/lib/dates';
 import { successFeedback } from '@/lib/haptics';
 import { colors, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Opened from an invite link (bookish://challenge/join?code=…) or from the
 // profile, where the code is typed in.
@@ -39,6 +40,7 @@ export default function JoinChallengeScreen() {
   const challenge = shown?.challenge ?? null;
   const looking = clean.length === 8 && !shown && !failed;
   const over = !!challenge && challenge.endsOn < todayIso();
+  const words = t().challenge;
 
   const join = async () => {
     if (!challenge) return;
@@ -50,16 +52,16 @@ export default function JoinChallengeScreen() {
     try {
       const id = await joinChallenge(clean);
       successFeedback();
-      showToast(`“${challenge.title}” meydan okumasına katıldın`);
+      showToast(words.joined(challenge.title));
       router.replace({ pathname: '/challenge/[id]', params: { id } });
     } catch (error) {
       const message = (error as Error).message;
       showToast(
         message.includes('full')
-          ? 'Bu meydan okuma dolu (en çok 30 okur).'
+          ? words.fullMax
           : message.includes('over')
-            ? 'Bu meydan okuma bitmiş.'
-            : 'Katılamadın. İnternetini kontrol et.',
+            ? words.ended
+            : words.joinFailed,
       );
       setJoining(false);
     }
@@ -68,13 +70,13 @@ export default function JoinChallengeScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow="Meydan okuma" title="Davet koduyla katıl" />
+      <PageHeader style={styles.header} eyebrow={words.eyebrow} title={words.joinWithCode} />
 
       <TextField
-        label="Davet kodu"
+        label={words.inviteCode}
         value={code}
         onChangeText={(value) => setCode(value.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}
-        placeholder="8 karakter, ör. 4F7A1C2E"
+        placeholder={words.codePlaceholder}
         autoCapitalize="characters"
         autoCorrect={false}
         autoFocus={!params.code}
@@ -83,12 +85,12 @@ export default function JoinChallengeScreen() {
       {looking ? <ActivityIndicator color={colors.textSecondary} /> : null}
       {failed ? (
         <Text variant="small" color="textSecondary">
-          Meydan okumaya ulaşılamadı. İnternetini kontrol et.
+          {words.unreachable}
         </Text>
       ) : null}
       {shown && !challenge ? (
         <Text variant="small" color="textSecondary">
-          Bu kodla bir meydan okuma yok. Kodu bir daha kontrol et.
+          {words.noSuchCode}
         </Text>
       ) : null}
 
@@ -99,14 +101,13 @@ export default function JoinChallengeScreen() {
           </Text>
           <Text variant="heading">{challenge.title}</Text>
           <Text color="textSecondary">
-            Hedef {challenge.target.toLocaleString('tr-TR')} {unitLabel[challenge.kind]} · {dayLabel(challenge.startsOn)} –{' '}
-            {dayLabel(challenge.endsOn)}
+            {words.targetLine(amountOf(challenge.kind, challenge.target), dayLabel(challenge.startsOn), dayLabel(challenge.endsOn))}
           </Text>
           <Text variant="small" color="textSecondary">
-            {challenge.members} okur. Katılanlar birbirinin yalnızca sayısını görür.
+            {words.readersOnlyNumbers(challenge.members)}
           </Text>
           <Button
-            label={challenge.joined ? 'Meydan okumaya git' : over ? 'Bu meydan okuma bitti' : 'Katıl'}
+            label={challenge.joined ? words.goToChallenge : over ? words.isOver : words.join}
             onPress={join}
             loading={joining}
             disabled={over && !challenge.joined}

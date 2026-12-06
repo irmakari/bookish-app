@@ -8,6 +8,7 @@ import { bookById } from '@/data/books';
 import { allFinishes } from '@/data/readingLog';
 import { BookCover } from '@/features/book/BookCover';
 import {
+  amountOf,
   type Challenge,
   challengeById,
   daysLeft,
@@ -21,7 +22,7 @@ import {
   refreshChallenges,
   standings,
   togglePick,
-  unitLabel,
+  unitOf,
   useChallenges,
 } from '@/features/challenges/challengeStore';
 import { dayLabel } from '@/features/library/DayPicker';
@@ -30,19 +31,20 @@ import { tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
+import { locale, t } from '@/i18n';
 
 async function invite(challenge: Challenge) {
   const link = Linking.createURL('/challenge/join', { queryParams: { code: challenge.inviteCode } });
-  const message = `“${challenge.title}” meydan okumasına gel: ${link}\nDavet kodu: ${challenge.inviteCode}`;
+  const message = t().challenge.inviteMessage(challenge.title, link, challenge.inviteCode);
   try {
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.share) {
       await navigator.clipboard.writeText(message);
-      showToast('Davet kopyalandı');
+      showToast(t().challenge.inviteCopied);
       return;
     }
     await Share.share({ message });
   } catch {
-    showToast(`Davet kodu: ${challenge.inviteCode}`);
+    showToast(t().challenge.inviteCodeIs(challenge.inviteCode));
   }
 }
 
@@ -52,6 +54,7 @@ export default function ChallengeScreen() {
   useLibrary();
   const state = useChallenges();
   const challenge = challengeById(id, state);
+  const words = t().challenge;
 
   // Others' numbers (and who has joined) are read again whenever the page
   // comes into view, and every half minute while it stays open.
@@ -68,15 +71,14 @@ export default function ChallengeScreen() {
       <Screen>
         <BackButton />
         <EmptyState
-          title={state.loaded ? 'Bu meydan okuma bulunamadı' : 'Yükleniyor'}
-          body={state.loaded ? 'Bitmiş ya da ayrılmış olabilirsin.' : undefined}
-          action={state.loaded ? { label: 'Geri dön', onPress: () => goBack() } : undefined}
+          title={state.loaded ? words.notFound : words.loading}
+          body={state.loaded ? words.notFoundBody : undefined}
+          action={state.loaded ? { label: words.goBack, onPress: () => goBack() } : undefined}
         />
       </Screen>
     );
   }
 
-  const unit = unitLabel[challenge.kind];
   const rows = standings(challenge, state);
   const mine = rows.find((row) => row.me)?.value ?? 0;
   const share = Math.min(1, mine / challenge.target);
@@ -85,33 +87,33 @@ export default function ChallengeScreen() {
   const owner = isChallengeOwner(challenge);
   const note =
     phase === 'upcoming'
-      ? `${dayLabel(challenge.startsOn)} günü başlıyor`
+      ? words.startsOn(dayLabel(challenge.startsOn))
       : phase === 'over'
         ? mine >= challenge.target
-          ? 'Bitti. Hedefini tutturdun 🎉'
-          : 'Bitti'
+          ? words.overMade
+          : words.over
         : mine >= challenge.target
-          ? 'Hedefini tutturdun 🎉 Süre bitene kadar saymaya devam eder.'
+          ? words.made
           : left === 1
-            ? `Son gün. ${(challenge.target - mine).toLocaleString('tr-TR')} ${unit} kaldı`
-            : `${left} gün kaldı, ${(challenge.target - mine).toLocaleString('tr-TR')} ${unit} daha`;
+            ? words.lastDayLeft(amountOf(challenge.kind, challenge.target - mine))
+            : words.daysLeftMore(left, amountOf(challenge.kind, challenge.target - mine));
 
   const end = async () => {
     if (owner) {
-      if (!(await confirm('Meydan okuma silinsin mi?', 'Herkes için silinir. Bu geri alınamaz.', 'Sil'))) return;
+      if (!(await confirm(words.deleteTitle, words.deleteMessage, t().common.delete))) return;
       try {
         await deleteChallenge(challenge.id);
         goBack();
       } catch {
-        showToast('Silinemedi. İnternetini kontrol et.');
+        showToast(words.deleteFailed);
       }
     } else {
-      if (!(await confirm('Meydan okumadan ayrılınsın mı?', 'Kodla yeniden katılabilirsin.', 'Ayrıl'))) return;
+      if (!(await confirm(words.leaveTitle, words.leaveMessage, words.leave))) return;
       try {
         await leaveChallenge(challenge.id);
         goBack();
       } catch {
-        showToast('Ayrılamadın. İnternetini kontrol et.');
+        showToast(words.leaveFailed);
       }
     }
   };
@@ -128,9 +130,9 @@ export default function ChallengeScreen() {
 
       <Card style={styles.mine}>
         <Text variant="title">
-          {mine.toLocaleString('tr-TR')}{' '}
+          {mine.toLocaleString(locale())}{' '}
           <Text variant="heading" color="textSecondary">
-            / {challenge.target.toLocaleString('tr-TR')} {unit}
+            / {challenge.target.toLocaleString(locale())} {unitOf(challenge.kind, challenge.target)}
           </Text>
         </Text>
         <View style={styles.track}>
@@ -144,7 +146,7 @@ export default function ChallengeScreen() {
       {challenge.kind === 'picked' ? <Picks challenge={challenge} /> : null}
 
       {rows.length > 1 ? (
-        <Section title="Sıralama" note="yalnızca sayılar görünür">
+        <Section title={words.standings} note={words.onlyNumbersShown}>
           <View style={styles.list}>
             {rows.map((row, index) => (
               <View key={row.friend.id} style={styles.member}>
@@ -154,15 +156,13 @@ export default function ChallengeScreen() {
                 <Avatar uri={row.friend.avatarUri} name={row.friend.name} size={32} />
                 <View style={styles.memberText}>
                   <Text variant="bodyStrong" numberOfLines={1}>
-                    {row.me ? 'Sen' : row.friend.name}
+                    {row.me ? t().common.you : row.friend.name}
                   </Text>
                   <View style={styles.thinTrack}>
                     <View style={[styles.fill, { width: `${Math.min(1, row.value / challenge.target) * 100}%` }]} />
                   </View>
                 </View>
-                <Text variant="label">
-                  {row.value.toLocaleString('tr-TR')} {unit}
-                </Text>
+                <Text variant="label">{amountOf(challenge.kind, row.value)}</Text>
               </View>
             ))}
           </View>
@@ -172,24 +172,24 @@ export default function ChallengeScreen() {
       {phase !== 'over' ? (
         <Card style={styles.invite}>
           <Text variant="eyebrow" color="textSecondary">
-            Davet kodu
+            {words.inviteCode}
           </Text>
           <Text variant="heading" selectable style={styles.code}>
             {challenge.inviteCode}
           </Text>
           <Text variant="small" color="textSecondary" align="center">
-            Arkadaşlarını buradan davet et ya da kodu paylaş: Profil › Meydan okumalar › Kodla katıl. Birbirinizin yalnızca sayısını görürsünüz.
+            {words.inviteHow}
           </Text>
           <Button
-            label="Arkadaş davet et"
+            label={words.inviteFriends}
             icon="addFriend"
             onPress={() => router.push({ pathname: '/challenge/invite', params: { id: challenge.id } })}
           />
-          <Button variant="secondary" label="Davet linkini paylaş" onPress={() => invite(challenge)} />
+          <Button variant="secondary" label={words.shareLink} onPress={() => invite(challenge)} />
         </Card>
       ) : null}
 
-      <Button variant="quiet" label={owner ? 'Meydan okumayı sil' : 'Meydan okumadan ayrıl'} onPress={end} />
+      <Button variant="quiet" label={owner ? words.deleteChallenge : words.leaveChallenge} onPress={end} />
     </Screen>
   );
 }
@@ -208,9 +208,9 @@ function Picks({ challenge }: { challenge: Challenge }) {
     .filter((book) => !!book);
 
   return (
-    <Section title="Hangi kitaplar sayılsın?" note={`${picked.size} seçili`}>
+    <Section title={t().challenge.whichBooks} note={t().challenge.picked(picked.size)}>
       <Text variant="small" color="textSecondary">
-        Rafındaki kitaplardan hangilerinin sayılacağını sen seç. Seçtiklerinden bu tarihler arasında bitirdiklerin sayılır.
+        {t().challenge.whichBooksHint}
       </Text>
       {books.length ? (
         <View style={styles.list}>
@@ -223,7 +223,7 @@ function Picks({ challenge }: { challenge: Challenge }) {
                 accessibilityState={{ checked: on }}
                 onPress={() => {
                   tapFeedback();
-                  togglePick(challenge.id, book).catch(() => showToast('Kaydedilemedi. İnternetini kontrol et.'));
+                  togglePick(challenge.id, book).catch(() => showToast(t().challenge.saveFailed));
                 }}
                 style={({ pressed }) => [styles.pick, pressed && styles.pressed]}
               >
@@ -233,7 +233,7 @@ function Picks({ challenge }: { challenge: Challenge }) {
                     {book.title}
                   </Text>
                   <Text variant="caption" color="textSecondary" numberOfLines={1}>
-                    {on && counted.has(book.id) ? 'Sayılıyor: bu tarihlerde bitirdin' : book.author}
+                    {on && counted.has(book.id) ? t().challenge.counted : book.author}
                   </Text>
                 </View>
                 <View style={[styles.check, on && styles.checkOn]}>
@@ -244,7 +244,7 @@ function Picks({ challenge }: { challenge: Challenge }) {
           })}
         </View>
       ) : (
-        <Button variant="secondary" label="Rafına kitap ekle" onPress={() => router.push('/add')} />
+        <Button variant="secondary" label={t().challenge.addBooks} onPress={() => router.push('/add')} />
       )}
     </Section>
   );

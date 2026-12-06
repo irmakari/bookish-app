@@ -8,6 +8,7 @@ import { libraryState, saveToCatalogue } from '@/features/library/libraryStore';
 import { flushPush } from '@/features/notifications/push';
 import { todayIso } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
+import { locale, localized, t } from '@/i18n';
 
 // Reading challenges the reader is in: alone, or with friends who joined
 // with the invite code. Each counts one thing between two dates. Members
@@ -57,18 +58,17 @@ export type ChallengeInvite = {
 const empty: State = { userId: null, loaded: false, challenges: [], people: {}, progress: {}, picked: {}, invites: [] };
 
 // What each kind counts, in the reader's words.
-export const kindLabel: Record<ChallengeKind, string> = {
-  books: 'Kitap',
-  pages: 'Sayfa',
-  days: 'Okuma günü',
-  picked: 'Seçtiğin kitaplar',
-};
-export const unitLabel: Record<ChallengeKind, string> = {
-  books: 'kitap',
-  pages: 'sayfa',
-  days: 'gün',
-  picked: 'kitap',
-};
+export const kindLabel: Record<ChallengeKind, string> = localized((strings) => strings.challenge.kinds);
+
+// A number with its unit: "4 kitap", "4 books", "1 book".
+export function amountOf(kind: ChallengeKind, n: number): string {
+  return t().units[kind](n, n.toLocaleString(locale()));
+}
+
+// The unit alone, as it goes after n: "kitap"; "book" or "books".
+export function unitOf(kind: ChallengeKind, n: number): string {
+  return t().units[kind](n, '').trim();
+}
 
 const cacheKey = (userId: string) => `bookish.challenges.${userId}`;
 const listeners = new Set<() => void>();
@@ -107,7 +107,7 @@ export function isChallengeOwner(challenge: Challenge): boolean {
 
 export function challengePerson(id: string, current: State = state): Friend {
   if (id === current.userId) return me();
-  return current.people[id] ?? { id, name: 'Bir okur', handle: '' };
+  return current.people[id] ?? { id, name: t().common.someone, handle: '' };
 }
 
 export function pickedIn(challengeId: string, current: State = state): string[] {

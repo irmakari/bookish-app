@@ -8,6 +8,7 @@ import { successFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { supabase } from '@/lib/supabase';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Asks more friends into a running challenge, from its page.
 export default function InviteToChallengeScreen() {
@@ -36,20 +37,21 @@ export default function InviteToChallengeScreen() {
     );
   }
 
+  const words = t().challenge;
   const taken: Record<string, string> = {};
-  for (const friendId of asked) taken[friendId] = 'Davet edildi';
-  for (const member of challenge.members) taken[member] = 'Zaten katıldı';
+  for (const friendId of asked) taken[friendId] = words.invited;
+  for (const member of challenge.members) taken[member] = words.alreadyIn;
 
   const send = async () => {
     setSending(true);
     try {
       const count = await inviteFriends(challenge.id, chosen);
       successFeedback();
-      showToast(count ? `${count} arkadaşına davet gitti` : 'Seçtiklerin zaten davetli');
+      showToast(count ? words.invitesSent(count) : words.alreadyInvited);
       goBack();
     } catch (error) {
       console.warn('Invites not sent', (error as Error).message);
-      showToast('Davetler gitmedi. Davet kodunu paylaşabilirsin.');
+      showToast(words.invitesFailed);
       setSending(false);
     }
   };
@@ -57,21 +59,20 @@ export default function InviteToChallengeScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow={challenge.title} title="Arkadaş davet et" />
+      <PageHeader style={styles.header} eyebrow={challenge.title} title={words.inviteFriends} />
       <FriendPicker friends={friends} selected={chosen} onChange={setChosen} taken={taken} />
       {friends.length ? (
         <Button
-          label={chosen.length ? `${chosen.length} arkadaşa davet gönder` : 'Davet gönder'}
+          label={chosen.length ? words.sendInvitesTo(chosen.length) : words.sendInvites}
           onPress={send}
           loading={sending}
           disabled={!chosen.length || sending}
         />
       ) : (
-        <Button variant="secondary" label="Davet kodunu paylaş" onPress={() => router.back()} />
+        <Button variant="secondary" label={words.shareCode} onPress={() => router.back()} />
       )}
       <Text variant="small" color="textSecondary" align="center">
-        Davet ettiklerin profilinde görür, kabul ederse katılır. Yalnızca birbirinizi takip ettiğiniz arkadaşlar davet
-        edilebilir.
+        {words.onlyMutual}
       </Text>
     </Screen>
   );
