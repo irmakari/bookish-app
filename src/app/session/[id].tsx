@@ -13,12 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TopBar } from '@/components/ui';
-import { type Book, bookById } from '@/data/books';
+import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import type { ReadingMood } from '@/data/readingMoods';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
-import { MoodPicker } from '@/features/library/MoodPicker';
-import { ProgressField, useProgressEntry } from '@/features/library/ProgressField';
+import { EndForm } from '@/features/library/EndForm';
 import { percentAt, usePercentMode } from '@/features/library/percentMode';
 import { logSession, setPage, setStatus, today, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
@@ -224,36 +223,6 @@ function Candle({ lit }: { lit: boolean }) {
         <Rect x={6} y={94} width={48} height={14} rx={6} fill="#B08A4E" />
       </Svg>
     </View>
-  );
-}
-
-// Where the session ended, as a page or, for a book followed by
-// percentage, as a percentage; with the mood of the reading.
-function EndForm({
-  book,
-  startPage,
-  mood,
-  onMood,
-  onSave,
-}: {
-  book: Book;
-  startPage: number;
-  mood: ReadingMood | null;
-  onMood: (mood: ReadingMood | null) => void;
-  onSave: (page: number) => void;
-}) {
-  const entry = useProgressEntry(book, startPage);
-  const value = entry.page ?? startPage;
-  const read = value > startPage ? `${value - startPage} sayfa okudun` : null;
-  const hint = entry.percent
-    ? [`Yaklaşık ${value}. sayfa`, read].filter(Boolean).join(' · ')
-    : (read ?? `Başladığın sayfa: ${startPage}`);
-  return (
-    <>
-      <ProgressField book={book} entry={entry} hint={hint} />
-      <MoodPicker value={mood} onChange={onMood} />
-      <Button label="Kaydet" disabled={!!entry.problem} onPress={() => onSave(value)} />
-    </>
   );
 }
 

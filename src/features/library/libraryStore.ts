@@ -733,6 +733,22 @@ export function noteRoomReading(session: LoggedSession & { id: string }) {
   commit({ ...state, sessions: [...state.sessions.filter((s) => s.id !== session.id), session] });
 }
 
+// What the reader said after getting up from the reading room: the pages
+// and mood join the time already written, on the same record, so the day
+// is not counted twice.
+export function completeRoomReading(id: string, details: { pages: number; mood?: ReadingMood }) {
+  commit({
+    ...state,
+    sessions: state.sessions.map((s) => (s.id === id ? { ...s, pages: details.pages, mood: details.mood ?? s.mood } : s)),
+  });
+  write('session', () =>
+    supabase
+      .from('reading_sessions')
+      .update({ pages: details.pages, ...(details.mood ? { mood: details.mood } : {}) })
+      .eq('id', id),
+  );
+}
+
 export function bookViewById(id: string): Book | undefined {
   return view(id, baseBook(id));
 }

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Icon, type IconName, Sheet, showToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
+import type { ReadingMood } from '@/data/readingMoods';
 import { type Avatar, avatarFor, useSavedAvatar } from '@/features/avatar/avatar';
 import { SEATS, SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
 import { CafeRoom, type RoomReader } from '@/features/club/CafeRoom';
@@ -26,7 +27,10 @@ import {
   useRoom,
   useRoomState,
 } from '@/features/club/roomStore';
-import { tapFeedback } from '@/lib/haptics';
+import { FinishSheet } from '@/features/library/editors';
+import { EndForm } from '@/features/library/EndForm';
+import { completeRoomReading, setPage, setStatus } from '@/features/library/libraryStore';
+import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { spacing } from '@/theme';
 
@@ -49,9 +53,12 @@ const GLASS = 'rgba(20, 14, 10, 0.72)';
 const GLASS_PRESSED = 'rgba(20, 14, 10, 0.9)';
 const BRASS = '#C9A15A';
 const GREEN = '#7AB070';
+const DARK = '#2A1D12';
+// The top bar, and the buttons along the bottom.
 const BAR = 44;
-// The bottom bar's height, the button and the hint under it.
-const FOOTER = 80;
+const ACTION = 52;
+// The bottom's height: the buttons and the hint over them.
+const FOOTER = ACTION + spacing.md + 16;
 
 // With nobody touching the screen for this long, the reading screen comes.
 const QUIET_BEFORE_READING_MODE = 12_000;
@@ -100,6 +107,10 @@ export default function ClubRoomScreen() {
   const [dimmed, setDimmed] = useState(false);
   const [touchedAt, setTouchedAt] = useState(0);
   const [welcome, setWelcome] = useState<WelcomeBack | null>(null);
+  // Just got up with time written: where the reader got to in the book.
+  const [ended, setEnded] = useState<{ id: string; minutes: number; startPage: number } | null>(null);
+  const [mood, setMood] = useState<ReadingMood | null>(null);
+  const [finishing, setFinishing] = useState(false);
 
   // The clock is only a reading of "now": on the reading screen it is read a
   // few times a minute instead of every second.
@@ -244,9 +255,28 @@ export default function ClubRoomScreen() {
   const finish = async () => {
     tapFeedback();
     setDimmed(false);
+    const sitting = session;
+    const startPage = book?.page ?? 0;
     const minutes = await leaveRoom();
     if (minutes === null) showToast('Kalkamadın. Bağlantını kontrol edip tekrar dene.');
-    else showToast(minutes ? `${minutes} dakika okudun` : 'Kalktın');
+    // Time was written for the book: ask where the reader got to.
+    else if (minutes >= 1 && sitting?.bookId && book) {
+      setMood(null);
+      setEnded({ id: sitting.id, minutes, startPage });
+    } else showToast(minutes ? `${minutes} dakika okudun` : 'Kalktın');
+  };
+
+  const savePage = (pageValue: number) => {
+    if (!ended || !book) return;
+    const pages = Math.max(0, pageValue - ended.startPage);
+    completeRoomReading(ended.id, { pages, mood: mood ?? undefined });
+    // The bookmark moves even for a club book not yet on the reader's shelf.
+    if (book.status !== 'reading' && book.status !== 'read') setStatus(book.id, 'reading');
+    setPage(book.id, pageValue, { log: false });
+    successFeedback();
+    setEnded(null);
+    if (pageValue >= book.pages) setFinishing(true);
+    else showToast(pages ? `${ended.minutes} dk, ${pages} sayfa okudun` : `${ended.minutes} dakika okudun`);
   };
 
   const togglePause = () => {
@@ -316,46 +346,55 @@ export default function ClubRoomScreen() {
         />
       </View>
 
-      <View
-        pointerEvents="box-none"
-        style={[styles.side, { bottom: insets.bottom + spacing.lg + 56 + spacing.md }, dimmed && styles.away]}
-      >
-        <Control
-          icon="locate"
-          label={session ? 'Beni bul' : 'Okuyanlara dön'}
-          onPress={() => {
-            tapFeedback();
-            if (mySeatId) lookAt(mySeatId);
-            else lookAt(SEATS_BY_NEARNESS[0].id);
-          }}
-        />
-      </View>
-
       <View pointerEvents="box-none" style={[styles.footer, { bottom: insets.bottom + spacing.lg }, dimmed && styles.away]}>
-        {session ? (
-          <View style={styles.dock}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={finish}
-              style={({ pressed }) => [styles.dockButton, pressed && styles.pressed]}
-            >
-              <View style={styles.stopIcon} />
-              <Text variant="bodyStrong" style={styles.ink}>
-                Bitir
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={togglePause}
-              style={({ pressed }) => [styles.dockButton, styles.dockMain, pressed && styles.pressed]}
-            >
-              <Text variant="bodyStrong" style={styles.dark}>
-                {session.pausedAt ? '▶\uFE0E  Devam' : '❚❚  Mola'}
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
+        {session ? null : (
+          <Text variant="caption" align="center" style={styles.inkSoft}>
+            {readers.length ? 'ya da boş bir sandalyeye dokun' : 'İlk oturan sen ol; kulübe haber gider'}
+          </Text>
+        )}
+        <View style={styles.actions}>
+          {/* Finds the reader's own chair, so only once they sit. */}
+          {mySeatId ? (
+            <Control
+              icon="locate"
+              size={ACTION}
+              label="Beni bul"
+              onPress={() => {
+                tapFeedback();
+                lookAt(mySeatId);
+              }}
+            />
+          ) : null}
+          {session ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={togglePause}
+                style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+              >
+                {session.pausedAt ? (
+                  <View style={styles.playIcon} />
+                ) : (
+                  <View style={styles.pauseIcon}>
+                    <View style={styles.pauseBar} />
+                    <View style={styles.pauseBar} />
+                  </View>
+                )}
+                <Text variant="bodyStrong" style={styles.dark}>
+                  {session.pausedAt ? 'Devam et' : 'Mola ver'}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={finish}
+                style={({ pressed }) => [styles.secondary, pressed && styles.controlPressed]}
+              >
+                <Text variant="bodyStrong" style={styles.ink}>
+                  Bitir
+                </Text>
+              </Pressable>
+            </>
+          ) : (
             <Pressable
               accessibilityRole="button"
               disabled={busy}
@@ -364,18 +403,15 @@ export default function ClubRoomScreen() {
                 if (seat) sit(seat.id);
                 else showToast('Boş sandalye kalmadı');
               }}
-              style={({ pressed }) => [styles.sit, (pressed || busy) && styles.pressed]}
+              style={({ pressed }) => [styles.primary, (pressed || busy) && styles.pressed]}
             >
               <Icon name="book" size={18} tint="#2A1D12" />
               <Text variant="bodyStrong" style={styles.dark}>
                 Otur ve oku
               </Text>
             </Pressable>
-            <Text variant="caption" style={[styles.inkSoft, styles.hint]}>
-              {readers.length ? 'ya da boş bir sandalyeye dokun' : 'İlk oturan sen ol; kulübe haber gider'}
-            </Text>
-          </>
-        )}
+          )}
+        </View>
       </View>
 
       {/* The reading screen: the café stays where it is, dimmed to a warm
@@ -459,6 +495,19 @@ export default function ClubRoomScreen() {
         </View>
       </Sheet>
 
+      <Sheet
+        visible={!!ended}
+        onClose={() => setEnded(null)}
+        title="Nereye geldin?"
+        subtitle={ended ? `${ended.minutes} dakika okudun` : undefined}
+      >
+        {ended && book ? (
+          <EndForm book={book} startPage={ended.startPage} mood={mood} onMood={setMood} onSave={savePage} />
+        ) : null}
+      </Sheet>
+
+      {book ? <FinishSheet book={book} visible={finishing} onClose={() => setFinishing(false)} /> : null}
+
       <Sheet visible={!!open} onClose={() => setOpenId(null)} title={open?.name}>
         {open ? (
           <View style={styles.card}>
@@ -495,14 +544,28 @@ export default function ClubRoomScreen() {
   );
 }
 
-function Control({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function Control({
+  icon,
+  label,
+  size = BAR,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  size?: number;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={spacing.xs}
       onPress={onPress}
-      style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
+      style={({ pressed }) => [
+        styles.control,
+        { width: size, height: size, borderRadius: size / 2 },
+        pressed && styles.controlPressed,
+      ]}
     >
       <Icon name={icon} size={20} tint={INK} />
     </Pressable>
@@ -545,21 +608,19 @@ const styles = StyleSheet.create({
   pausedDot: {
     backgroundColor: BRASS,
   },
+  clock: {
+    fontVariant: ['tabular-nums'],
+  },
+  grow: {
+    flexShrink: 1,
+  },
   control: {
-    width: BAR,
-    height: BAR,
-    borderRadius: BAR / 2,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: GLASS,
   },
   controlPressed: {
     backgroundColor: GLASS_PRESSED,
-  },
-  side: {
-    position: 'absolute',
-    right: spacing.screen,
-    gap: spacing.sm,
   },
   ink: {
     color: INK,
@@ -570,60 +631,57 @@ const styles = StyleSheet.create({
   dark: {
     color: '#2A1D12',
   },
-  clock: {
-    fontVariant: ['tabular-nums'],
-  },
-  grow: {
-    flexShrink: 1,
-  },
   footer: {
     position: 'absolute',
     left: spacing.screen,
     right: spacing.screen,
-    alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.md,
   },
-  sit: {
+  actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.xl,
-    borderRadius: 26,
-    backgroundColor: BRASS,
   },
-  hint: {
-    overflow: 'hidden',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 2,
-    borderRadius: 10,
-    backgroundColor: GLASS,
-  },
-  dock: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    padding: spacing.xs,
-    borderRadius: 30,
-    backgroundColor: GLASS,
-  },
-  dockButton: {
+  // The one thing to do next: sit down, or take a break.
+  primary: {
     flex: 1,
-    minHeight: 52,
+    minHeight: ACTION,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    borderRadius: 26,
+    borderRadius: 16,
+    backgroundColor: BRASS,
   },
-  dockMain: {
-    backgroundColor: INK,
+  secondary: {
+    minHeight: ACTION,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(244, 235, 221, 0.28)',
+    backgroundColor: GLASS,
   },
-  stopIcon: {
-    width: 14,
+  pauseIcon: {
+    flexDirection: 'row',
+    gap: 3,
+  },
+  pauseBar: {
+    width: 4,
     height: 14,
-    borderRadius: 3,
-    backgroundColor: INK,
+    borderRadius: 1,
+    backgroundColor: DARK,
+  },
+  // A triangle, pointing right.
+  playIcon: {
+    width: 0,
+    height: 0,
+    borderTopWidth: 7,
+    borderBottomWidth: 7,
+    borderLeftWidth: 12,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+    borderLeftColor: DARK,
   },
   pressed: {
     opacity: 0.8,
