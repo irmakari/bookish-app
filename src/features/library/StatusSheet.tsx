@@ -33,8 +33,9 @@ type StatusSheetProps = {
 export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
   const current = book && book.status !== 'none' ? book.status : null;
   const [askingDate, setAskingDate] = useState(false);
-  // The finish day and the pages that were left, while asking for that day's pages.
-  const [askingPages, setAskingPages] = useState<{ date: string; remaining: number } | null>(null);
+  // The finish day, the pages that were left and those already written for
+  // that day, while asking for that day's pages.
+  const [askingPages, setAskingPages] = useState<{ date: string; remaining: number; logged: number } | null>(null);
   const open = !!book;
   // Each time it opens it starts at the statuses.
   const [wasOpen, setWasOpen] = useState(open);
@@ -53,16 +54,19 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
   };
 
   // A book on the shelf, finished on a day the reader remembers, may have
-  // been read that day too, unless pages for it are already written on that
-  // day: asked again, the same pages would be counted twice.
+  // been read that day too. When that day already has pages for it and the
+  // bookmark is at the end, every page is counted: asked again, the same
+  // pages would be counted twice. With pages still left, the question says
+  // what is already written, so only the rest is added.
   const finish = (date: string | null) => {
     if (!book) return;
     const remaining = Math.max(0, book.pages - (book.page ?? 0));
     setStatus(book.id, 'read', { finishedAt: date });
-    const logged = libraryState().sessions.some((s) => s.bookId === book.id && s.date === date && s.pages > 0);
-    if (date && current && !logged) {
+    const sameDay = libraryState().sessions.filter((s) => s.bookId === book.id && s.date === date);
+    const logged = sameDay.reduce((sum, s) => sum + s.pages, 0);
+    if (date && current && !(logged > 0 && remaining === 0)) {
       setAskingDate(false);
-      setAskingPages({ date, remaining });
+      setAskingPages({ date, remaining, logged });
     } else {
       onPicked?.('read');
       onClose();
@@ -92,7 +96,13 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
       subtitle={book?.title}
     >
       {askingPages && book ? (
-        <PagesThatDayForm book={book} date={askingPages.date} remaining={askingPages.remaining || undefined} onDone={close} />
+        <PagesThatDayForm
+          book={book}
+          date={askingPages.date}
+          remaining={askingPages.remaining || undefined}
+          logged={askingPages.logged || undefined}
+          onDone={close}
+        />
       ) : askingDate ? (
         <FinishDateChoice onPick={finish} />
       ) : (

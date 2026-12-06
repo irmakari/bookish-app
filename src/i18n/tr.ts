@@ -497,6 +497,8 @@ export const tr = {
       `İstersen ${day} kaç sayfa okuduğunu yaz. O günün okuması sayılır; mumun ve tablon ona göre yanar. Boş bırakırsan yalnızca bitirdiğin gün kaydedilir.`,
     pagesRange: (pages: number) => `1 ile ${pages} arasında bir sayı yaz`,
     readTheRest: (n: number) => `Kalan ${n} sayfayı okudum`,
+    pagesAlreadyLogged: (pages: number) =>
+      `O güne bu kitaptan ${pages} sayfa zaten yazılı. Buraya yalnızca ondan sonra okuduklarını yaz.`,
     pagesThatDayTitle: 'O gün kaç sayfa?',
   },
 

@@ -503,6 +503,8 @@ export const en: Strings = {
       `If you like, say how many pages you read on ${day}. It counts as a reading day, so your candle and painting light up for it. Leave it blank and only the day you finished is saved.`,
     pagesRange: (pages) => `Enter a number from 1 to ${pages}`,
     readTheRest: (n) => `I read the last ${plural(n, 'page', 'pages')}`,
+    pagesAlreadyLogged: (pages) =>
+      `${plural(pages, 'page', 'pages')} of this book already written for that day. Add only what you read after them.`,
     pagesThatDayTitle: 'How many pages that day?',
   },
 
