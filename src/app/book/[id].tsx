@@ -373,7 +373,11 @@ export default function BookScreen() {
 
           {owned && book.status === 'tbr' ? (
             <Animated.View entering={arriving ? SETTLE : undefined}>
-              <Button variant="secondary" label={t().book.startReading} onPress={startSession} />
+              <Button
+                variant="secondary"
+                label={currentPage > 0 ? t().book.keepReading : t().book.startReading}
+                onPress={startSession}
+              />
             </Animated.View>
           ) : null}
 

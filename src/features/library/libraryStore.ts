@@ -365,7 +365,11 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
     if (next.finishedAt && next.startedAt && next.startedAt > next.finishedAt) next.startedAt = undefined;
   } else {
     next.finishedAt = undefined;
-    if (status === 'tbr') next.page = 0;
+    // Set aside for later, the bookmark stays where it was: the pages up to
+    // it were counted when read, and are not counted again when the reader
+    // goes on from there. A finished book goes back to the start, as
+    // reading it again is new reading.
+    if (status === 'tbr' && base.status === 'read') next.page = 0;
   }
   // A book found online is kept with the reader's own books from now on.
   const custom = baseBook(id) || state.custom[id] ? state.custom : { ...state.custom, [id]: book };

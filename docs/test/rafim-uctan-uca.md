@@ -50,7 +50,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S4.3 Soldan kenar kaydırması geri götürüyor: listeden açılınca sistem hareketi, raftan açılınca sayfanın kendi hareketi (kitap rafa kapanarak dönüyor)
 - [x] S4.4 Bilgiler: sayfa, yıl, yayınevi; durum etiketi doğru (yayınevi kelime ortasından kırılıyor, B11)
 - [x] S4.5 Durum etiketi → durum sheet'i; mevcut durum tikli
-- [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; **ama** Okuyacağım'a almak sayfayı sessizce sıfırlıyor (B2)
+- [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; Okuyacağım'a alınan kitap ayracını koruyor (B2 düzeltildi, 2026-12-07)
 - [x] S4.7 "Okudum" seçince bitiş tarihi soruluyor (ardından gelen "o gün kaç sayfa" sorusu için B6)
 - [x] S4.8 Okudum / Yarım bıraktım kitapta yıldız puanı verilebiliyor ve değişiyor
 - [x] S4.9 İlerleme kartı: yüzde, "Sayfa X / Y · N sayfa kaldı" doğru
@@ -105,7 +105,10 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Yalnızca kodda (tip kontrolü + lint):** kulüp odası (oturup ≥1 dk okumak ve 2 saat beklemek gerekiyor) ve tablo paylaşımı (tamamlanmış ay tablosu yok).
 
 ### Yüksek
-- **B2** Okuyacağım'a almak sayfayı sessizce 0'lıyor; yeniden sayfa girilince aynı sayfalar ikinci kez sayılıyor (100 sayfalık kitapta "Bugün 125 sayfa okudun"). İstatistik, mum ve ay tablosu şişiyor.
+- **B2** ~~Okuyacağım'a almak sayfayı sessizce 0'lıyor; yeniden sayfa girilince aynı sayfalar ikinci kez sayılıyor (100 sayfalık kitapta "Bugün 125 sayfa okudun"). İstatistik, mum ve ay tablosu şişiyor.~~ **Düzeltildi (2026-12-07).**
+  - **Düzeltme:** `libraryStore.ts` `setStatus`: Okuyacağım'a alınan kitap ayracını koruyor; yalnızca bitmiş (Okudum) kitap 0'a dönüyor, çünkü yeniden okumak yeni okuma. Kitap detayında Okuyacağım düğmesi ayraç varsa "Okumaya devam et", yoksa "Okumaya başla" diyor.
+  - **Simülatörde doğrulandı:** 20 sayfalık kitapta s. 5 → Okuyacağım (ayraç 5'te, oturum "Sayfa 5 / 20") → s. 8 girildi → kitap kendiliğinden Okuyorum'a geçti, geçmiş "8 sayfa okudun" (eskiden 13 olurdu). Okudum → Okuyacağım: sayfa 0, "Okumaya başla".
+  - **Kalan:** sayfayı geri düzeltip tekrar ilerlemek aynı sayfaları yine sayıyor (ayrı konu). Okudum'dan Okuyacağım'a dönen kitabın geçmişinde "s. 0'a geldin" yazıyor; doğru ama tuhaf duruyor.
 - **B3** Okudum → Okuyorum'a dönünce sayfa %100'de kalıyor.
 - **B4** %100'deki kitap Yarım bıraktım yapılınca "0 sayfa kaldı" yazıyor.
 - **B5** "Varsayılan düzene dön" onaysız ve geri alınamaz; tek dokunuş süsleri, yerleşimi ve rafa konan tabloları siliyor (`DecorTray.tsx:95`).
@@ -157,3 +160,4 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - "Test Kitabı QA"nın `reading_sessions` kayıtları (bugün, toplam ~125 sayfa): kitap kaldırma bunları silmiyor (B8), bugünkü istatistikte görünebilir.
 - Kitap, alıntısı ("QA test alıntısı (silinecek)"), defteri ve Kareli kâğıt ayarı kitapla birlikte silindi. Raf düzeni testten önceki haline döndü.
 - B1 doğrulaması (2026-12-07): "Test Kitabı B1" (10 sayfa) eklendi, okundu olarak işaretlendi ve kaldırıldı. Alıntısı kitapla silindi; bugünkü `reading_sessions` kayıtları (~10 sayfa, 1 dk) kalıyor (B8).
+- B2 doğrulaması (2026-12-07): "Test Kitabı B2" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~8 sayfa) kalıyor (B8).
