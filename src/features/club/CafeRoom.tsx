@@ -68,6 +68,9 @@ type CafeRoomProps = {
   // Room taken by the bars over the top and bottom of the screen: the café
   // can be dragged that much further, so nothing has to stay under them.
   insets?: { top: number; bottom: number };
+  // How much closer than the whole room it opens: for a small still picture
+  // of the room, where readers would otherwise be specks.
+  closer?: number;
 };
 
 // One world point is one point on screen at zoom 1. The café always fills
@@ -90,6 +93,7 @@ export function CafeRoom({
   onPressSeat,
   focus,
   insets = { top: 0, bottom: 0 },
+  closer = 1,
 }: CafeRoomProps) {
   const [view, setView] = useState({ width: 0, height: 0 });
   // The café picture is big and arrives last: until it has, a blurred
@@ -150,7 +154,7 @@ export function CafeRoom({
   useEffect(() => {
     if (!view.width) return;
     const target = focus ?? { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
-    const next = minZoom;
+    const next = Math.min(MAX_ZOOM, minZoom * closer);
     const { minX, maxX, minY, maxY } = limits(next);
     // The middle of the space between the bars.
     const middleY = insets.top + (view.height - insets.top - insets.bottom) / 2;

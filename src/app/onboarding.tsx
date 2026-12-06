@@ -15,10 +15,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Button, Text } from '@/components/ui';
 import { markOnboardingSeen } from '@/features/onboarding/onboardingSeen';
 import {
+  ChallengeScene,
   ClubScene,
   DecorScene,
   FeedScene,
   PaintingScene,
+  ReadingRoomScene,
   ShelveScene,
   ShelfScene,
   StampScene,
@@ -62,10 +64,22 @@ const pages: Page[] = [
     scene: () => <FeedScene />,
   },
   {
+    eyebrow: 'Meydan okuma',
+    title: 'Arkadaşlarına meydan oku',
+    body: 'Bu ay en çok sayfayı kim okuyacak? Bir hafta hiç ara vermeden okuyabilecek misin?',
+    scene: () => <ChallengeScene />,
+  },
+  {
     eyebrow: 'Kitap kulübü',
     title: 'Aynı kitabı birlikte oku',
     body: 'Kim hangi sayfada, görün. Senden ileride yazılanlar mühürlü kalır.',
     scene: () => <ClubScene />,
+  },
+  {
+    eyebrow: 'Okuma odası',
+    title: 'Kulübünle aynı kafede oku',
+    body: 'Bir masaya otur, kitabını aç. Kim okuyor görürsün; kalkınca süren rafına işlenir.',
+    scene: () => <ReadingRoomScene />,
   },
   {
     eyebrow: 'Koleksiyonun',

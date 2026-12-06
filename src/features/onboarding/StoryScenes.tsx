@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -14,8 +13,13 @@ import Animated, {
 
 import { Avatar, Card, Icon, StarRating, Text } from '@/components/ui';
 import { type Book, books } from '@/data/books';
+import { avatarFor } from '@/features/avatar/avatar';
 import { BookCover } from '@/features/book/BookCover';
+import { SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
+import { CafeRoom, type RoomReader } from '@/features/club/CafeRoom';
+import { Bookcase } from '@/features/shelf/Bookcase';
 import { BookSpine } from '@/features/shelf/BookSpine';
+import type { ShelfEntry } from '@/features/shelf/layout';
 import { spineWidth } from '@/features/shelf/layout';
 import { Stamp } from '@/features/stats/Stamp';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
@@ -23,36 +27,55 @@ import { paintingFor } from '@/features/year/paintings';
 import { colors, radii, spacing, themed } from '@/theme';
 
 // The pictures of the welcome story. Still on purpose: the story moves from
-// page to page, so the pages themselves stay calm. Where the app already
-// looks its best (the shelf) they are screenshots of it; elsewhere they are
-// the app's own pieces drawn once, with sample content in place of a new
-// account's empty one.
-
-const shelfShot = require('../../../assets/onboarding/shelf.jpg');
-const decorShot = require('../../../assets/onboarding/decor.jpg');
+// page to page, so the pages themselves stay calm. They are the app's own
+// pieces drawn once, with sample content in place of a new account's empty
+// one, so they always look like the app does.
 
 const STAMP = 92;
 
 const sample = (ids: string[]) => ids.map((id) => books.find((book) => book.id === id)).filter(Boolean) as Book[];
 
-// The bookcase cut out of a real screen, on its own: its wooden frame is
-// border enough. It fades in from nothing as its page opens, in place, and
-// then holds still.
-function Screenshot({ source, ratio }: { source: number; ratio: number }) {
+// A neat two-shelf bookcase, the real one, lit: three classics, the evil eye
+// hanging, the tabby and a candle on top; the white cat lying by the Starry
+// Night, two books and the trailing ivy below. Sized to the narrowest phone, so it
+// stays two shelves. Only to look at.
+const STORY_SHELF: ShelfEntry[] = [
+  'suc-ve-ceza',
+  'kurk-mantolu-madonna',
+  'tutunamayanlar',
+  { decor: 'nazar' },
+  { decor: 'tabby' },
+  { decor: 'candle' },
+  { break: true },
+  { decor: 'cat' },
+  { painting: 'starry-night' },
+  'kucuk-prens',
+  'donusum',
+  { decor: 'ivy' },
+];
+const ignore = () => {};
+
+// In edit mode the shelf is drawn as the reader's own, which is what shows
+// the remove buttons; it still takes no touches.
+function StoryBookcase({ editing = false }: { editing?: boolean }) {
   return (
-    <Animated.View entering={FadeIn.delay(80).duration(700)} style={styles.shot}>
-      <Image source={source} style={{ width: '100%', aspectRatio: ratio }} contentFit="cover" />
+    <Animated.View entering={FadeIn.delay(80).duration(700)} pointerEvents="none" style={styles.bookcase}>
+      {editing ? (
+        <Bookcase entries={STORY_SHELF} lit editing onArrange={ignore} onRemove={ignore} />
+      ) : (
+        <Bookcase entries={STORY_SHELF} lit borrowed />
+      )}
     </Animated.View>
   );
 }
 
 export function ShelfScene() {
-  return <Screenshot source={shelfShot} ratio={646 / 674} />;
+  return <StoryBookcase />;
 }
 
 // The same bookcase in edit mode, every ornament with its remove button.
 export function DecorScene() {
-  return <Screenshot source={decorShot} ratio={718 / 752} />;
+  return <StoryBookcase editing />;
 }
 
 // The Starry Night painting itself in, a day's piece at a time, then
@@ -184,6 +207,93 @@ export function ClubScene() {
         </Text>
       </View>
     </Card>
+  );
+}
+
+// A month's page race between three friends, the reader second and close
+// behind: rows come in one after another, bars measured against the lead.
+export function ChallengeScene() {
+  const rows = [
+    { name: 'Ece', pages: 412 },
+    { name: 'Sen', pages: 374 },
+    { name: 'Kerem', pages: 251 },
+  ];
+  const lead = rows[0].pages;
+  const appear = (order: number) => FadeIn.delay(150 + order * 350).duration(450);
+  return (
+    <Card style={styles.clubCard}>
+      <View style={styles.challengeHead}>
+        <Text variant="eyebrow" color="textSecondary">
+          Meydan okuma · 9 gün kaldı
+        </Text>
+        <Text variant="subheading">Ayın sayfa yarışı</Text>
+      </View>
+      {rows.map((row, order) => (
+        <Animated.View key={row.name} entering={appear(order)} style={styles.member}>
+          <Avatar name={row.name} size={30} />
+          <View style={styles.memberBody}>
+            <View style={styles.memberHead}>
+              <View style={styles.person}>
+                <Text variant="label">{row.name}</Text>
+                {order === 0 ? <Icon name="star" size={12} color="accent" filled /> : null}
+              </View>
+              <Text variant="hand" color="textSecondary">
+                {row.pages} sayfa
+              </Text>
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${(row.pages / lead) * 100}%` }]} />
+            </View>
+          </View>
+        </Animated.View>
+      ))}
+      <Animated.View entering={appear(rows.length)} style={styles.sealed}>
+        <Text variant="small" color="textSecondary">
+          Ece’ye {rows[0].pages - rows[1].pages} sayfa kaldı
+        </Text>
+      </Animated.View>
+    </Card>
+  );
+}
+
+// The club's café itself, the same room the app opens, with a few sample
+// readers at its tables. Only to look at: it takes no touches, so a tap
+// still turns the page.
+const ROOM_READERS: RoomReader[] = (() => {
+  const people = [
+    { name: 'Ada', body: 'woman' as const },
+    { name: 'Kerem', body: 'man' as const },
+    { name: 'Defne', body: 'woman' as const },
+    { name: 'Mert', body: 'man' as const },
+  ];
+  const seats = SEATS_BY_NEARNESS.filter((seat) => seatFits(seat, 'man')).filter((_, index) => index % 2 === 0);
+  return people.map((person, index) => ({
+    id: `story-${person.name}`,
+    seatId: seats[index].id,
+    avatar: avatarFor(person.name, person.body),
+    name: person.name,
+    status: index === 3 ? 'break' : 'reading',
+    mine: false,
+  }));
+})();
+// Between the readers, a little above their feet.
+const ROOM_FOCUS = (() => {
+  const seats = ROOM_READERS.map((reader) => SEATS_BY_NEARNESS.find((seat) => seat.id === reader.seatId)!);
+  const x = seats.reduce((sum, seat) => sum + seat.x, 0) / seats.length;
+  const y = seats.reduce((sum, seat) => sum + seat.y, 0) / seats.length;
+  return { x, y: y - 60, key: 0 };
+})();
+export function ReadingRoomScene() {
+  return (
+    <View pointerEvents="none" style={styles.room}>
+      <CafeRoom readers={ROOM_READERS} closer={1.8} focus={ROOM_FOCUS} onPressReader={ignore} onPressSeat={ignore} />
+      <View style={styles.roomPill}>
+        <View style={styles.liveDot} />
+        <Text variant="label" style={styles.roomPillText}>
+          {ROOM_READERS.length} kişi okuyor
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -353,11 +463,8 @@ const styles = themed(() => ({
     marginHorizontal: -spacing.xl,
     backgroundColor: colors.caseShelf,
   },
-  shot: {
-    alignSelf: 'center',
-    width: '86%',
-    borderRadius: radii.control,
-    overflow: 'hidden',
+  bookcase: {
+    width: '100%',
   },
   center: {
     alignItems: 'center',
@@ -376,6 +483,36 @@ const styles = themed(() => ({
   },
   clubCard: {
     gap: spacing.lg,
+  },
+  challengeHead: {
+    gap: spacing.xs,
+  },
+  room: {
+    width: '100%',
+    aspectRatio: 0.95,
+    borderRadius: radii.control,
+    overflow: 'hidden',
+  },
+  roomPill: {
+    position: 'absolute',
+    top: spacing.md,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(20, 14, 10, 0.72)',
+  },
+  roomPillText: {
+    color: '#F4EBDD',
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#7AB070',
   },
   member: {
     flexDirection: 'row',
