@@ -22,6 +22,9 @@ export type Profile = {
   monthlyGoal: number | null;
   avatarUri?: string;
   notifications: { notes: boolean; friends: boolean; reminders: boolean };
+  // Club chat as a push notification (notify_chat). Kept apart from the
+  // others so saving them never writes a column an older database lacks.
+  notifyChat: boolean;
   libraryVisibility: LibraryVisibility;
   // The ex libris label inside the covers of the reader's books.
   bookplate: Bookplate;
@@ -41,6 +44,7 @@ const initial: Profile = {
   goal: 24,
   monthlyGoal: null,
   notifications: { notes: true, friends: true, reminders: false },
+  notifyChat: true,
   // Until the account says otherwise, the closed choice.
   libraryVisibility: 'private',
   bookplate: DEFAULT_BOOKPLATE,
@@ -98,6 +102,7 @@ function toRow(change: Partial<Profile>) {
     row.notify_friends = change.notifications.friends;
     row.notify_reminders = change.notifications.reminders;
   }
+  if (change.notifyChat !== undefined) row.notify_chat = change.notifyChat;
   return row;
 }
 
@@ -225,6 +230,7 @@ export function useServerProfile(userId: string | null) {
             friends: data.notify_friends,
             reminders: data.notify_reminders,
           },
+          notifyChat: (data.notify_chat as boolean | undefined) ?? true,
           libraryVisibility: (data.library_visibility as LibraryVisibility | undefined) ?? 'private',
           // Until the column is in the database, the phone's own choice stands.
           bookplate: data.bookplate ? bookplateFrom(data.bookplate) : profile.bookplate,

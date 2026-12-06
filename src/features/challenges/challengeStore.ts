@@ -5,6 +5,7 @@ import type { Friend } from '@/data/feed';
 import { allFinishes, allSessions } from '@/data/readingLog';
 import { me, personFromRow } from '@/features/feed/feedStore';
 import { libraryState, saveToCatalogue } from '@/features/library/libraryStore';
+import { flushPush } from '@/features/notifications/push';
 import { todayIso } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
@@ -337,6 +338,7 @@ export async function inviteFriends(challengeId: string, readers: string[]): Pro
   if (!readers.length) return 0;
   const { data, error } = await supabase.rpc('invite_to_challenge', { challenge: challengeId, readers });
   if (error) throw error;
+  flushPush();
   return data as number;
 }
 
@@ -344,6 +346,7 @@ export async function inviteFriends(challengeId: string, readers: string[]): Pro
 export async function acceptInvite(challengeId: string): Promise<string> {
   const { data, error } = await supabase.rpc('accept_challenge_invite', { challenge: challengeId });
   if (error) throw error;
+  flushPush();
   commit({ ...state, invites: state.invites.filter((invite) => invite.challengeId !== challengeId) });
   await refreshChallenges();
   return data as string;
@@ -384,6 +387,7 @@ export async function previewChallenge(code: string): Promise<ChallengePreview |
 export async function joinChallenge(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('join_challenge', { code });
   if (error) throw error;
+  flushPush();
   await refreshChallenges();
   return data as string;
 }

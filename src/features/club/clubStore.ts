@@ -6,6 +6,7 @@ import type { Friend } from '@/data/feed';
 import { me, personFromRow } from '@/features/feed/feedStore';
 import { fetchUnknownBooks, libraryState, newId, saveToCatalogue, setStatus } from '@/features/library/libraryStore';
 import { timeAgo } from '@/lib/dates';
+import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 // Book clubs the reader is in: who else is in them, the book each is on,
@@ -514,7 +515,10 @@ export function sendClubMessage(club: Club, text: string, replyTo?: string) {
     .then((result) => (result.error && replyTo && /reply_to/.test(result.error.message) ? insert(false) : result))
     .then(({ error }) => {
       unsent.delete(message.id);
-      if (!error) return;
+      if (!error) {
+        flushPush();
+        return;
+      }
       console.warn('Not sent: club message', error.message);
       showToast('Mesaj gönderilemedi. İnternetini kontrol et.');
       commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });

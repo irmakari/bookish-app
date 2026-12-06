@@ -8,6 +8,7 @@ import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { isReadingMood, type ReadingMood } from '@/data/readingMoods';
 import { everyRow } from '@/lib/everyRow';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
+import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 import { isDarkColor } from '@/theme';
 
@@ -455,15 +456,22 @@ export function saveNote(
     false,
   );
   write('note', (userId) =>
-    supabase.from('notes').upsert({
-      id: noteId,
-      user_id: userId,
-      book_id: id,
-      page: note.page,
-      body: note.text,
-      shared: note.shared,
-      legacy,
-    }),
+    supabase
+      .from('notes')
+      .upsert({
+        id: noteId,
+        user_id: userId,
+        book_id: id,
+        page: note.page,
+        body: note.text,
+        shared: note.shared,
+        legacy,
+      })
+      .then((result) => {
+        // Friends with the book hear of a shared note.
+        if (!result.error && note.shared) flushPush();
+        return result;
+      }),
   );
   return noteId;
 }
