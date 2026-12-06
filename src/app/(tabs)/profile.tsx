@@ -2,7 +2,20 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Avatar, Button, Card, CardHeader, Icon, IconButton, Screen, StarRating, StatTile, Text } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  Card,
+  CardHeader,
+  Icon,
+  IconButton,
+  ListGroup,
+  ListRow,
+  Screen,
+  StarRating,
+  Tabs,
+  Text,
+} from '@/components/ui';
 import {
   daysOfMonth,
   mainBook,
@@ -24,12 +37,12 @@ import { ListsCard } from '@/features/lists/ListsCard';
 import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
+import { useInbox } from '@/features/notifications/inboxStore';
 import { WishlistCard } from '@/features/wishlist/WishlistCard';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { usePaintings } from '@/features/year/paintingChoice';
 import { StampShelf } from '@/features/stats/StampShelf';
 import { WeekCandles } from '@/features/year/WeekCandles';
-import { inYear } from '@/lib/turkish';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
@@ -45,6 +58,11 @@ export default function ProfileScreen() {
   const story = storyYear === YEAR ? year : yearInBooks(storyYear);
   const GOAL = profile.goal;
   const done = Math.min(1, year.finished.length / GOAL);
+  const { unread } = useInbox();
+  const [tab, setTab] = useState<'summary' | 'collection' | 'lists'>('summary');
+  // December and January: the year's story shows at the foot of the summary.
+  const month = Number(TODAY.slice(5, 7));
+  const wrappedSeason = month === 12 || month === 1;
   const quotes = Object.entries(library.entries)
     .flatMap(([bookId, entry]) => entry.quotes.map((quote) => ({ ...quote, bookId })))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -53,13 +71,34 @@ export default function ProfileScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <View style={styles.topActions}>
-        <IconButton plain icon="edit" label="Profili düzenle" onPress={() => router.push('/settings/profile')} />
+        <View>
+          <IconButton
+            plain
+            icon="bell"
+            label={unread ? `Bildirimler, ${unread} yeni` : 'Bildirimler'}
+            onPress={() => router.push('/notifications')}
+          />
+          {unread ? <View pointerEvents="none" style={styles.unreadDot} /> : null}
+        </View>
         <IconButton plain icon="more" label="Ayarlar" onPress={() => router.push('/settings')} />
       </View>
       <View style={styles.header}>
         <Avatar uri={profile.avatarUri} name={profile.name} size={72} />
         <View style={styles.headerText}>
-          <Text variant="title">{profile.name}</Text>
+          <View style={styles.nameRow}>
+            <Text variant="title" style={styles.name} numberOfLines={1}>
+              {profile.name}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Profili düzenle"
+              hitSlop={spacing.md}
+              onPress={() => router.push('/settings/profile')}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Icon name="edit" size={18} color="textMuted" />
+            </Pressable>
+          </View>
           <Text variant="small" color="textSecondary">
             @{profile.handle}
             {profile.city ? ` · ${profile.city}` : ''}
@@ -80,159 +119,175 @@ export default function ProfileScreen() {
       </View>
       {profile.bio ? <Text color="textSecondary">{profile.bio}</Text> : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="İstatistikleri açar"
-        onPress={() => router.push('/stats')}
-        style={({ pressed }) => [styles.statsLink, pressed && styles.pressed]}
-      >
-        <View style={styles.stats}>
-          <StatTile value={String(year.finished.length)} label={`${inYear(YEAR)} bitirdiğin`} />
-          <StatTile value={year.pages.toLocaleString('tr-TR')} label="sayfa okudun" />
-        </View>
-        <View style={styles.statsMore}>
-          <Text variant="label" color="accent">
-            Tüm istatistikler
-          </Text>
-          <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
-        </View>
-      </Pressable>
+      <Tabs
+        options={[
+          { value: 'summary', label: 'Özet' },
+          { value: 'collection', label: 'Koleksiyon' },
+          { value: 'lists', label: 'Listeler' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-      <WeekCandles />
+      {tab === 'summary' ? (
+        <>
+          <WeekCandles />
 
-      {/* "Ne okumak istersin?" (/picks) is off the profile for now; the
-          screen and its code stay until it is reworked. */}
-
-      <WishlistCard />
-
-      <ListsCard />
-
-      <Card onPress={() => router.push('/inventory')}>
-        <CardHeader title="Envanterin" />
-        <Text variant="small" color="textSecondary">
-          Rafında duranlar, süslerin, tabloların ve pulların bir arada.
-        </Text>
-      </Card>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/wrapped')}
-        style={({ pressed }) => [styles.wrapped, pressed && styles.pressed]}
-      >
-        <View style={styles.wrappedSpines}>
-          {story.palette.map((book, index) => (
-            <View
-              key={book.id}
-              style={{
-                width: 10,
-                height: 46 + ((index * 23) % 22),
-                backgroundColor: book.spine,
-                borderTopLeftRadius: 2,
-                borderTopRightRadius: 2,
-              }}
+          <Card onPress={() => router.push('/goal')}>
+            <CardHeader
+              kicker={`${YEAR} hedefin`}
+              title={`${year.finished.length} / ${GOAL} kitap`}
+              trailing={
+                <Text variant="subheading" color="textSecondary">
+                  %{Math.round(done * 100)}
+                </Text>
+              }
             />
-          ))}
-        </View>
-        <Text variant="eyebrow" color="heroActionText" style={styles.dim}>
-          {story.finished.length ? 'Yılın özeti hazır' : 'Yılın özeti'}
-        </Text>
-        <Text variant="bookTitle" color="heroActionText">
-          {storyYear} Wrapped
-        </Text>
-        <View style={styles.wrappedRow}>
-          <Text variant="small" color="heroActionText" style={styles.dim}>
-            {story.finished.length
-              ? `${story.finished.length} kitap${story.hours ? `, ${story.hours} saat` : ''}, bir yıl`
-              : 'İlk kitabını bitirince dolmaya başlar'}
-          </Text>
-          <View style={styles.wrappedGo}>
-            <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
-          </View>
-        </View>
-      </Pressable>
-
-      <Card onPress={() => router.push('/calendar')}>
-        <CardHeader
-          kicker="Okuma takvimi"
-          title={monthNames[Number(TODAY.slice(5, 7)) - 1]}
-          trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
-        />
-        <MiniMonth />
-      </Card>
-
-      {/* The month's painting and its board each have a page of their own. */}
-      <View style={styles.pair}>
-        <PaintingCard />
-        <BoardCard />
-      </View>
-
-      <StampShelf />
-
-      <RatingsCard />
-
-      <Card onPress={() => router.push('/goal')}>
-        <CardHeader
-          kicker={`${YEAR} hedefin`}
-          title={`${year.finished.length} / ${GOAL} kitap`}
-          trailing={
-            <Text variant="subheading" color="textSecondary">
-              %{Math.round(done * 100)}
-            </Text>
-          }
-        />
-        <View style={styles.goalTrack}>
-          <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
-        </View>
-        <Text variant="small" color="textSecondary">
-          {year.finished.length >= GOAL
-            ? 'Hedefini tamamladın. Bundan sonrası armağan.'
-            : `Yıl bitmeden ${GOAL - year.finished.length} kitap daha. Acele yok.`}
-        </Text>
-        {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
-        {year.finished.length ? (
-          <View style={styles.goalMore}>
-            <Text variant="label" color="accent">
-              Bitirdiğin kitaplar
-            </Text>
-            <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
-          </View>
-        ) : null}
-      </Card>
-
-      <ChallengesCard />
-
-      <Card>
-        <CardHeader kicker="Son alıntıların" title="Altını çizdiklerin" />
-        {quotes.length === 0 ? (
-          <View style={styles.noQuotes}>
+            <View style={styles.goalTrack}>
+              <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
+            </View>
             <Text variant="small" color="textSecondary">
-              Henüz alıntı eklemedin. Okurken altını çizdiğin satırlar burada birikir.
+              {year.pages ? `${year.pages.toLocaleString('tr-TR')} sayfa okudun. ` : ''}
+              {year.finished.length >= GOAL
+                ? 'Hedefini tamamladın. Bundan sonrası armağan.'
+                : `Yıl bitmeden ${GOAL - year.finished.length} kitap daha. Acele yok.`}
             </Text>
-            <Button variant="secondary" label="Alıntı ekle" onPress={() => router.push('/add/quote')} />
+            {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
+            {year.finished.length ? (
+              <View style={styles.goalMore}>
+                <Text variant="label" color="accent">
+                  Bitirdiğin kitaplar
+                </Text>
+                <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
+              </View>
+            ) : null}
+          </Card>
+
+          <ChallengesCard />
+
+          <Card onPress={() => router.push('/calendar')}>
+            <CardHeader
+              kicker="Okuma takvimi"
+              title={monthNames[Number(TODAY.slice(5, 7)) - 1]}
+              trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
+            />
+            <MiniMonth />
+          </Card>
+
+          <ListGroup>
+            <ListRow title="Tüm istatistikler" onPress={() => router.push('/stats')} />
+          </ListGroup>
+          {/* The year's story, while it is the season for it. */}
+          {wrappedSeason ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/wrapped')}
+              style={({ pressed }) => [styles.wrapped, pressed && styles.pressed]}
+            >
+              <View style={styles.wrappedSpines}>
+                {story.palette.map((book, index) => (
+                  <View
+                    key={book.id}
+                    style={{
+                      width: 10,
+                      height: 46 + ((index * 23) % 22),
+                      backgroundColor: book.spine,
+                      borderTopLeftRadius: 2,
+                      borderTopRightRadius: 2,
+                    }}
+                  />
+                ))}
+              </View>
+              <Text variant="eyebrow" color="heroActionText" style={styles.dim}>
+                {story.finished.length ? 'Yılın özeti hazır' : 'Yılın özeti'}
+              </Text>
+              <Text variant="bookTitle" color="heroActionText">
+                {storyYear} Wrapped
+              </Text>
+              <View style={styles.wrappedRow}>
+                <Text variant="small" color="heroActionText" style={styles.dim}>
+                  {story.finished.length
+                    ? `${story.finished.length} kitap${story.hours ? `, ${story.hours} saat` : ''}, bir yıl`
+                    : 'İlk kitabını bitirince dolmaya başlar'}
+                </Text>
+                <View style={styles.wrappedGo}>
+                  <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
+                </View>
+              </View>
+            </Pressable>
+          ) : null}
+        </>
+      ) : null}
+
+      {tab === 'collection' ? (
+        <>
+          {/* The month's painting and its board each have a page of their own. */}
+          <View style={styles.pair}>
+            <PaintingCard />
+            <BoardCard />
           </View>
-        ) : (
-          quotes.map((quote) => {
-            const book = bookById(quote.bookId);
-            if (!book) return null;
-            return (
-              <Pressable
-                key={quote.id}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: quote.id } })}
-                style={[styles.quote, { borderLeftColor: book.spine }]}
-              >
-                <Text variant="quote" numberOfLines={3}>
-                  “{quote.text}”
+
+          <StampShelf />
+
+          <RatingsCard />
+
+          <ListGroup>
+            <ListRow
+              title="Envanterin"
+              subtitle="Rafında duranlar, süslerin, tabloların ve pulların bir arada"
+              onPress={() => router.push('/inventory')}
+            />
+            {wrappedSeason ? null : (
+              <ListRow
+                title={`${storyYear} Wrapped`}
+                subtitle={story.finished.length ? `${story.finished.length} kitap, bir yıl` : 'İlk kitabını bitirince dolmaya başlar'}
+                onPress={() => router.push('/wrapped')}
+              />
+            )}
+          </ListGroup>
+        </>
+      ) : null}
+
+      {tab === 'lists' ? (
+        <>
+          <WishlistCard />
+
+          <ListsCard />
+
+          <Card>
+            <CardHeader kicker="Son alıntıların" title="Altını çizdiklerin" />
+            {quotes.length === 0 ? (
+              <View style={styles.noQuotes}>
+                <Text variant="small" color="textSecondary">
+                  Henüz alıntı eklemedin. Okurken altını çizdiğin satırlar burada birikir.
                 </Text>
-                <Text variant="caption" color="textSecondary">
-                  {book.title}
-                  {quote.page ? ` · s. ${quote.page}` : ''}
-                </Text>
-              </Pressable>
-            );
-          })
-        )}
-      </Card>
+                <Button variant="secondary" label="Alıntı ekle" onPress={() => router.push('/add/quote')} />
+              </View>
+            ) : (
+              quotes.map((quote) => {
+                const book = bookById(quote.bookId);
+                if (!book) return null;
+                return (
+                  <Pressable
+                    key={quote.id}
+                    accessibilityRole="button"
+                    onPress={() => router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: quote.id } })}
+                    style={[styles.quote, { borderLeftColor: book.spine }]}
+                  >
+                    <Text variant="quote" numberOfLines={3}>
+                      “{quote.text}”
+                    </Text>
+                    <Text variant="caption" color="textSecondary">
+                      {book.title}
+                      {quote.page ? ` · s. ${quote.page}` : ''}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </Card>
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -431,6 +486,25 @@ const styles = themed(() => ({
     flex: 1,
     gap: 2,
   },
+  unreadDot: {
+    position: 'absolute' as const,
+    top: 1,
+    right: 1,
+    width: 9,
+    height: 9,
+    borderRadius: radii.pill,
+    backgroundColor: colors.danger,
+    borderWidth: 1.5,
+    borderColor: colors.background,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  name: {
+    flexShrink: 1,
+  },
   counts: {
     flexDirection: 'row',
     gap: spacing.lg,
@@ -443,19 +517,6 @@ const styles = themed(() => ({
     gap: 4,
     paddingLeft: spacing.md,
     borderLeftWidth: 3,
-  },
-  stats: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  statsLink: {
-    gap: spacing.sm,
-  },
-  statsMore: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 2,
   },
   wrapped: {
     padding: spacing.xl - 4,

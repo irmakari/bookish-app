@@ -162,6 +162,12 @@ const glyphs = {
       <Path d="m6 6 12 12" />
     </>
   ),
+  bell: (
+    <>
+      <Path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z" />
+      <Path d="M10 21a2.2 2.2 0 0 0 4 0" />
+    </>
+  ),
   lock: (
     <>
       <Rect x={5} y={11} width={14} height={10} rx={2.5} />

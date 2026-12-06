@@ -19,6 +19,7 @@ import { useListSync } from '@/features/lists/listStore';
 import { useWishlistSync } from '@/features/wishlist/wishlistStore';
 import { usePaintingSync } from '@/features/year/paintingChoice';
 import { useWidgetSync } from '@/features/widget/widgetSync';
+import { useInboxSync } from '@/features/notifications/inboxStore';
 import { usePushRegistration, usePushTaps } from '@/features/notifications/push';
 import { useAvatarSync } from '@/features/avatar/avatar';
 import { useMySittingSync } from '@/features/club/roomStore';
@@ -62,6 +63,7 @@ function RootNavigator() {
   usePushRegistration(session?.user.id ?? null);
   useAvatarSync(session?.user.id ?? null);
   useMySittingSync(session?.user.id ?? null);
+  useInboxSync(session?.user.id ?? null);
   useStillReadingReminder();
   useReadingActivity();
   // Once the pages are there to open.
@@ -125,6 +127,7 @@ function RootNavigator() {
           <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="ratings" />
           <Stack.Screen name="wishlist" />
+          <Stack.Screen name="notifications" />
           <Stack.Screen name="friend/[id]" />
           <Stack.Screen name="compose" />
           <Stack.Screen name="post/[id]" />
