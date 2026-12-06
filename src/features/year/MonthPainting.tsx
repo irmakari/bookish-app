@@ -74,7 +74,7 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
       <View style={styles.head}>
         {inPage ? null : (
           <Text variant="eyebrow" color="textSecondary">
-            {monthNames[month]} tablosu
+            {t().art.ofMonth(monthNames[month])}
           </Text>
         )}
         <Text variant="heading">{headline}</Text>

@@ -30,6 +30,7 @@ export const en: Strings = {
     increase: 'Increase',
     someone: 'A reader',
     you: 'You',
+    reader: 'Reader',
     page: (n) => `p. ${n}`,
     pageOf: (page, pages) => `p. ${page} / ${pages}`,
     books: (n) => plural(n, 'book', 'books'),
@@ -379,6 +380,7 @@ export const en: Strings = {
   },
 
   book: {
+    signYou: '— you',
     thisBook: 'This book',
     notFoundTitle: 'Book not found',
     notFoundBody: 'It may have been taken off the shelf, or the link is out of date.',
@@ -1338,6 +1340,8 @@ export const en: Strings = {
   },
 
   art: {
+    done: 'Complete',
+    ofMonth: (month) => `${month}’s painting`,
     titles: {
       'starry-night': 'The Starry Night',
       'the-kiss': 'The Kiss',
@@ -1480,6 +1484,7 @@ export const en: Strings = {
     decorNote: (n) => `${plural(n, 'decoration', 'decorations')}, all yours`,
     onShelfSuffix: ', on your shelf',
     onShelfTimes: (n) => `On your shelf ×${n}`,
+    onShelfShort: 'On the shelf',
     onShelf: 'On your shelf',
     inBox: 'In the box',
     arrangeHint: 'While arranging your shelf, you can put out or put away whatever you like.',
@@ -1532,6 +1537,7 @@ export const en: Strings = {
   },
 
   wishlist: {
+    addFailed: 'Couldn’t add it to your wishlist. Check your internet connection.',
     eyebrow: 'Books you want to read one day',
     title: 'Your wishlist',
     empty: 'Your wishlist is empty',
@@ -1546,6 +1552,7 @@ export const en: Strings = {
   },
 
   lists: {
+    whyHere: 'Why they’re on this list',
     eyebrow: 'Reading lists',
     mine: 'My lists',
     count: (n) => plural(n, 'list', 'lists'),
@@ -1758,6 +1765,7 @@ export const en: Strings = {
     bioPlaceholder: 'What kind of reader are you?',
     city: 'City',
     handleTooShort: 'At least 3 characters',
+    handleTooLong: 'Up to 20 characters',
     handleCharacters: 'Only lowercase letters, numbers, dots and underscores',
     photoNotSaved: 'Couldn’t save your profile photo. Check your connection.',
     changeNotSaved: 'Couldn’t save the change. Check your connection.',

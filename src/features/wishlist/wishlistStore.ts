@@ -4,6 +4,7 @@ import { showToast } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { fetchUnknownBooks, saveToCatalogue } from '@/features/library/libraryStore';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/i18n';
 
 // The reader's wish list: books they would like to read or own one day,
 // apart from their shelf. Newest first. A copy stays on the phone so it
@@ -85,7 +86,7 @@ export async function addToWishlist(book: Book) {
     if (error) throw error;
   } catch (error) {
     console.warn('Not saved: wish', (error as Error).message);
-    showToast('İstek listene eklenemedi. İnternetini kontrol et.');
+    showToast(t().wishlist.addFailed);
     commit({ ...state, ids: state.ids.filter((id) => id !== book.id) });
   }
 }

@@ -195,7 +195,7 @@ export default function BookScreen() {
   // friend's copy, or those friends left on the reader's, newest on top.
   const stuck = owner
     ? myNote
-      ? [{ ...myNote, sign: '— sen' }]
+      ? [{ ...myNote, sign: t().book.signYou }]
       : []
     : postits
         .slice()

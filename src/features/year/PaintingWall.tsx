@@ -81,7 +81,7 @@ export function PaintingWall({ year, months, onOpen }: PaintingWallProps) {
                 {name}
               </Text>
               <Text variant="caption" color={complete ? 'accent' : 'textMuted'}>
-                {complete ? 'Tamam' : `${entry.painted}/${entry.days}`}
+                {complete ? t().art.done : `${entry.painted}/${entry.days}`}
               </Text>
             </View>
           </Pressable>

@@ -203,7 +203,7 @@ export default function ClubRoomScreen() {
       id: sitting.userId,
       seatId: seat.id,
       avatar,
-      name: mineHere ? 'Sen' : person.name,
+      name: mineHere ? t().common.you : person.name,
       avatarUri: person.avatarUri,
       status: sitting.pausedAt ? 'break' : 'reading',
       mine: mineHere,

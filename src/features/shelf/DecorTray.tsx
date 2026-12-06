@@ -81,7 +81,7 @@ export function DecorTray() {
                   <PaintingCanvas painting={painting} days={31} painted={31} width={58} small label="" />
                 </View>
                 <Text variant="caption" color="textSecondary">
-                  {onShelf ? 'Rafta' : `${monthNames[month]} ${year}`}
+                  {onShelf ? t().inventory.onShelfShort : `${monthNames[month]} ${year}`}
                 </Text>
               </Pressable>
             );

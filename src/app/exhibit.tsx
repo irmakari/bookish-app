@@ -88,7 +88,7 @@ export default function ExhibitScreen() {
               <Text style={styles.plaqueTitle}>{title}</Text>
               <View style={styles.rule} />
               <Text style={styles.plaqueLine}>
-                {books.length} kitap · {when}
+                {t().common.books(books.length)} · {when}
               </Text>
             </View>
           </View>

@@ -129,13 +129,13 @@ function avatarUrl(path: string | null | undefined): string | undefined {
 }
 
 export function personFromRow(row: { id: string; name: string | null; handle: string | null; avatar_path?: string | null }): Friend {
-  return { id: row.id, name: row.name || row.handle || 'Okur', handle: row.handle ?? '', avatarUri: avatarUrl(row.avatar_path) };
+  return { id: row.id, name: row.name || row.handle || t().common.reader, handle: row.handle ?? '', avatarUri: avatarUrl(row.avatar_path) };
 }
 
 // The reader, as the author of posts and comments.
 export function me(): Friend {
   const profile = currentProfile();
-  return { id: state.userId ?? 'me', name: profile.name || 'Sen', handle: profile.handle, avatarUri: profile.avatarUri };
+  return { id: state.userId ?? 'me', name: profile.name || t().common.you, handle: profile.handle, avatarUri: profile.avatarUri };
 }
 
 export function isMe(id: string): boolean {
@@ -456,7 +456,7 @@ export function postitColoursByBook(current: State = state): Record<string, stri
 export function postitsOnBook(bookId: string, current: State = state): (PostIt & { friend: Friend })[] {
   return current.postits
     .filter((p) => p.to === current.userId && p.bookId === bookId)
-    .map((p) => ({ ...p, friend: current.people[p.from] ?? { id: p.from, name: 'Bir okur', handle: '' } }));
+    .map((p) => ({ ...p, friend: current.people[p.from] ?? { id: p.from, name: t().common.someone, handle: '' } }));
 }
 
 // --- Friends' notes and reading ---------------------------------------------
@@ -477,7 +477,7 @@ export function friendNotesFor(bookId: string, current: State = state): PageNote
     )
     .map((note) => ({
       id: note.id,
-      friend: current.people[note.userId] ?? { id: note.userId, name: 'Bir okur', handle: '' },
+      friend: current.people[note.userId] ?? { id: note.userId, name: t().common.someone, handle: '' },
       bookId: note.bookId,
       page: note.page,
       text: note.text,
@@ -744,7 +744,7 @@ async function fetchSocial(userId: string): Promise<State> {
   ]);
 
   const self = me();
-  const who = (id: string): Friend => (id === userId ? self : people[id] ?? { id, name: 'Bir okur', handle: '' });
+  const who = (id: string): Friend => (id === userId ? self : people[id] ?? { id, name: t().common.someone, handle: '' });
   const likeCount: Record<string, number> = {};
   const liked: string[] = [];
   for (const like of likesRes.data ?? []) {
@@ -842,7 +842,7 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   const people = { ...state.people };
   for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
   const self = me();
-  const who = (id: string): Friend => (id === owner ? self : people[id] ?? { id, name: 'Bir okur', handle: '' });
+  const who = (id: string): Friend => (id === owner ? self : people[id] ?? { id, name: t().common.someone, handle: '' });
   const likeCount: Record<string, number> = {};
   const liked = [...state.liked];
   for (const like of likesRes.data ?? []) {

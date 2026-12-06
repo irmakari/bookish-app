@@ -25,6 +25,7 @@ export const tr = {
     increase: 'Artır',
     someone: 'Bir okur',
     you: 'Sen',
+    reader: 'Okur',
     page: (n: number) => `s. ${n}`,
     pageOf: (page: number, pages: number) => `s. ${page} / ${pages}`,
     books: (n: number) => `${n} kitap`,
@@ -373,6 +374,7 @@ export const tr = {
   },
 
   book: {
+    signYou: '— sen',
     thisBook: 'Bu kitap',
     notFoundTitle: 'Bu kitap bulunamadı',
     notFoundBody: 'Raftan kaldırılmış ya da bağlantı eski olabilir.',
@@ -1334,6 +1336,8 @@ export const tr = {
   },
 
   art: {
+    done: 'Tamam',
+    ofMonth: (month: string) => `${month} tablosu`,
     // Painting names. The Turkish ones are in data/paintings.ts and
     // data/specialPaintings.ts; another language lists its own here.
     titles: {} as Record<string, string>,
@@ -1434,6 +1438,7 @@ export const tr = {
     decorNote: (n: number) => `${n} süs, hepsi senin`,
     onShelfSuffix: ', rafında',
     onShelfTimes: (n: number) => `Rafında ×${n}`,
+    onShelfShort: 'Rafta',
     onShelf: 'Rafında',
     inBox: 'Kutuda',
     arrangeHint: 'Rafını düzenlerken istediğini koyup kaldırabilirsin.',
@@ -1486,6 +1491,7 @@ export const tr = {
   },
 
   wishlist: {
+    addFailed: 'İstek listene eklenemedi. İnternetini kontrol et.',
     eyebrow: 'Bir gün okumak istediklerin',
     title: 'İstek listen',
     empty: 'İstek listen boş',
@@ -1500,6 +1506,7 @@ export const tr = {
   },
 
   lists: {
+    whyHere: 'Neden bu listede?',
     eyebrow: 'Okuma listeleri',
     mine: 'Listelerim',
     count: (n: number) => `${n} liste`,
@@ -1712,6 +1719,7 @@ export const tr = {
     bioPlaceholder: 'Nasıl bir okursun?',
     city: 'Şehir',
     handleTooShort: 'En az 3 karakter olmalı',
+    handleTooLong: 'En fazla 20 karakter olabilir',
     handleCharacters: 'Sadece küçük harf, rakam, nokta ve alt çizgi',
     photoNotSaved: 'Profil fotoğrafı kaydedilemedi. İnternetini kontrol et.',
     changeNotSaved: 'Değişiklik kaydedilemedi. İnternetini kontrol et.',

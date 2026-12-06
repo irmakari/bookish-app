@@ -173,7 +173,7 @@ export default function ListScreen() {
 
         {notes.length ? (
           <View style={styles.notes}>
-            <Text variant="subheading">Neden bu listede?</Text>
+            <Text variant="subheading">{t().lists.whyHere}</Text>
             {notes.map((item) => {
               const book = books.find((each) => each.id === item.bookId);
               if (!book) return null;

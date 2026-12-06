@@ -8,6 +8,7 @@ import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { spacing, themed } from '@/theme';
 
 import { useWishlist } from './wishlistStore';
+import { t } from '@/i18n';
 
 // The reader's wish list on their profile, and the wheel for when they
 // cannot choose between it and what is waiting on their shelf.
@@ -19,15 +20,15 @@ export function WishlistCard() {
   const choices = books.length + waiting;
 
   return (
-    <Card onPress={() => router.push('/wishlist')} accessibilityLabel="İstek listen">
+    <Card onPress={() => router.push('/wishlist')} accessibilityLabel={t().wishlist.title}>
       <CardHeader
-        kicker="Bir gün okumak istediklerin"
-        title="İstek listen"
+        kicker={t().wishlist.eyebrow}
+        title={t().wishlist.title}
         trailing={
           <View style={styles.more}>
             {books.length ? (
               <Text variant="caption" color="textSecondary">
-                {books.length} kitap
+                {t().common.books(books.length)}
               </Text>
             ) : null}
             <Icon name="chevronRight" size={18} color="textMuted" />
@@ -56,13 +57,13 @@ export function WishlistCard() {
         <View style={styles.empty}>
           <Icon name="heart" size={18} color="textMuted" />
           <Text variant="small" color="textSecondary" style={styles.emptyText}>
-            Bir kitabın sayfasında “İstek listeme ekle”ye dokununca burada birikir.
+            {t().wishlist.emptyBody}
           </Text>
         </View>
       )}
 
       {choices >= 2 ? (
-        <Button variant="secondary" label="Kararsız mısın? Çarkı çevir" onPress={() => router.push('/wheel')} />
+        <Button variant="secondary" label={t().wishlist.spinWheel} onPress={() => router.push('/wheel')} />
       ) : null}
     </Card>
   );

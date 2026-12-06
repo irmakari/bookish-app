@@ -88,7 +88,7 @@ export default function WrappedScreen() {
       <View style={styles.top}>
         {/* A name, not Turkish: capitals as written, no dotted İ. */}
         <Text style={[styles.brand, { color: card.soft }]}>BOOKISH WRAPPED · {shown}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={close} hitSlop={12}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t().common.close} onPress={close} hitSlop={12}>
           <Text style={[styles.close, { color: card.ink }]}>✕</Text>
         </Pressable>
       </View>

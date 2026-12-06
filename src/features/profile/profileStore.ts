@@ -282,7 +282,7 @@ export function currentProfile(): Profile {
 // A handle is lower case letters, digits, dots and underscores, 3–20 long.
 export function handleProblem(handle: string): string | null {
   if (handle.length < 3) return t().editProfile.handleTooShort;
-  if (handle.length > 20) return 'En fazla 20 karakter olabilir';
+  if (handle.length > 20) return t().editProfile.handleTooLong;
   if (!/^[a-z0-9._]+$/.test(handle)) return t().editProfile.handleCharacters;
   return null;
 }

@@ -33,6 +33,7 @@
 - Kitap sayfası ve parçaları: önizleme, okuma geçmişi, durum ve tarih seçimi, ilerleme, not ve alıntı pencereleri, okuma seansı, defter, çıkartma ve kâğıt adları, okuma ruh halleri.
 - Paylaşım: alıntı, not, inceleme ve defter kartları (arka plan ve yazı seçenekleri dahil), tablo kartı ve paylaşım uyarıları.
 - Avatar: avatar ekranı ve renk adları.
+- Gözden kaçan küçük yerler: istek listesi kartı, sergi plakası, liste notları başlığı, raf süsleri, tablo duvarı, Wrapped'in kapat düğmesi, kullanıcı adı uzunluk uyarısı ve adı olmayan okurların yedek adı (“Bir okur”, “Sen”).
 - Gönderi kartı, sayfa notları, kulüp kartı, tablo satırı, süs tepsisi, mum ve eski notlar kartı.
 - `timeAgo` ve telefonun kendi kurduğu hatırlatma bildirimleri. Dil değişince hatırlatmalar yeniden kuruluyor.
 
@@ -52,17 +53,18 @@ Taslak `docs/taslak/dil.sql`, testi `supabase/tests/language.test.sql`. Yerel te
 Bunlar hâlâ yalnızca Türkçe. İngilizce seçilince bu ekranlar Türkçe görünür ama ay adları İngilizce olur. Sırayla:
 
 1. **Başka oturumun açık işleri.** Commit ve merge edildikten sonra çevrilmeli:
-   - `src/app/(tabs)/profile.tsx`: Özet / Koleksiyon / Listeler.
+   - `src/app/(tabs)/profile.tsx`: profil sekmesinin tamamı (Özet / Koleksiyon / Listeler, hedef, takvim, puanlar, envanter, son alıntılar). Okurun gördüğü en büyük Türkçe kalan yer bu.
    - `src/app/onboarding.tsx` ve `src/features/onboarding/StoryScenes.tsx`.
    - `src/app/notifications.tsx` ve `src/features/notifications/inboxStore.ts`.
-2. **Yönetim ve geliştirici:** `admin.tsx`, `styleguide.tsx`, `TabPlaceholder`. Bunlar okura görünmüyor, en sona kalabilir.
-3. **`toLocaleString('tr-TR')`:** yalnızca `admin.tsx` ve başka oturumun `profile.tsx` dosyasında kaldı. Çevrilirken `locale()` ile değiştirilmeli. Kalan `toLocaleLowerCase('tr-TR')` çağrıları arama eşleştirmesi için, bilerek duruyor.
-4. **Native (sonraki native build ile):**
+2. **`toLocaleString('tr-TR')`:** yalnızca başka oturumun `profile.tsx` dosyasında kaldı (`admin.tsx` Türkçe kalıyor). Çevrilirken `locale()` ile değiştirilmeli. Kalan `toLocaleLowerCase('tr-TR')` çağrıları arama eşleştirmesi için, bilerek duruyor.
+3. **Native (sonraki native build ile):**
    - `app.json` izin metinleri (kamera, fotoğraflar).
    - iOS'ta `CFBundleLocalizations` ya da `expo.locales`.
    - Widget ve canlı etkinlik metinleri (`targets/widget/*.swift`).
    - İstenirse `expo-localization`.
-5. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
+4. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
+
+Not: yönetim ve geliştirici ekranları (`admin.tsx`, `styleguide.tsx`, `TabPlaceholder`) okura görünmediği için Türkçe kalıyor.
 
 Not: avatar ekranının altındaki “Şimdilik yalnız bu telefonda saklanıyor; kulüptekiler henüz görmüyor.” cümlesi artık doğru değil: avatar hesaba kaydediliyor ve kulüptekiler odada görüyor. Türkçesi değişmesin diye iki dilde de olduğu gibi çevrildi; metnin kendisi ayrıca düzeltilmeli.
 
