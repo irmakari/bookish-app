@@ -1717,7 +1717,7 @@ export const en: Strings = {
     candle: 'Keep the candle lit',
     candleDetail: 'Not every day; only when your streak is about to go out',
     challenges: 'Challenges',
-    challengesDetail: 'On the first day, three days before the end and on the last day; quiet once you’ve hit your goal',
+    challengesDetail: 'First day, 3 days before the end and last day; quiet if you’ve hit your goal',
     reminderTime: 'Reminder time',
     halfHourEarlier: 'Half an hour earlier',
     halfHourLater: 'Half an hour later',
