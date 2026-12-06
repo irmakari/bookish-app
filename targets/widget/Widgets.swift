@@ -8,6 +8,7 @@ struct BookishWidgets: WidgetBundle {
     CandleWidget()
     PaintingWidget()
     NookWidget()
+    ReadingRoomActivity()
   }
 }
 

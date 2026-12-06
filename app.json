@@ -18,7 +18,8 @@
       "bundleIdentifier": "com.irmakari.bookish",
       "appleTeamId": "A42UL288PN",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
       },
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -62,7 +63,8 @@
           "recordAudioAndroid": false
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

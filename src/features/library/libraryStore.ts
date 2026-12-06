@@ -727,6 +727,12 @@ export function logSession(session: LoggedSession) {
   );
 }
 
+// Time read in a club's reading room: the server wrote it when the reader
+// got up, under the sitting's id; this shows it before the next reload.
+export function noteRoomReading(session: LoggedSession & { id: string }) {
+  commit({ ...state, sessions: [...state.sessions.filter((s) => s.id !== session.id), session] });
+}
+
 export function bookViewById(id: string): Book | undefined {
   return view(id, baseBook(id));
 }

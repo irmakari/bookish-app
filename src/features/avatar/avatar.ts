@@ -1,13 +1,12 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { supabase } from '@/lib/supabase';
 
 // A reader's avatar in the club's reading room: one of two ready-drawn
 // characters, with the colour of their hair, sweater and trousers, and of
 // their eyes and lips, chosen from a short list each. The lists hold only
 // colours that sit well in the café's warm light, so no choice looks out of
 // place there.
-//
-// Prototype: the avatar is kept on this phone only. Other members do not see
-// it yet; that needs it saved with the account.
 
 export type Body = 'woman' | 'man';
 
@@ -112,17 +111,43 @@ export function avatarFor(seed: string, body: Body): Avatar {
   };
 }
 
-const KEY = 'bookish.avatar';
+// Kept with the account (profiles.avatar), so the club sees it, and on the
+// phone, so it shows at once and while offline. Per account: whoever signs
+// in next on the phone has their own.
 const listeners = new Set<() => void>();
-let saved = load();
+let owner: string | null = null;
+let saved: Avatar | null = null;
 
-function load(): Avatar | null {
+const keyOf = (userId: string) => `bookish.avatar.${userId}`;
+
+function parse(value: unknown): Avatar | null {
+  if (!value || typeof value !== 'object') return null;
+  const avatar = { ...DEFAULT_AVATAR, ...(value as Partial<Avatar>) };
+  return avatar.body === 'woman' || avatar.body === 'man' ? avatar : null;
+}
+
+function load(userId: string): Avatar | null {
   try {
-    const text = localStorage.getItem(KEY);
-    return text ? { ...DEFAULT_AVATAR, ...(JSON.parse(text) as Partial<Avatar>) } : null;
+    // Before avatars were kept per account there was one, under this key.
+    const text = localStorage.getItem(keyOf(userId)) ?? localStorage.getItem('bookish.avatar');
+    return text ? parse(JSON.parse(text)) : null;
   } catch {
     return null;
   }
+}
+
+function keep(avatar: Avatar) {
+  if (!owner) return;
+  try {
+    localStorage.setItem(keyOf(owner), JSON.stringify(avatar));
+  } catch {
+    // Kept for this session only.
+  }
+}
+
+function set(next: Avatar | null) {
+  saved = next;
+  listeners.forEach((listener) => listener());
 }
 
 function subscribe(listener: () => void) {
@@ -132,14 +157,45 @@ function subscribe(listener: () => void) {
   };
 }
 
+async function upload(avatar: Avatar) {
+  if (!owner) return;
+  const { error } = await supabase.from('profiles').update({ avatar }).eq('id', owner);
+  if (error) console.info('Avatar not saved with the account', error.message);
+}
+
 export function saveAvatar(avatar: Avatar) {
-  saved = avatar;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(avatar));
-  } catch {
-    // Kept for this session only.
-  }
-  listeners.forEach((listener) => listener());
+  set(avatar);
+  keep(avatar);
+  upload(avatar);
+}
+
+// On sign-in: the account's avatar wins; one made on this phone before it
+// was kept with the account goes up.
+export function useAvatarSync(userId: string | null) {
+  useEffect(() => {
+    owner = userId;
+    set(userId ? load(userId) : null);
+    if (!userId) return;
+    let live = true;
+    supabase
+      .from('profiles')
+      .select('avatar')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live || error) return;
+        const fromAccount = parse(data?.avatar);
+        if (fromAccount) {
+          set(fromAccount);
+          keep(fromAccount);
+        } else if (saved) {
+          upload(saved);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
 }
 
 // The reader's own avatar, or null while they have not made one.

@@ -41,6 +41,7 @@ import {
   useClubs,
 } from '@/features/club/clubStore';
 import { MemberProgress } from '@/features/club/MemberProgress';
+import { useMySitting, useRoom } from '@/features/club/roomStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { goBack } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -64,6 +65,8 @@ export default function ClubScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useClubs();
   const savedAvatar = useSavedAvatar();
+  const inRoom = useRoom(id);
+  const mySitting = useMySitting();
   const library = useLibrary();
   const club = clubById(id, state);
   const [inviting, setInviting] = useState(false);
@@ -138,22 +141,26 @@ export default function ClubScreen() {
         actions={<IconButton plain icon="share" label="Arkadaşlarını çağır" onPress={() => setInviting(true)} />}
       />
 
-      {/* Prototype of the reading room, only in development builds. */}
-      {__DEV__ ? (
-        <ListGroup>
-          <ListRow
-            leading="lamp"
-            title="Okuma odası (deneme)"
-            subtitle="Kulübün kitap kafesi, prototip"
-            // The first time, the reader makes their avatar on the way in.
-            onPress={() =>
-              savedAvatar
-                ? router.push({ pathname: '/club/[id]/room', params: { id: club.id } })
-                : router.push({ pathname: '/avatar', params: { first: '1', club: club.id } })
-            }
-          />
-        </ListGroup>
-      ) : null}
+      {/* The club's reading room, and who is in it now. */}
+      <ListGroup>
+        <ListRow
+          leading="lamp"
+          title="Okuma odası"
+          subtitle={
+            mySitting?.clubId === club.id
+              ? 'Odadasın · okumaya dön'
+              : inRoom.length
+                ? `Şu an ${inRoom.length} kişi okuyor`
+                : 'Kulübün kitap kafesi · şimdilik boş'
+          }
+          // The first time, the reader makes their avatar on the way in.
+          onPress={() =>
+            savedAvatar
+              ? router.push({ pathname: '/club/[id]/room', params: { id: club.id } })
+              : router.push({ pathname: '/avatar', params: { first: '1', club: club.id } })
+          }
+        />
+      </ListGroup>
 
       {/* Until someone else joins, inviting is the next step. */}
       {club.members.length === 1 ? (

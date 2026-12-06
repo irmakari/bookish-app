@@ -30,7 +30,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 // (`first`, with the club to go on to); after that it is reached from the
 // settings.
 //
-// Prototype: saved on this phone only, for the club's reading room.
+// Saved with the account, so the reader's clubs see it in their rooms.
 
 type Part = 'hair' | 'sweater' | 'trousers' | 'eyes' | 'lips';
 

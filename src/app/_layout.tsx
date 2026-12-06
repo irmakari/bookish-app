@@ -20,6 +20,10 @@ import { useWishlistSync } from '@/features/wishlist/wishlistStore';
 import { usePaintingSync } from '@/features/year/paintingChoice';
 import { useWidgetSync } from '@/features/widget/widgetSync';
 import { usePushRegistration, usePushTaps } from '@/features/notifications/push';
+import { useAvatarSync } from '@/features/avatar/avatar';
+import { useMySittingSync } from '@/features/club/roomStore';
+import { useStillReadingReminder } from '@/features/club/stillReading';
+import { useReadingActivity } from '@/features/club/readingActivity';
 import { useReminderSync } from '@/features/reminders/reminders';
 import { useTheme } from '@/features/theme';
 import { colors, fontAssets, isDarkTheme } from '@/theme';
@@ -54,6 +58,10 @@ function RootNavigator() {
   useWidgetSync(loading ? null : signedIn);
   useReminderSync(signedIn && !loading);
   usePushRegistration(session?.user.id ?? null);
+  useAvatarSync(session?.user.id ?? null);
+  useMySittingSync(session?.user.id ?? null);
+  useStillReadingReminder();
+  useReadingActivity();
   // Once the pages are there to open.
   usePushTaps(signedIn && ready);
 

@@ -7,25 +7,40 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Icon, type IconName, Sheet, showToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
-import { avatarFor, type Body, DEFAULT_AVATAR, useSavedAvatar } from '@/features/avatar/avatar';
-import { pickFor, SEATS, SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
+import { type Avatar, avatarFor, useSavedAvatar } from '@/features/avatar/avatar';
+import { SEATS, SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
 import { CafeRoom, type RoomReader } from '@/features/club/CafeRoom';
 import { clubById, clubPerson, pageOf, useClubs } from '@/features/club/clubStore';
+import {
+  ASK_AFTER,
+  enterRoom,
+  type EnterResult,
+  leaveRoom,
+  moveSeat,
+  pauseReading,
+  refreshRoom,
+  roomNow,
+  secondsRead,
+  stillReading,
+  useMySitting,
+  useRoom,
+  useRoomState,
+} from '@/features/club/roomStore';
 import { tapFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { spacing } from '@/theme';
 
-// The club's reading room, a prototype: the book café with the club's
-// readers at its tables. Nothing here is saved or shared yet; who is in the
-// room is made up from the members list, topped up with sample readers so
-// the room never looks empty.
+// The club's reading room: the book café with the club's readers at its
+// tables. Who sits where comes from the server, live (see roomStore), so
+// every member sees the same room.
 //
 // Someone reading a book is not looking at their phone, so the room is made
-// to be left alone: the session is counted from the moment of sitting down,
-// not by a running clock, so it carries on with the phone locked; a quiet
-// moment after sitting, the café gives way to a dark, still reading screen;
-// and coming back after a while, a short note says how long it has been and
-// who came and went.
+// to be left alone: the sitting is counted from the moment of sitting down,
+// not by a running clock, so it carries on with the phone locked or the app
+// closed; a quiet moment after sitting, the café gives way to a dark, still
+// reading screen; and coming back after a while, a short note says how long
+// it has been and who came and went. Two hours after the last sign of the
+// reader, the phone asks whether they are still reading.
 
 const BACKDROP = '#1A120C';
 const INK = '#F4EBDD';
@@ -38,23 +53,10 @@ const BAR = 44;
 // The bottom bar's height, the button and the hint under it.
 const FOOTER = 80;
 
-const SAMPLE_NAMES = ['Ada', 'Defne', 'Kerem', 'Lale', 'Mert', 'Su', 'Bora', 'Ece'];
-// Sample readers who turn up while the reader is away, in place of others.
-const LATER_NAMES = ['Zeynep', 'Can', 'Elif', 'Deniz'];
-const NAME_POOL = [...SAMPLE_NAMES, ...LATER_NAMES];
-// How many people the room shows at least, sample readers included.
-const LIVELY = 10;
 // With nobody touching the screen for this long, the reading screen comes.
 const QUIET_BEFORE_READING_MODE = 12_000;
 // Away from the app for at least this long, the reader gets a note on return.
 const AWAY_WORTH_A_NOTE = 30_000;
-
-// Which sample reader sits in a slot after so many comings and goings: each
-// one replaces the reader in the next slot round.
-function sampleName(slot: number, count: number, swaps: number) {
-  const replaced = Math.max(0, Math.ceil((swaps - slot) / count));
-  return NAME_POOL[(slot + count * replaced) % NAME_POOL.length];
-}
 
 // "42 dk", "1 sa 5 dk": a length of time without seconds, so the reading
 // screen changes once a minute at most.
@@ -64,9 +66,14 @@ function readable(seconds: number) {
   return `${Math.floor(minutes / 60)} sa ${minutes % 60} dk`;
 }
 
-type Reader = RoomReader & { minutes: number; page: number; sample: boolean };
-type Session = { seatId: string; startedAt: number; pausedAt: number | null; pausedFor: number };
-type WelcomeBack = { came?: string; left?: string };
+// "Ada", "Ada ve Can", "Ada, Can ve 2 kişi".
+function names(list: string[]) {
+  if (list.length <= 2) return list.join(' ve ');
+  return `${list[0]}, ${list[1]} ve ${list.length - 2} kişi`;
+}
+
+type Reader = RoomReader & { minutes: number; page: number };
+type WelcomeBack = { came: string[]; left: string[] };
 
 export default function ClubRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,10 +82,15 @@ export default function ClubRoomScreen() {
   const club = clubById(id, state);
   const book = club?.current ? bookById(club.current.bookId) : undefined;
 
-  const [session, setSession] = useState<Session | null>(null);
+  const sittings = useRoom(id);
+  const roomState = useRoomState();
+  const mine = useMySitting();
+  const session = mine?.clubId === id ? mine : null;
+
   const [now, setNow] = useState(() => Date.now());
   const [openId, setOpenId] = useState<string | null>(null);
   const [evening, setEvening] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(() => {
     const heart = SEATS_BY_NEARNESS[0];
     return { x: heart.x, y: heart.y - 50, key: 0 };
@@ -87,8 +99,6 @@ export default function ClubRoomScreen() {
   // The dark reading screen, and when the screen was last touched.
   const [dimmed, setDimmed] = useState(false);
   const [touchedAt, setTouchedAt] = useState(0);
-  // How many sample readers have come and gone, and the note about the last.
-  const [swaps, setSwaps] = useState(0);
   const [welcome, setWelcome] = useState<WelcomeBack | null>(null);
 
   // The clock is only a reading of "now": on the reading screen it is read a
@@ -99,12 +109,14 @@ export default function ClubRoomScreen() {
     return () => clearInterval(timer);
   }, [session, dimmed]);
 
+  // Two hours since the reader last said so: ask, here too.
+  const asking = !!session && now - session.confirmedAt >= ASK_AFTER;
   const reading = !!session && !session.pausedAt;
   useEffect(() => {
-    if (!reading || dimmed || welcome || openId) return;
+    if (!reading || dimmed || welcome || openId || asking) return;
     const timer = setTimeout(() => setDimmed(true), QUIET_BEFORE_READING_MODE);
     return () => clearTimeout(timer);
-  }, [reading, dimmed, welcome, openId, touchedAt]);
+  }, [reading, dimmed, welcome, openId, asking, touchedAt]);
 
   const wake = () => {
     setDimmed(false);
@@ -113,119 +125,84 @@ export default function ClubRoomScreen() {
   };
 
   const myId = state.userId ?? 'me';
-  // The reader's own avatar, as made in the avatar editor.
-  const savedAvatar = useSavedAvatar();
-  const myAvatar = savedAvatar ?? DEFAULT_AVATAR;
   // Readers make their avatar on the way in the first time (see the club
-  // page); until then, or if they skipped it, they sit as a default one.
-  // Everyone but the reader, nearest seats first, topped up with samples.
-  const others = (club?.members ?? []).filter((member) => member.userId !== state.userId);
-  const sampleCount = Math.min(SAMPLE_NAMES.length, Math.max(0, LIVELY - others.length));
-  const people = [
-    ...others.map((member) => {
-      const person = clubPerson(member.userId, state);
-      return { id: member.userId, name: person.name, avatarUri: person.avatarUri, sample: false };
-    }),
-    ...Array.from({ length: sampleCount }, (_, slot) => {
-      const name = sampleName(slot, sampleCount, swaps);
-      return { id: `sample-${name}`, name, avatarUri: undefined, sample: true };
-    }),
-  ].slice(0, SEATS.length - 1);
+  // page); until then, or if they skipped it, they sit as a made-up woman,
+  // who fits every seat. The same for others who have not made one.
+  const savedAvatar = useSavedAvatar();
+  const avatarOf = (userId: string): Avatar =>
+    (userId === myId ? savedAvatar : roomState.avatars[userId]) ?? avatarFor(userId, 'woman');
+  const myAvatar = avatarOf(myId);
+  const nameOf = (userId: string) => clubPerson(userId, state).name.split(' ')[0];
 
-  // Back from somewhere else with a session running: say what happened
-  // meanwhile. The session itself needs nothing: it is counted from its start.
-  const awaySince = useRef<number | null>(null);
-  const onAppState = useEffectEvent((next: AppStateStatus) => {
+  // Back from somewhere else with a sitting going: say what happened
+  // meanwhile. The sitting itself needs nothing: it is counted from its start.
+  const away = useRef<{ since: number; readers: Set<string> } | null>(null);
+  const onAppState = useEffectEvent(async (next: AppStateStatus) => {
     if (next === 'background') {
-      awaySince.current = Date.now();
+      away.current = { since: Date.now(), readers: new Set(sittings.map((s) => s.userId)) };
       return;
     }
-    if (next !== 'active' || awaySince.current === null) return;
-    const away = Date.now() - awaySince.current;
-    awaySince.current = null;
+    if (next !== 'active' || !away.current || !id) return;
+    const { since, readers: before } = away.current;
+    away.current = null;
     setNow(Date.now());
-    if (!reading || away < AWAY_WORTH_A_NOTE) return;
+    if (!reading || Date.now() - since < AWAY_WORTH_A_NOTE) return;
+    await refreshRoom(id);
+    const after = new Set(roomNow(id).map((s) => s.userId));
     setDimmed(false);
-    if (sampleCount) {
-      const slot = swaps % sampleCount;
-      setWelcome({ left: sampleName(slot, sampleCount, swaps), came: sampleName(slot, sampleCount, swaps + 1) });
-      setSwaps(swaps + 1);
-    } else {
-      setWelcome({});
-    }
+    setWelcome({
+      came: [...after].filter((userId) => !before.has(userId) && userId !== myId).map(nameOf),
+      left: [...before].filter((userId) => !after.has(userId) && userId !== myId).map(nameOf),
+    });
   });
   useEffect(() => {
     const subscription = AppState.addEventListener('change', onAppState);
     return () => subscription.remove();
   }, []);
-  // Women and men in turn, so the room is mixed. Prototype: nobody else has
-  // made an avatar yet, so each gets steady made-up colours.
-  const firstBody = pickFor(id ?? '', 2);
-  const bodyOf = (index: number): Body => ((firstBody + index) % 2 === 0 ? 'woman' : 'man');
+
   const fitsMe = (seatId: string) => {
     const seat = SEATS.find((candidate) => candidate.id === seatId);
     return !!seat && seatFits(seat, myAvatar.body);
   };
-  // Where the reader sits: their seat, unless they came back from the avatar
-  // editor as someone not drawn for it (a man on a bar stool); then the
-  // nearest seat that suits them, the session carrying on.
-  const sessionSeat = SEATS.find((seat) => seat.id === session?.seatId);
-  const mySeatId =
-    sessionSeat && !seatFits(sessionSeat, myAvatar.body)
-      ? [...SEATS]
-          .filter((seat) => seatFits(seat, myAvatar.body))
-          .sort(
-            (a, b) =>
-              Math.hypot(a.x - sessionSeat.x, a.y - sessionSeat.y) -
-              Math.hypot(b.x - sessionSeat.x, b.y - sessionSeat.y),
-          )[0]?.id
-      : session?.seatId;
-  // Each reader takes the nearest free seat they are drawn for.
-  const used = new Set(mySeatId ? [mySeatId] : []);
-  const readers: Reader[] = people.flatMap((person, index) => {
-    const avatar = avatarFor(person.id, bodyOf(index));
-    const seat = SEATS_BY_NEARNESS.find((candidate) => !used.has(candidate.id) && seatFits(candidate, avatar.body));
-    if (!seat) return [];
-    used.add(seat.id);
-    return [
-      {
-        id: person.id,
-        seatId: seat.id,
-        avatar,
-        name: person.name,
-        avatarUri: person.avatarUri,
-        status: person.sample && pickFor(`${person.id}-break`, 4) === 0 ? 'break' : 'reading',
-        mine: false,
-        sample: person.sample,
-        minutes: 6 + pickFor(`${person.id}-minutes`, 48),
-        page: book
-          ? person.sample
-            ? 1 + pickFor(`${person.id}-page`, Math.max(1, book.pages - 1))
-            : pageOf(person.id, book.id, state)
-          : 0,
-      },
-    ];
-  });
 
-  const elapsed = session
-    ? Math.max(0, Math.floor(((session.pausedAt ?? now) - session.startedAt - session.pausedFor) / 1000))
-    : 0;
-  if (session && mySeatId) {
-    const me = clubPerson(myId, state);
+  // Everyone in the room at their own seat. A reader whose seat no longer
+  // suits their avatar (a man now, on a bar stool), or a seat this version
+  // does not know, is shown at the nearest seat that suits them.
+  const used = new Set<string>();
+  const readers: Reader[] = [];
+  const placed = [...sittings].sort((a, b) => (a.userId === myId ? -1 : b.userId === myId ? 1 : a.startedAt - b.startedAt));
+  for (const sitting of placed) {
+    const avatar = avatarOf(sitting.userId);
+    const own = SEATS.find((seat) => seat.id === sitting.seat);
+    const seat =
+      own && !used.has(own.id) && seatFits(own, avatar.body)
+        ? own
+        : [...SEATS]
+            .filter((candidate) => !used.has(candidate.id) && seatFits(candidate, avatar.body))
+            .sort((a, b) =>
+              own
+                ? Math.hypot(a.x - own.x, a.y - own.y) - Math.hypot(b.x - own.x, b.y - own.y)
+                : SEATS_BY_NEARNESS.indexOf(a) - SEATS_BY_NEARNESS.indexOf(b),
+            )[0];
+    if (!seat) continue;
+    used.add(seat.id);
+    const mineHere = sitting.userId === myId;
+    const person = clubPerson(sitting.userId, state);
     readers.push({
-      id: myId,
-      seatId: mySeatId,
-      avatar: myAvatar,
-      name: 'Sen',
-      avatarUri: me.avatarUri,
-      status: session.pausedAt ? 'break' : 'reading',
-      mine: true,
-      sample: false,
-      minutes: Math.floor(elapsed / 60),
-      page: book ? pageOf(myId, book.id, state) : 0,
+      id: sitting.userId,
+      seatId: seat.id,
+      avatar,
+      name: mineHere ? 'Sen' : person.name,
+      avatarUri: person.avatarUri,
+      status: sitting.pausedAt ? 'break' : 'reading',
+      mine: mineHere,
+      minutes: Math.floor(secondsRead(sitting, now) / 60),
+      page: book ? pageOf(sitting.userId, book.id, state) : 0,
     });
   }
+  const mySeatId = readers.find((reader) => reader.mine)?.seatId;
 
+  const elapsed = session ? secondsRead(session, now) : 0;
   const taken = new Set(readers.map((reader) => reader.seatId));
 
   const open = readers.find((reader) => reader.id === openId);
@@ -236,32 +213,46 @@ export default function ClubRoomScreen() {
     if (seat) setFocus((current) => ({ x: seat.x, y: seat.y - 50, key: current.key + 1 }));
   };
 
+  const freeSeatFor = (except: Set<string>) =>
+    SEATS_BY_NEARNESS.find((candidate) => !taken.has(candidate.id) && !except.has(candidate.id) && fitsMe(candidate.id));
+
+  // Sits down, or moves when already sitting. A chair someone took a moment
+  // earlier: the next free one, a few times at most.
   const sit = (seatId: string) => {
+    if (!id || busy) return;
     tapFeedback();
-    const start = Date.now();
-    setNow(start);
-    setSession({ seatId, startedAt: start, pausedAt: null, pausedFor: 0 });
+    setBusy(true);
     lookAt(seatId);
+    const attempt = async (seat: string, tried: Set<string>): Promise<EnterResult> => {
+      tried.add(seat);
+      const result = session ? await moveSeat(seat) : await enterRoom(id, seat, book?.id ?? null);
+      const next = result === 'taken' && tried.size < 3 ? freeSeatFor(tried) : undefined;
+      if (!next) return result;
+      lookAt(next.id);
+      return attempt(next.id, tried);
+    };
+    attempt(seatId, new Set()).then((result) => {
+      setBusy(false);
+      // Sitting down counts as a touch: the reading screen comes a moment later.
+      setDimmed(false);
+      setTouchedAt((at) => at + 1);
+      if (result === 'taken') showToast('Boş sandalye kalmadı');
+      else if (result === 'failed') showToast('Oturamadın. Bağlantını kontrol edip tekrar dene.');
+    });
   };
 
-  const finish = () => {
+  const finish = async () => {
     tapFeedback();
-    const minutes = Math.floor(elapsed / 60);
-    setSession(null);
     setDimmed(false);
-    showToast(minutes ? `${minutes} dakika okudun · prototip, kaydedilmedi` : 'Kalktın · prototip, kaydedilmedi');
+    const minutes = await leaveRoom();
+    if (minutes === null) showToast('Kalkamadın. Bağlantını kontrol edip tekrar dene.');
+    else showToast(minutes ? `${minutes} dakika okudun` : 'Kalktın');
   };
 
   const togglePause = () => {
     tapFeedback();
-    setSession((current) => {
-      if (!current) return current;
-      const at = Date.now();
-      setNow(at);
-      return current.pausedAt
-        ? { ...current, pausedAt: null, pausedFor: current.pausedFor + (at - current.pausedAt) }
-        : { ...current, pausedAt: at };
-    });
+    setNow(Date.now());
+    pauseReading(!session?.pausedAt);
   };
 
   const company = readers.filter((reader) => !reader.mine);
@@ -285,7 +276,7 @@ export default function ClubRoomScreen() {
           setOpenId(readerId);
         }}
         onPressSeat={(seatId) => {
-          if (session || taken.has(seatId)) return;
+          if (taken.has(seatId)) return;
           if (fitsMe(seatId)) sit(seatId);
           else showToast('Taburelere şimdilik yalnız kadın avatarlar oturabiliyor');
         }}
@@ -310,7 +301,7 @@ export default function ClubRoomScreen() {
                 {club?.name ?? 'Okuma odası'}
               </Text>
               <Text variant="caption" numberOfLines={1} style={styles.inkSoft}>
-                {readers.length} kişi okuyor
+                {readers.length ? `${readers.length} kişi okuyor` : 'Oda şimdilik boş'}
               </Text>
             </View>
           )}
@@ -367,11 +358,13 @@ export default function ClubRoomScreen() {
           <>
             <Pressable
               accessibilityRole="button"
+              disabled={busy}
               onPress={() => {
-                const seat = SEATS_BY_NEARNESS.find((candidate) => !taken.has(candidate.id) && fitsMe(candidate.id));
+                const seat = freeSeatFor(new Set());
                 if (seat) sit(seat.id);
+                else showToast('Boş sandalye kalmadı');
               }}
-              style={({ pressed }) => [styles.sit, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.sit, (pressed || busy) && styles.pressed]}
             >
               <Icon name="book" size={18} tint="#2A1D12" />
               <Text variant="bodyStrong" style={styles.dark}>
@@ -379,7 +372,7 @@ export default function ClubRoomScreen() {
               </Text>
             </Pressable>
             <Text variant="caption" style={[styles.inkSoft, styles.hint]}>
-              ya da boş bir sandalyeye dokun
+              {readers.length ? 'ya da boş bir sandalyeye dokun' : 'İlk oturan sen ol; kulübe haber gider'}
             </Text>
           </>
         )}
@@ -422,15 +415,13 @@ export default function ClubRoomScreen() {
               Okuma süren: {readable(elapsed)}
               {book ? ` · ${book.title}` : ''}
             </Text>
-            {welcome.came && welcome.left ? (
-              <>
-                <Text color="textSecondary">
-                  Sen okurken {welcome.came} geldi, {welcome.left} kalktı.
-                </Text>
-                <Text variant="caption" color="textMuted">
-                  Prototip: gelen ve giden örnek okurlar.
-                </Text>
-              </>
+            {welcome.came.length || welcome.left.length ? (
+              <Text color="textSecondary">
+                Sen okurken
+                {welcome.came.length ? ` ${names(welcome.came)} geldi` : ''}
+                {welcome.came.length && welcome.left.length ? ',' : ''}
+                {welcome.left.length ? ` ${names(welcome.left)} kalktı` : ''}.
+              </Text>
             ) : null}
             <View style={styles.welcomeActions}>
               <Button label="Okumaya devam" onPress={() => setWelcome(null)} />
@@ -447,6 +438,25 @@ export default function ClubRoomScreen() {
             </View>
           </View>
         ) : null}
+      </Sheet>
+
+      <Sheet visible={asking && !welcome} onClose={() => stillReading()} title="Hâlâ okuyor musun?">
+        <View style={styles.card}>
+          <Text color="textSecondary">
+            {readable(elapsed)} oldu. Yarım saat içinde cevap gelmezse odadan kalkmış sayılırsın; o ana kadar okuduğun
+            kaydedilir.
+          </Text>
+          <View style={styles.welcomeActions}>
+            <Button
+              label="Okuyorum"
+              onPress={() => {
+                setTouchedAt(Date.now());
+                stillReading();
+              }}
+            />
+            <Button variant="secondary" label="Bitir" onPress={finish} />
+          </View>
+        </View>
       </Sheet>
 
       <Sheet visible={!!open} onClose={() => setOpenId(null)} title={open?.name}>
@@ -477,11 +487,6 @@ export default function ClubRoomScreen() {
                   router.push('/avatar');
                 }}
               />
-            ) : null}
-            {open.sample ? (
-              <Text variant="caption" color="textMuted">
-                Örnek okur: prototipte oda boş görünmesin diye burada.
-              </Text>
             ) : null}
           </View>
         ) : null}

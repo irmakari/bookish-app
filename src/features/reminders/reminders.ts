@@ -3,6 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { monthNames, readOn, streakEndingOn } from '@/data/readingLog';
+import { STILL_READING_ID } from '@/features/club/stillReading';
 import { type Challenge, daysLeft, phaseOf, unitLabel, useChallenges, valueOf } from '@/features/challenges/challengeStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
@@ -193,7 +194,13 @@ type Plan = {
 };
 
 async function layOut(plan: Plan) {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // Everything scheduled here, but not the reading room's question.
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((each) => each.identifier !== STILL_READING_ID)
+      .map((each) => Notifications.cancelScheduledNotificationAsync(each.identifier)),
+  );
   if (!plan.daily && !plan.candle && !plan.challenges.length) return;
   if (!(await Notifications.getPermissionsAsync()).granted) return;
 
