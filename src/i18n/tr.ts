@@ -1801,6 +1801,7 @@ export const tr = {
     ratingsEmpty: 'Bir kitaba yıldız verince burada toplanır',
     painting: 'Ayın tablosu',
     board: 'Okuma panosu',
+    boardEmpty: 'Bu ay bitirdiğin kitaplar buraya iğnelenir.',
   },
 
   // The welcome story.

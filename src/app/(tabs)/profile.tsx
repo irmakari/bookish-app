@@ -387,7 +387,7 @@ function BoardCard() {
           </View>
         ) : (
           <Text variant="small" color="textSecondary">
-            Bu ay bitirdiğin kitaplar buraya iğnelenir.
+            {t().profile.boardEmpty}
           </Text>
         )}
       </View>

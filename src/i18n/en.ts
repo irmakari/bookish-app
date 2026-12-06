@@ -1846,6 +1846,7 @@ export const en: Strings = {
     ratingsEmpty: 'Books you give stars to gather here',
     painting: 'This month’s painting',
     board: 'Reading board',
+    boardEmpty: 'The books you finish this month get pinned here.',
   },
 
   story: {
