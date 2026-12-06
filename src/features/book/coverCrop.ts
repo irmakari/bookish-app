@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 
 import { showToast } from '@/components/ui';
 import type { CoverPhoto } from '@/lib/bookPhoto';
+import { t } from '@/i18n';
 
 // The crop page is a route, but the forms that open it want an answer back,
 // so it is opened through this and the answer comes back as a promise.
@@ -32,7 +33,7 @@ export async function pickCoverPhoto(camera: boolean): Promise<CoverPhoto | null
   if (camera) {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      showToast('Kamera izni verilmedi. Ayarlar’dan açabilirsin');
+      showToast(t().crop.cameraDenied);
       return null;
     }
   }
@@ -43,7 +44,7 @@ export async function pickCoverPhoto(camera: boolean): Promise<CoverPhoto | null
     ? await ImagePicker.launchCameraAsync(options).catch(() => null)
     : await ImagePicker.launchImageLibraryAsync(options);
   if (!result) {
-    showToast('Bu cihazda kamera yok. Galeriden seçebilirsin');
+    showToast(t().crop.noCamera);
     return null;
   }
   if (result.canceled || !result.assets[0]) return null;

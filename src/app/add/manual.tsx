@@ -14,13 +14,10 @@ import { todayIso } from '@/lib/dates';
 import { successFeedback } from '@/lib/haptics';
 import { finishFlow, useConfirmLeave } from '@/lib/navigation';
 import { colors, isDarkColor, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 const spines = ['#8E2F2A', '#2E4A3B', '#1F2A36', '#C8A15A', '#5E8C8A', '#B5485D', '#3A2E4F', '#D9822B', '#E8E4DA', '#7D5A3C'];
-const formats: { value: BookFormat; label: string }[] = [
-  { value: 'pocket', label: 'Cep boy' },
-  { value: 'standard', label: 'Normal' },
-  { value: 'tall', label: 'Büyük boy' },
-];
+const formats: BookFormat[] = ['pocket', 'standard', 'tall'];
 const statuses: Entry['status'][] = ['tbr', 'reading', 'read', 'dnf'];
 
 export default function ManualAddScreen() {
@@ -46,11 +43,11 @@ export default function ManualAddScreen() {
   const pageCount = Number(pages);
   const yearNumber = Number(year);
   const problems = {
-    title: !title.trim() ? 'Kitabın adını yaz' : null,
-    author: !author.trim() ? 'Yazarı yaz' : null,
-    pages: !pages ? 'Sayfa sayısı rafta kitabın kalınlığını belirler' : pageCount < 1 || pageCount > 5000 ? '1 ile 5000 arası' : null,
+    title: !title.trim() ? t().manual.titleMissing : null,
+    author: !author.trim() ? t().manual.authorMissing : null,
+    pages: !pages ? t().manual.pagesMissing : pageCount < 1 || pageCount > 5000 ? t().manual.pagesRange : null,
     // Next year's books are often printed this year.
-    year: year && (yearNumber < 1000 || yearNumber > new Date().getFullYear() + 1) ? 'Geçerli bir yıl yaz' : null,
+    year: year && (yearNumber < 1000 || yearNumber > new Date().getFullYear() + 1) ? t().manual.yearInvalid : null,
   };
   const valid = !Object.values(problems).some(Boolean);
 
@@ -61,8 +58,8 @@ export default function ManualAddScreen() {
 
   const draft: Book = {
     id: 'draft',
-    title: title.trim() || 'Kitap adı',
-    author: author.trim() || 'Yazar',
+    title: title.trim() || t().manual.titleDraft,
+    author: author.trim() || t().manual.authorDraft,
     pages: pageCount > 0 ? pageCount : 240,
     format,
     spine,
@@ -91,9 +88,9 @@ export default function ManualAddScreen() {
   const typed =
     title.trim() !== (params.title ?? '').trim() || !!author.trim() || !!pages || !!publisher.trim() || !!year || cover !== params.coverUri;
   const allowLeave = useConfirmLeave(typed, {
-    title: 'Kitap eklenmedi',
-    message: 'Çıkarsan yazdığın bilgiler kaybolur.',
-    confirmLabel: 'Çık',
+    title: t().manual.leaveTitle,
+    message: t().manual.leaveBody,
+    confirmLabel: t().manual.leave,
   });
 
   const save = () => {
@@ -102,7 +99,7 @@ export default function ManualAddScreen() {
     const id = newId('custom');
     addCustomBook({ ...draft, id }, status, finish);
     successFeedback();
-    showToast('Rafına eklendi');
+    showToast(t().book.added);
     allowLeave();
     finishFlow({ pathname: '/book/[id]', params: { id } });
   };
@@ -110,10 +107,10 @@ export default function ManualAddScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow="Elle ekle" title="Kitabın bilgileri" />
+      <PageHeader style={styles.header} eyebrow={t().add.manual} title={t().manual.title} />
 
       <View style={styles.preview}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Kapak fotoğrafı seç" onPress={pick}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t().manual.pickCover} onPress={pick}>
           <BookCover book={draft} width={96} />
           <View style={styles.coverBadge}>
             <Icon name="camera" size={14} color="textOnAccent" />
@@ -123,23 +120,23 @@ export default function ManualAddScreen() {
           <BookSpine book={draft} height={draft.format === 'pocket' ? 110 : draft.format === 'tall' ? 144 : 128} borrowed inert />
         </View>
         <Text variant="caption" color="textMuted" style={styles.previewNote}>
-          {cover ? 'Kapak senin fotoğrafın. Değiştirmek için dokun.' : 'Kapak fotoğrafı eklemek için dokun.'} Sırt rafında böyle görünecek.
+          {cover ? t().manual.coverIsYours : t().manual.coverTap} {t().manual.spineNote}
         </Text>
       </View>
 
       {twin ? (
         <View style={styles.twin}>
-          <Text variant="bodyStrong">Bu kitap katalogda var</Text>
+          <Text variant="bodyStrong">{t().manual.inCatalog}</Text>
           <Text variant="small" color="textSecondary">
-            {twin.title} · {twin.author}. Katalogdakini eklersen arkadaşlarınla aynı kitapta buluşursunuz.
+            {t().manual.inCatalogBody(twin.title, twin.author)}
           </Text>
           <Button
             variant="secondary"
-            label={library.entries[twin.id] ? 'Rafında · Kitabı aç' : 'Katalogdakini ekle'}
+            label={library.entries[twin.id] ? t().manual.onShelfOpen : t().manual.addCatalog}
             onPress={() => {
               if (!library.entries[twin.id]) {
                 setStatus(twin.id, status, finish);
-                showToast('Rafına eklendi');
+                showToast(t().book.added);
               }
               allowLeave();
               finishFlow({ pathname: '/book/[id]', params: { id: twin.id } });
@@ -149,19 +146,19 @@ export default function ManualAddScreen() {
       ) : null}
 
       <TextField
-        label="Kitap adı"
+        label={t().manual.bookTitle}
         value={title}
         onChangeText={setTitle}
-        placeholder="Örn. Saatleri Ayarlama Enstitüsü"
+        placeholder={t().manual.titlePlaceholder}
         error={tried && !!problems.title}
         hint={tried ? (problems.title ?? undefined) : undefined}
         maxLength={120}
       />
       <TextField
-        label="Yazar"
+        label={t().manual.author}
         value={author}
         onChangeText={setAuthor}
-        placeholder="Örn. Ahmet Hamdi Tanpınar"
+        placeholder={t().manual.authorPlaceholder}
         error={tried && !!problems.author}
         hint={tried ? (problems.author ?? undefined) : undefined}
         maxLength={80}
@@ -169,7 +166,7 @@ export default function ManualAddScreen() {
       <View style={styles.row}>
         <View style={styles.flex}>
           <TextField
-            label="Sayfa"
+            label={t().manual.pages}
             value={pages}
             onChangeText={(text) => setPages(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
@@ -181,7 +178,7 @@ export default function ManualAddScreen() {
         </View>
         <View style={styles.flex}>
           <TextField
-            label="Yıl (isteğe bağlı)"
+            label={t().manual.year}
             value={year}
             onChangeText={(text) => setYear(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
@@ -193,34 +190,34 @@ export default function ManualAddScreen() {
         </View>
       </View>
       <TextField
-        label="Yayınevi (isteğe bağlı)"
+        label={t().manual.publisher}
         value={publisher}
         onChangeText={setPublisher}
-        placeholder="Örn. Dergâh Yayınları"
+        placeholder={t().manual.publisherPlaceholder}
         maxLength={60}
       />
 
       <View style={styles.group}>
         <Text variant="label" color="textSecondary">
-          Boy
+          {t().manual.size}
         </Text>
         <View style={styles.chips}>
           {formats.map((option) => (
-            <Chip key={option.value} label={option.label} selected={format === option.value} onPress={() => setFormat(option.value)} />
+            <Chip key={option} label={t().manual[option]} selected={format === option} onPress={() => setFormat(option)} />
           ))}
         </View>
       </View>
 
       <View style={styles.group}>
         <Text variant="label" color="textSecondary">
-          Sırt rengi
+          {t().manual.spine}
         </Text>
         <View style={styles.swatches}>
           {(photoSpine ? [photoSpine, ...spines.filter((color) => color !== photoSpine)] : spines).map((color) => (
             <Pressable
               key={color}
               accessibilityRole="button"
-              accessibilityLabel={color === photoSpine ? 'Sırt rengi: kapaktaki renk' : 'Sırt rengi'}
+              accessibilityLabel={color === photoSpine ? t().manual.spineFromCover : t().manual.spine}
               accessibilityState={{ selected: spine === color }}
               onPress={() => setSpine(color)}
               style={[styles.swatch, { backgroundColor: color }, spine === color && styles.swatchOn]}
@@ -231,7 +228,7 @@ export default function ManualAddScreen() {
 
       <View style={styles.group}>
         <Text variant="label" color="textSecondary">
-          Rafta nereye?
+          {t().manual.where}
         </Text>
         <View style={styles.chips}>
           {statuses.map((value) => (
@@ -244,15 +241,15 @@ export default function ManualAddScreen() {
         <ListGroup>
           <ListRow
             leading="calendar"
-            title="Bitirdiğin gün"
-            subtitle={finishedAt ? (finishedAt === todayIso() ? 'Bugün' : dayLabel(finishedAt)) : 'Hatırlamıyorum · yıllık sayılara girmez'}
+            title={t().manual.finishedDay}
+            subtitle={finishedAt ? (finishedAt === todayIso() ? t().manual.today : dayLabel(finishedAt)) : t().manual.undated}
             onPress={() => setAskingDate(true)}
           />
         </ListGroup>
       ) : null}
 
-      <Button label="Rafıma ekle" onPress={save} />
-      <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title="Ne zaman bitirdin?">
+      <Button label={t().book.addToShelf} onPress={save} />
+      <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title={t().book.whenFinished}>
         <FinishDateChoice
           onPick={(date) => {
             setFinishedAt(date);
@@ -262,7 +259,7 @@ export default function ManualAddScreen() {
       </Sheet>
       {tried && !valid ? (
         <Text variant="caption" color="danger" align="center">
-          Eksik bilgileri tamamla
+          {t().manual.fillMissing}
         </Text>
       ) : null}
     </Screen>

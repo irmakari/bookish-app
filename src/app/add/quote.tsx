@@ -4,6 +4,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { finishFlow } from '@/lib/navigation';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Which book the quote is from: the ones being read first.
 export default function QuoteBookScreen() {
@@ -14,12 +15,12 @@ export default function QuoteBookScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow="Alıntı ekle" title="Hangi kitaptan?" />
+      <PageHeader style={styles.header} eyebrow={t().scan.quoteEyebrow} title={t().scan.quoteTitle} />
       {books.length === 0 ? (
         <EmptyState
-          title="Rafında henüz kitap yok"
-          body="Önce bir kitap ekle."
-          action={{ label: 'Kitap ekle', onPress: () => router.replace('/add/search') }}
+          title={t().scan.emptyShelf}
+          body={t().scan.emptyShelfBody}
+          action={{ label: t().tabs.addBook, onPress: () => router.replace('/add/search') }}
         />
       ) : (
         <ListGroup>

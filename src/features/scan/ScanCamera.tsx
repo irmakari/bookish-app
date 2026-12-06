@@ -12,6 +12,7 @@ import { findByIsbn, validIsbn } from '@/lib/bookSearch';
 import { successFeedback } from '@/lib/haptics';
 import { finishFlow, goBack } from '@/lib/navigation';
 import { spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // The scanner: the camera reads the ISBN barcode on the back cover, and the
 // book is looked up online. The ISBN can be typed in instead.
@@ -46,7 +47,7 @@ export function ScanCamera() {
   const lookUp = async (code: string) => {
     if (busy.current) return;
     if (!validIsbn(code)) {
-      showToast('Bu geçerli bir ISBN değil. 13 haneyi kontrol et');
+      showToast(t().scan.invalidIsbn);
       return;
     }
     busy.current = true;
@@ -59,10 +60,10 @@ export function ScanCamera() {
         setFound(book);
         return;
       }
-      showToast('Bu ISBN ile bir kitap bulunamadı. Elle ekleyebilirsin');
+      showToast(t().scan.notFound);
       router.replace('/add/manual');
     } catch {
-      showToast('Kitap veritabanına ulaşılamadı. İnternetini kontrol et');
+      showToast(t().scan.offline);
     } finally {
       setLooking(false);
       // Ready for another code once the result is dealt with.
@@ -86,11 +87,11 @@ export function ScanCamera() {
         />
       ) : null}
       <View style={styles.top}>
-        <IconButton icon="close" label="Kapat" onPress={() => goBack()} />
+        <IconButton icon="close" label={t().common.close} onPress={() => goBack()} />
       </View>
       <View style={styles.center}>
         <Text variant="heading" color="textOnAccent" align="center" style={styles.light}>
-          {looking ? 'Kitap aranıyor…' : 'Barkodu çerçeveye getir'}
+          {looking ? t().scan.looking : t().scan.aim}
         </Text>
         <View style={styles.frame}>
           <View style={[styles.corner, styles.tl]} />
@@ -101,21 +102,21 @@ export function ScanCamera() {
         </View>
         <Text variant="small" align="center" style={styles.dim}>
           {permission && !permission.granted
-            ? 'Barkod okutmak için kamera izni gerekiyor. ISBN’i elle de yazabilirsin.'
-            : 'Arka kapaktaki ISBN barkodu. Işık az ise telefonu biraz uzaklaştır.'}
+            ? t().scan.needsCamera
+            : t().scan.tip}
         </Text>
       </View>
       <View style={styles.bottom}>
         {permission && !permission.granted ? (
           <Button
             variant="hero"
-            label="Kamera izni ver"
-            onPress={() => (permission.canAskAgain ? requestPermission() : showToast('Ayarlar > Bookish > Kamera’dan izin verebilirsin'))}
+            label={t().scan.allowCamera}
+            onPress={() => (permission.canAskAgain ? requestPermission() : showToast(t().scan.cameraInSettings))}
           />
         ) : null}
         <Pressable accessibilityRole="button" onPress={() => setTyping(true)} hitSlop={12} style={styles.typeLink}>
           <Text variant="label" align="center" style={styles.light}>
-            ISBN’i elle yaz
+            {t().scan.typeIsbn}
           </Text>
         </Pressable>
       </View>
@@ -124,19 +125,19 @@ export function ScanCamera() {
         visible={typing}
         onClose={() => setTyping(false)}
         onHidden={() => setTypingUp(false)}
-        title="ISBN yaz"
-        subtitle="Barkodun altındaki 13 hane"
+        title={t().scan.isbnTitle}
+        subtitle={t().scan.isbnSubtitle}
       >
         <TextField
           value={isbn}
           onChangeText={(text) => setIsbn(text.replace(/[^0-9]/g, '').slice(0, 13))}
           keyboardType="number-pad"
           placeholder="978…"
-          hint={isbn.length === 13 && !validIsbn(isbn) ? 'Son hane tutmuyor, tekrar kontrol et' : `${isbn.length}/13`}
+          hint={isbn.length === 13 && !validIsbn(isbn) ? t().scan.lastDigit : `${isbn.length}/13`}
           error={isbn.length === 13 && !validIsbn(isbn)}
           autoFocus
         />
-        <Button label="Bul" disabled={isbn.length !== 13} loading={looking} onPress={() => lookUp(isbn)} />
+        <Button label={t().scan.find} disabled={isbn.length !== 13} loading={looking} onPress={() => lookUp(isbn)} />
       </Sheet>
 
       <Sheet
@@ -144,11 +145,11 @@ export function ScanCamera() {
         onClose={() => setFound(null)}
         onHidden={() => {
           if (!opening) return;
-          if (opening.added) showToast('Rafına eklendi');
+          if (opening.added) showToast(t().book.added);
           finishFlow({ pathname: '/book/[id]', params: { id: opening.id } });
           setOpening(null);
         }}
-        title="Bulundu"
+        title={t().scan.found}
       >
         {found ? (
           <View style={styles.result}>
@@ -156,7 +157,7 @@ export function ScanCamera() {
             <View style={styles.resultText}>
               <Text variant="bookTitleSmall">{found.title}</Text>
               <Text variant="small" color="textSecondary">
-                {found.author} · {found.pages} sayfa
+                {found.author} · {t().common.pages(found.pages)}
               </Text>
               {found.publisher ? (
                 <Text variant="caption" color="textMuted">
@@ -174,7 +175,7 @@ export function ScanCamera() {
         ) : null}
         {owned ? (
           <Button
-            label="Zaten rafında · Kitabı aç"
+            label={t().scan.alreadyOwned}
             onPress={() => {
               if (!found) return;
               setOpening({ id: found.id, added: false });
@@ -183,7 +184,7 @@ export function ScanCamera() {
           />
         ) : (
           <Button
-            label="Rafıma ekle"
+            label={t().book.addToShelf}
             onPress={() => {
               if (!found) return;
               // Straight onto the shelf to read; its page, opened next, can
@@ -194,7 +195,7 @@ export function ScanCamera() {
             }}
           />
         )}
-        <Button variant="quiet" label="Başka bir kitap tara" onPress={() => setFound(null)} />
+        <Button variant="quiet" label={t().scan.scanAnother} onPress={() => setFound(null)} />
       </Sheet>
     </View>
   );

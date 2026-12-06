@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import { Platform } from 'react-native';
 
 import { BackButton, EmptyState, Screen } from '@/components/ui';
+import { t } from '@/i18n';
 
 // The camera lives in the app's native build, not in its JavaScript. A build
 // made before the camera was added has no camera module, and importing
@@ -22,9 +23,9 @@ export default function ScanScreen() {
     <Screen>
       <BackButton />
       <EmptyState
-        title="Bu sürümde kamera yok"
-        body="Barkod okutmak için uygulamanın yeni sürümünü yükle. O zamana kadar kitabı adıyla arayabilirsin."
-        action={{ label: 'Kitap ara', onPress: () => router.replace('/add/search') }}
+        title={t().scan.noCameraTitle}
+        body={t().scan.noCameraBody}
+        action={{ label: t().search.title, onPress: () => router.replace('/add/search') }}
       />
     </Screen>
   );

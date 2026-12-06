@@ -6,6 +6,7 @@ import { successFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { readGoodreads, runImport, summarise } from './goodreads';
+import { t } from '@/i18n';
 
 type Summary = ReturnType<typeof summarise>;
 type Step =
@@ -48,15 +49,15 @@ export function GoodreadsImport({ onClose }: { onClose: () => void }) {
       if (text === null) return setStep({ kind: 'start' });
       const rows = readGoodreads(text);
       if (!rows) {
-        showToast('Bu bir Goodreads dışa aktarma dosyası gibi görünmüyor');
+        showToast(t().goodreads.notGoodreads);
         return setStep({ kind: 'start' });
       }
       setStep({ kind: 'preview', summary: summarise(rows) });
     } catch (error) {
       showToast(
         (error as Error).message === 'update'
-          ? 'İçe aktarma için uygulamanın güncel sürümü gerekiyor'
-          : 'Dosya okunamadı. Tekrar dener misin?',
+          ? t().goodreads.needsUpdate
+          : t().goodreads.unreadable,
       );
       setStep({ kind: 'start' });
     }
@@ -68,7 +69,7 @@ export function GoodreadsImport({ onClose }: { onClose: () => void }) {
     // Carries on even if the sheet is closed; the toast says when it is done.
     const added = await runImport(summary.rows, (done) => setStep({ kind: 'importing', done, total }));
     successFeedback();
-    showToast(added ? `${added} kitap rafına eklendi` : 'Yeni kitap yoktu, rafın aynı kaldı');
+    showToast(added ? t().goodreads.addedToast(added) : t().goodreads.nothingNew);
     setStep({ kind: 'finished', added });
   };
 
@@ -78,31 +79,30 @@ export function GoodreadsImport({ onClose }: { onClose: () => void }) {
       return (
         <>
           <View style={styles.steps}>
-            <Text color="textSecondary">1. Bilgisayardan goodreads.com’a gir.</Text>
-            <Text color="textSecondary">2. My Books → Import and export → Export Library’ye bas.</Text>
-            <Text color="textSecondary">3. Hazır olunca indirilen CSV dosyasını buradan seç.</Text>
+            <Text color="textSecondary">{t().goodreads.step1}</Text>
+            <Text color="textSecondary">{t().goodreads.step2}</Text>
+            <Text color="textSecondary">{t().goodreads.step3}</Text>
           </View>
           <Text variant="small" color="textMuted">
-            Kitapların rafına; puanların, okuma tarihlerin ve “okudum / okuyorum / okuyacağım” rafların olduğu gibi gelir.
-            Rafında zaten olan kitaplar atlanır.
+            {t().goodreads.whatComes}
           </Text>
-          <Button label="CSV dosyası seç" loading={step.kind === 'reading'} onPress={choose} />
+          <Button label={t().goodreads.chooseFile} loading={step.kind === 'reading'} onPress={choose} />
         </>
       );
 
     case 'preview': {
       const { summary } = step;
       const parts = [
-        summary.read ? `${summary.read} okudum` : '',
-        summary.reading ? `${summary.reading} okuyorum` : '',
-        summary.tbr ? `${summary.tbr} okuyacağım` : '',
-        summary.dnf ? `${summary.dnf} yarım bıraktım` : '',
+        summary.read ? t().goodreads.read(summary.read) : '',
+        summary.reading ? t().goodreads.reading(summary.reading) : '',
+        summary.tbr ? t().goodreads.tbr(summary.tbr) : '',
+        summary.dnf ? t().goodreads.dnf(summary.dnf) : '',
       ].filter(Boolean);
       return (
         <>
           <View style={styles.summary}>
             <Text variant="display">{summary.rows.length}</Text>
-            <Text variant="bodyStrong">yeni kitap bulundu</Text>
+            <Text variant="bodyStrong">{t().goodreads.foundLabel(summary.rows.length)}</Text>
             {parts.length ? (
               <Text variant="small" color="textSecondary" align="center">
                 {parts.join(' · ')}
@@ -111,19 +111,18 @@ export function GoodreadsImport({ onClose }: { onClose: () => void }) {
           </View>
           {summary.already ? (
             <Text variant="small" color="textMuted">
-              {summary.already} kitap zaten rafında, onlar olduğu gibi kalır.
+              {t().goodreads.already(summary.already)}
             </Text>
           ) : null}
           {summary.undated ? (
             <Text variant="small" color="textMuted">
-              {summary.undated} okunmuş kitabın tarihi yok. Rafına gelir ama yıllık sayılarına girmez; tarihini kitabın
-              sayfasından ekleyebilirsin.
+              {t().goodreads.undated(summary.undated)}
             </Text>
           ) : null}
           {summary.rows.length ? (
-            <Button label={`${summary.rows.length} kitabı rafıma ekle`} onPress={() => start(summary)} />
+            <Button label={t().goodreads.addAll(summary.rows.length)} onPress={() => start(summary)} />
           ) : null}
-          <Button variant="quiet" label="Vazgeç" onPress={onClose} />
+          <Button variant="quiet" label={t().common.cancel} onPress={onClose} />
         </>
       );
     }
@@ -134,14 +133,14 @@ export function GoodreadsImport({ onClose }: { onClose: () => void }) {
           <View style={styles.summary}>
             <ActivityIndicator color={colors.accent} />
             <Text variant="bodyStrong">
-              Kitaplar hazırlanıyor · {step.done} / {step.total}
+              {t().goodreads.preparing(step.done, step.total)}
             </Text>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${Math.round((step.done / Math.max(1, step.total)) * 100)}%` }]} />
             </View>
           </View>
           <Text variant="small" color="textMuted" align="center">
-            Kapakları bulmak biraz sürebilir. Bu pencereyi kapatsan da içe aktarma devam eder.
+            {t().goodreads.keepsGoing}
           </Text>
         </>
       );
@@ -151,9 +150,9 @@ export function GoodreadsImport({ onClose }: { onClose: () => void }) {
         <>
           <View style={styles.summary}>
             <Text variant="display">{step.added}</Text>
-            <Text variant="bodyStrong">kitap rafına eklendi</Text>
+            <Text variant="bodyStrong">{t().goodreads.addedLabel(step.added)}</Text>
           </View>
-          <Button label="Tamam" onPress={onClose} />
+          <Button label={t().common.ok} onPress={onClose} />
         </>
       );
   }

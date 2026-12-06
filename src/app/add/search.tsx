@@ -11,6 +11,7 @@ import { StatusSheet } from '@/features/library/StatusSheet';
 import { searchBooks } from '@/lib/bookSearch';
 import { finishFlow } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
+import { t } from '@/i18n';
 
 // Same book whatever the edition: title and first author, loosely.
 const sameBook = (a: Book, b: Book) =>
@@ -52,11 +53,11 @@ export default function AddSearchScreen() {
     <View style={styles.root}>
       <Screen scroll contentStyle={styles.content}>
         <BackButton />
-        <PageHeader style={styles.header} eyebrow="Rafına ekle" title="Kitap ara" />
+        <PageHeader style={styles.header} eyebrow={t().add.eyebrow} title={t().search.title} />
         <TextField
           value={query}
           onChangeText={setQuery}
-          placeholder="Kitap adı ya da yazar"
+          placeholder={t().search.placeholder}
           autoFocus
           autoCorrect={false}
           returnKeyType="search"
@@ -64,7 +65,13 @@ export default function AddSearchScreen() {
 
         <SectionHeader
           title={
-            query.trim() ? (results.length ? `${results.length} sonuç` : searching ? 'Aranıyor…' : 'Sonuç yok') : 'Popüler'
+            query.trim()
+              ? results.length
+                ? t().search.results(results.length)
+                : searching
+                  ? t().search.searching
+                  : t().search.noResults
+              : t().search.popular
           }
         />
 
@@ -82,19 +89,19 @@ export default function AddSearchScreen() {
                 title={book.title}
                 subtitle={[book.author, book.publisher, book.year ? String(book.year) : ''].filter(Boolean).join(' · ')}
                 onPress={open}
-                accessibilityHint="Kitabın sayfasını açar"
+                accessibilityHint={t().search.opensPage}
                 trailing={
                   owned ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`${book.title}, rafında`} onPress={open} style={styles.owned}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t().search.onShelfLabel(book.title)} onPress={open} style={styles.owned}>
                     <Icon name="check" size={14} color="accent" strokeWidth={2} />
                     <Text variant="caption" color="accent">
-                      Rafında
+                      {t().search.onShelf}
                     </Text>
                   </Pressable>
                 ) : (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${book.title} rafına ekle`}
+                    accessibilityLabel={t().search.addLabel(book.title)}
                     onPress={() => setAdding(book)}
                     hitSlop={spacing.sm}
                     style={({ pressed }) => [styles.plus, pressed && styles.plusPressed]}
@@ -111,19 +118,19 @@ export default function AddSearchScreen() {
         {searching ? <ActivityIndicator color={colors.textSecondary} /> : null}
         {failed === trimmed ? (
           <Text variant="small" color="textSecondary">
-            Kitap veritabanına ulaşılamadı. İnternetini kontrol et; aradığını elle de ekleyebilirsin.
+            {t().search.offline}
           </Text>
         ) : null}
 
         {query.trim() && !searching ? (
           <View style={styles.missing}>
-            <Text variant="bodyStrong">Aradığını bulamadın mı?</Text>
+            <Text variant="bodyStrong">{t().search.notFound}</Text>
             <Text variant="small" color="textSecondary">
-              Kendi baskını elle ekleyebilirsin. Eklediğin kitap senin rafında görünür.
+              {t().search.notFoundBody}
             </Text>
             <Button
               variant="secondary"
-              label="Elle ekle"
+              label={t().add.manual}
               onPress={() => router.push({ pathname: '/add/manual', params: { title: query.trim() } })}
             />
           </View>
@@ -135,7 +142,7 @@ export default function AddSearchScreen() {
         onClose={() => setAdding(null)}
         onPicked={() => {
           const added = adding;
-          showToast('Rafına eklendi');
+          showToast(t().book.added);
           if (added) finishFlow({ pathname: '/book/[id]', params: { id: added.id } });
         }}
       />

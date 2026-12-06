@@ -11,6 +11,7 @@ import { Button, Screen, showToast, Text, TopBar } from '@/components/ui';
 import { finishCoverCrop } from '@/features/book/coverCrop';
 import { type Box, type CoverDraft, cropCover, draftCover, spineColour } from '@/lib/bookPhoto';
 import { colors, spacing, themed, withAlpha } from '@/theme';
+import { t } from '@/i18n';
 
 // The smallest frame, in points on screen, so a corner can still be held.
 const MIN_SIDE = 56;
@@ -64,7 +65,7 @@ export default function CoverCropScreen() {
         setSpine(spineColour(next, next.suggested));
       })
       .catch(() => {
-        showToast('Fotoğraf açılamadı');
+        showToast(t().crop.cantOpen);
         router.back();
       });
     return () => {
@@ -194,7 +195,7 @@ export default function CoverCropScreen() {
       router.back();
     } catch {
       setSaving(false);
-      showToast('Kapak kesilemedi, bir daha dene');
+      showToast(t().crop.cantCut);
     }
   };
 
@@ -206,7 +207,7 @@ export default function CoverCropScreen() {
   return (
     <Screen padded={false} edges={['top']}>
       <View style={styles.bar}>
-        <TopBar title="Kapağı kırp" subtitle="Çerçeveyi kitabın kenarlarına oturt" />
+        <TopBar title={t().crop.title} subtitle={t().crop.subtitle} />
       </View>
 
       <View style={styles.area} onLayout={onArea}>
@@ -219,7 +220,7 @@ export default function CoverCropScreen() {
             <GestureDetector gesture={move}>
               <Animated.View
                 style={[styles.frame, frame]}
-                accessibilityLabel="Kırpma çerçevesi. Sürükleyerek taşı, köşelerinden büyüt ya da küçült"
+                accessibilityLabel={t().crop.frame}
               />
             </GestureDetector>
             {corners.map((corner) => (
@@ -243,12 +244,12 @@ export default function CoverCropScreen() {
         <View style={styles.spineRow}>
           <View style={[styles.spine, { backgroundColor: spine ?? colors.border }]} />
           <Text variant="small" color="textSecondary" style={styles.spineNote}>
-            Sırt rengi çerçevenin içinden alınır. Rafta kitabın bu renkte görünecek.
+            {t().crop.spineNote}
           </Text>
         </View>
         <View style={styles.buttons}>
-          <Button label="Vazgeç" variant="secondary" onPress={close} style={styles.button} />
-          <Button label="Kullan" onPress={use} loading={saving} disabled={!fit || saving} style={styles.button} />
+          <Button label={t().common.cancel} variant="secondary" onPress={close} style={styles.button} />
+          <Button label={t().crop.use} onPress={use} loading={saving} disabled={!fit || saving} style={styles.button} />
         </View>
       </View>
     </Screen>
