@@ -1,18 +1,24 @@
 import * as Notifications from 'expo-notifications';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { monthNames, readOn, streakEndingOn } from '@/data/readingLog';
+import { type Challenge, daysLeft, phaseOf, unitLabel, useChallenges, valueOf } from '@/features/challenges/challengeStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { localIso } from '@/lib/dates';
 
-// The reading reminder: a gentle nudge at the reader's chosen time, on days
-// without reading yet. Made on the phone itself, no server involved: the
-// next two weeks are laid out ahead each time the app is opened or the
-// library changes, and a day already read is left out.
+// Reminders made on the phone itself, no server involved, all at the
+// reader's chosen time and at most one a day:
+// - the reading reminder, on days without reading yet;
+// - the candle, only on the day a run of reading days would go out;
+// - challenges: the day one starts, three days before it ends and its last
+//   day, while the target is not reached yet.
+// The next two weeks are laid out ahead each time the app is opened or the
+// reading or the challenges change.
 
 const TIME_KEY = 'bookish.reminderTime';
+const KINDS_KEY = 'bookish.reminderKinds';
 const DEFAULT_TIME = 21 * 60;
 // How far ahead reminders are laid out. Opening the app at least once in
 // that time keeps them going.
@@ -71,6 +77,42 @@ export function setReminderTime(next: number) {
   listeners.forEach((listener) => listener());
 }
 
+// Which of the other reminders are on, kept on this phone. The reading
+// reminder itself is an account setting (notify_reminders).
+export type ReminderKinds = { candle: boolean; challenges: boolean };
+const DEFAULT_KINDS: ReminderKinds = { candle: false, challenges: true };
+
+function loadKinds(): ReminderKinds {
+  try {
+    const saved = localStorage.getItem(KINDS_KEY);
+    return saved ? { ...DEFAULT_KINDS, ...(JSON.parse(saved) as Partial<ReminderKinds>) } : DEFAULT_KINDS;
+  } catch {
+    return DEFAULT_KINDS;
+  }
+}
+
+let kinds = loadKinds();
+
+export function useReminderKinds(): ReminderKinds {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => kinds,
+  );
+}
+
+export function setReminderKind(kind: keyof ReminderKinds, on: boolean) {
+  kinds = { ...kinds, [kind]: on };
+  try {
+    localStorage.setItem(KINDS_KEY, JSON.stringify(kinds));
+  } catch {
+    // Still set for this session.
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function timeLabel(value: number): string {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 }
@@ -118,13 +160,44 @@ function messageFor(day: Date, index: number, streak: number, alive: boolean) {
   return { title: 'Okuma vakti', body: quiet[index % quiet.length] };
 }
 
+type Message = { title: string; body: string };
+
+// What a challenge has to say on a day, if anything: it starts, it ends in
+// three days, or it is the last day. Counted as things stand now; the
+// reminders are laid out again whenever the reading changes.
+function challengeMessage(challenge: Challenge, iso: string, userId: string): { message: Message; urgent: boolean } | null {
+  const value = valueOf(challenge, userId);
+  if (value >= challenge.target) return null;
+  const unit = unitLabel[challenge.kind];
+  const left = (challenge.target - value).toLocaleString('tr-TR');
+  if (iso === challenge.startsOn && phaseOf(challenge, iso) === 'running') {
+    return { message: { title: challenge.title, body: 'Bugün başlıyor. İlk sayfa için iyi bir gün.' }, urgent: false };
+  }
+  if (iso === challenge.endsOn) {
+    return { message: { title: `Son gün: ${challenge.title}`, body: `${left} ${unit} kaldı. Ne kadar yetişirse.` }, urgent: true };
+  }
+  if (daysLeft(challenge, iso) === 3) {
+    return { message: { title: challenge.title, body: `Bitmesine 3 gün var, ${left} ${unit} daha.` }, urgent: false };
+  }
+  return null;
+}
+
 let running: Promise<void> = Promise.resolve();
 
-async function layOut(enabled: boolean, at: number) {
+type Plan = {
+  daily: boolean;
+  candle: boolean;
+  challenges: Challenge[];
+  userId: string | null;
+  at: number;
+};
+
+async function layOut(plan: Plan) {
   await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!enabled) return;
+  if (!plan.daily && !plan.candle && !plan.challenges.length) return;
   if (!(await Notifications.getPermissionsAsync()).granted) return;
 
+  const { at } = plan;
   const now = new Date();
   const today = localIso(now);
   const readToday = readOn(today);
@@ -137,8 +210,25 @@ async function layOut(enabled: boolean, at: number) {
   for (let index = 0; index < DAYS_AHEAD; index += 1) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + index, Math.floor(at / 60), at % 60);
     if (day <= now) continue;
-    if (index === 0 && readToday) continue;
-    const message = messageFor(day, index, streak, index === runDay);
+    const iso = localIso(day);
+    const unread = !(index === 0 && readToday);
+
+    // One a day, the most pressing first: a challenge's last day, the
+    // candle, a challenge ending soon or starting, then the plain nudge.
+    const fromChallenges = plan.userId
+      ? plan.challenges
+          .map((challenge) => challengeMessage(challenge, iso, plan.userId as string))
+          .filter((each) => !!each)
+      : [];
+    const urgent = fromChallenges.find((each) => each.urgent);
+    const candleDay = index === runDay && streak > 0 && unread;
+    let message: Message | null = null;
+    if (urgent) message = urgent.message;
+    else if (candleDay && (plan.candle || plan.daily)) message = messageFor(day, index, streak, true);
+    else if (fromChallenges.length) message = fromChallenges[0].message;
+    else if (plan.daily && unread) message = messageFor(day, index, streak, false);
+    if (!message) continue;
+
     await Notifications.scheduleNotificationAsync({
       content: { ...message, sound: 'default' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: day },
@@ -146,30 +236,43 @@ async function layOut(enabled: boolean, at: number) {
   }
 }
 
-function reschedule(enabled: boolean, at: number) {
+function reschedule(plan: Plan) {
   // One at a time, so two quick changes never lay out reminders twice.
-  running = running.then(() => layOut(enabled, at)).catch((error: Error) => console.warn('Reminders not set', error.message));
+  running = running.then(() => layOut(plan)).catch((error: Error) => console.warn('Reminders not set', error.message));
 }
 
-// Keeps the reminders in step with the setting, the time and the reading.
+// Keeps the reminders in step with the settings, the time, the reading and
+// the challenges.
 export function useReminderSync(signedIn: boolean) {
   const library = useLibrary();
   const profile = useProfile();
   const at = useReminderTime();
-  const enabled = signedIn && profile.notifications.reminders;
+  const chosen = useReminderKinds();
+  const challengeState = useChallenges();
+  const daily = signedIn && profile.notifications.reminders;
+  const candle = signedIn && chosen.candle;
+  const live = signedIn && chosen.challenges ? challengeState.challenges.filter((c) => phaseOf(c) !== 'over') : [];
+  const userId = challengeState.userId;
+
+  const plan = useRef<Plan>({ daily, candle, challenges: live, userId, at });
+  const challengeKey = live.map((c) => `${c.id}:${c.startsOn}:${c.endsOn}:${c.target}`).join(',');
+
+  useEffect(() => {
+    plan.current = { daily, candle, challenges: live, userId, at };
+  });
 
   useEffect(() => {
     if (!supported) return;
-    const timer = setTimeout(() => reschedule(enabled, at), 600);
+    const timer = setTimeout(() => reschedule(plan.current), 600);
     return () => clearTimeout(timer);
-  }, [enabled, at, library]);
+  }, [daily, candle, at, library, challengeKey, challengeState.picked]);
 
   // Back in the app on another day: lay the next two weeks out again.
   useEffect(() => {
-    if (!supported || !enabled) return;
+    if (!supported) return;
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active') reschedule(enabled, at);
+      if (status === 'active') reschedule(plan.current);
     });
     return () => subscription.remove();
-  }, [enabled, at]);
+  }, []);
 }

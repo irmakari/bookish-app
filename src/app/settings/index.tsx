@@ -9,7 +9,15 @@ import { STYLES } from '@/features/bookplate/bookplate';
 import { GoodreadsImport } from '@/features/library/GoodreadsImport';
 import { useFeedState } from '@/features/feed/feedStore';
 import { type LibraryVisibility, updateProfile, useProfile } from '@/features/profile/profileStore';
-import { allowReminders, remindersSupported, setReminderTime, timeLabel, useReminderTime } from '@/features/reminders/reminders';
+import {
+  allowReminders,
+  remindersSupported,
+  setReminderKind,
+  setReminderTime,
+  timeLabel,
+  useReminderKinds,
+  useReminderTime,
+} from '@/features/reminders/reminders';
 import { setTheme, useTheme } from '@/features/theme';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed, themeLabel, themeNames, themes } from '@/theme';
@@ -59,10 +67,22 @@ export default function SettingsScreen() {
     updateProfile({ monthlyGoal: next < 1 ? null : Math.min(100, next) });
   };
 
+  // Asks for notifications once; says where to turn them on if refused.
+  const askToRemind = async () => {
+    if (await allowReminders()) return true;
+    showToast(
+      remindersSupported
+        ? 'Bildirim izni kapalı. Telefonun Ayarlar > Bookish bölümünden açabilirsin.'
+        : 'Hatırlatmalar telefondaki uygulamada çalışır.',
+    );
+    return false;
+  };
+
   const notify = (key: keyof typeof profile.notifications, value: boolean) =>
     updateProfile({ notifications: { ...profile.notifications, [key]: value } });
 
   const reminderTime = useReminderTime();
+  const reminderKinds = useReminderKinds();
   const moveReminder = (by: number) => {
     tapFeedback();
     setReminderTime(reminderTime + by);
@@ -161,7 +181,7 @@ export default function SettingsScreen() {
         <Row icon="book" label="Ex libris etiketi" detail={bookplateLabel} onPress={() => router.push('/settings/bookplate')} />
       </ListGroup>
 
-      {/* Only the reminder, which the phone sets itself. Notes and friends'
+      {/* Only the reminders the phone sets itself. Notes and friends'
           activity get their switches back once there are push notifications
           to send them; the account already keeps those choices. */}
       <ListGroup title="Bildirimler">
@@ -170,18 +190,33 @@ export default function SettingsScreen() {
           detail="O gün okumadıysan nazik bir dürtme. Mum sönerse ceza yok"
           value={profile.notifications.reminders}
           onChange={async (value) => {
-            if (value && !(await allowReminders())) {
-              showToast(
-                remindersSupported
-                  ? 'Bildirim izni kapalı. Telefonun Ayarlar > Bookish bölümünden açabilirsin.'
-                  : 'Hatırlatmalar telefondaki uygulamada çalışır.',
-              );
-              return;
-            }
+            if (value && !(await askToRemind())) return;
             notify('reminders', value);
           }}
         />
-        {profile.notifications.reminders ? (
+        {/* The reading reminder already speaks of the candle on the day it
+            would go out; without it, the candle can still be kept alone. */}
+        {profile.notifications.reminders ? null : (
+          <Toggle
+            label="Mum sönmesin"
+            detail="Her gün değil; yalnızca serin sönmek üzereyken"
+            value={reminderKinds.candle}
+            onChange={async (value) => {
+              if (value && !(await askToRemind())) return;
+              setReminderKind('candle', value);
+            }}
+          />
+        )}
+        <Toggle
+          label="Meydan okumalar"
+          detail="Başladığı gün, bitmesine 3 gün kala ve son gün; hedefini tutturduysan sessiz"
+          value={reminderKinds.challenges}
+          onChange={async (value) => {
+            if (value && !(await askToRemind())) return;
+            setReminderKind('challenges', value);
+          }}
+        />
+        {profile.notifications.reminders || reminderKinds.candle || reminderKinds.challenges ? (
           <ListRow
             title="Hatırlatma saati"
             subtitle={timeLabel(reminderTime)}
