@@ -7,12 +7,14 @@ export type Friend = { id: string; name: string; handle: string; avatarUri?: str
 // reaches that page, so nothing is spoiled.
 export type PageNote = { id: string; friend: Friend; bookId: string; page: number; text: string; when: string };
 
+// Posts carry `edited` once their writer has changed them after sharing.
 export type FeedItem =
-  | { kind: 'finished'; id: string; friend: Friend; book: Book; rating: number; review: string; when: string; likes: number; comments: number }
-  | { kind: 'quote'; id: string; friend: Friend; book: Book; page: number; quote: string; when: string; likes: number; comments: number }
-  | { kind: 'shelf'; id: string; friend: Friend; books: Book[]; when: string; likes: number; comments: number }
+  | { kind: 'finished'; id: string; friend: Friend; book: Book; rating: number; review: string; when: string; likes: number; comments: number; edited?: boolean }
+  | { kind: 'quote'; id: string; friend: Friend; book: Book; page: number; quote: string; when: string; likes: number; comments: number; edited?: boolean }
+  | { kind: 'shelf'; id: string; friend: Friend; books: Book[]; when: string; likes: number; comments: number; edited?: boolean }
   | { kind: 'postit'; id: string; friend: Friend; book: Book; note: string; when: string }
-  | { kind: 'started'; id: string; friend: Friend; book: Book; when: string; likes: number; comments: number }
-  | { kind: 'update'; id: string; friend: Friend; book: Book; page: number; text: string; when: string; likes: number; comments: number };
+  | { kind: 'started'; id: string; friend: Friend; book: Book; when: string; likes: number; comments: number; edited?: boolean }
+  | { kind: 'update'; id: string; friend: Friend; book: Book; page: number; text: string; when: string; likes: number; comments: number; edited?: boolean };
 
-export type Comment = { id: string; friend: Friend; text: string; when: string };
+// `edited`: changed by its writer after it was first shared.
+export type Comment = { id: string; friend: Friend; text: string; when: string; edited?: boolean };

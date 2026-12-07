@@ -48,7 +48,12 @@ export function Chip({
         pressed && !selected && (plain ? styles.plainPressed : styles.pressed),
       ]}
     >
-      {icon ? <Icon name={icon} size={14} filled color={selected ? 'textOnAccent' : 'text'} strokeWidth={1.25} /> : null}
+      {/* Filled only on the tan chip, where it marks the reader's own pick
+          (a star); an outline anywhere else, as a filled camera or photo
+          reads as a blot. */}
+      {icon ? (
+        <Icon name={icon} size={14} filled={accent} color={selected ? 'textOnAccent' : 'text'} strokeWidth={accent ? 1.25 : 1.75} />
+      ) : null}
       <Text variant="label" color={selected ? 'textOnAccent' : 'text'} style={styles.label}>
         {label}
       </Text>

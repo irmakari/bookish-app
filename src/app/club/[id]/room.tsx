@@ -5,7 +5,7 @@ import { AppState, type AppStateStatus, Pressable, StyleSheet, View } from 'reac
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Icon, type IconName, Sheet, showToast, Text } from '@/components/ui';
+import { Button, Icon, type IconName, Sheet, showToast, Text, useAfterSheet } from '@/components/ui';
 import { bookById } from '@/data/books';
 import type { ReadingMood } from '@/data/readingMoods';
 import { type Avatar, avatarFor, useSavedAvatar } from '@/features/avatar/avatar';
@@ -81,6 +81,8 @@ function names(list: string[]) {
 
 type Reader = RoomReader & { minutes: number; page: number };
 type WelcomeBack = { came: string[]; left: string[] };
+// The room's sheets, shown one at a time.
+type RoomSheet = 'welcome' | 'still' | 'ended' | 'finishing' | 'person';
 
 export default function ClubRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -111,6 +113,9 @@ export default function ClubRoomScreen() {
   const [ended, setEnded] = useState<{ id: string; minutes: number; startPage: number } | null>(null);
   const [mood, setMood] = useState<ReadingMood | null>(null);
   const [finishing, setFinishing] = useState(false);
+  // A screen opened from a sheet waits until the sheet has gone: iOS shows
+  // one modal at a time.
+  const { after: afterSheet, run: runAfterSheet } = useAfterSheet();
 
   // The clock is only a reading of "now": on the reading screen it is read a
   // few times a minute instead of every second.
@@ -217,6 +222,29 @@ export default function ClubRoomScreen() {
   const taken = new Set(readers.map((reader) => reader.seatId));
 
   const open = readers.find((reader) => reader.id === openId);
+
+  // One sheet at a time, as iOS allows. The one wanted most is shown once
+  // the last has fully gone: "still reading?" closes as the seat empties,
+  // before the minutes come back to ask for the page; the welcome can come
+  // while it is up; a finished book's sheet follows the page sheet.
+  const wanted: RoomSheet | null = welcome
+    ? 'welcome'
+    : asking
+      ? 'still'
+      : ended
+        ? 'ended'
+        : finishing
+          ? 'finishing'
+          : open
+            ? 'person'
+            : null;
+  const [up, setUp] = useState<RoomSheet | null>(null);
+  if (wanted && !up) setUp(wanted);
+  const shown = (sheet: RoomSheet) => wanted === sheet && up === sheet;
+  const sheetGone = () => {
+    setUp(null);
+    runAfterSheet();
+  };
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
 
   const lookAt = (seatId: string) => {
@@ -444,7 +472,7 @@ export default function ClubRoomScreen() {
         </Animated.View>
       ) : null}
 
-      <Sheet visible={!!welcome} onClose={() => setWelcome(null)} title={t().room.welcomeBack}>
+      <Sheet visible={shown('welcome')} onClose={() => setWelcome(null)} onHidden={sheetGone} title={t().room.welcomeBack}>
         {welcome ? (
           <View style={styles.card}>
             <Text>
@@ -463,8 +491,8 @@ export default function ClubRoomScreen() {
                   variant="secondary"
                   label={t().room.enterPage}
                   onPress={() => {
+                    afterSheet(() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } }));
                     setWelcome(null);
-                    router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } });
                   }}
                 />
               ) : null}
@@ -473,7 +501,7 @@ export default function ClubRoomScreen() {
         ) : null}
       </Sheet>
 
-      <Sheet visible={asking && !welcome} onClose={() => stillReading()} title={t().room.stillTitle}>
+      <Sheet visible={shown('still')} onClose={() => stillReading()} onHidden={sheetGone} title={t().room.stillTitle}>
         <View style={styles.card}>
           <Text color="textSecondary">
             {t().room.stillBody(readable(elapsed))}
@@ -492,8 +520,9 @@ export default function ClubRoomScreen() {
       </Sheet>
 
       <Sheet
-        visible={!!ended}
+        visible={shown('ended')}
         onClose={() => setEnded(null)}
+        onHidden={sheetGone}
         title={t().progress.whereTitle}
         subtitle={ended ? t().room.readMinutes(ended.minutes) : undefined}
       >
@@ -502,9 +531,11 @@ export default function ClubRoomScreen() {
         ) : null}
       </Sheet>
 
-      {book ? <FinishSheet book={book} visible={finishing} onClose={() => setFinishing(false)} /> : null}
+      {book ? (
+        <FinishSheet book={book} visible={shown('finishing')} onClose={() => setFinishing(false)} onHidden={sheetGone} />
+      ) : null}
 
-      <Sheet visible={!!open} onClose={() => setOpenId(null)} title={open?.name}>
+      <Sheet visible={shown('person')} onClose={() => setOpenId(null)} onHidden={sheetGone} title={open?.name}>
         {open ? (
           <View style={styles.card}>
             {book ? (
@@ -528,8 +559,8 @@ export default function ClubRoomScreen() {
                 label={savedAvatar ? t().room.editAvatar : t().room.makeAvatar}
                 style={styles.cardAction}
                 onPress={() => {
+                  afterSheet(() => router.push('/avatar'));
                   setOpenId(null);
-                  router.push('/avatar');
                 }}
               />
             ) : null}

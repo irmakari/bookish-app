@@ -74,7 +74,13 @@ export default function StatsScreen() {
           <StatTile value={number(stats.pages)} label={words.pagesRead(stats.pages)} note={change(stats.pages, stats.earlier?.pages, period)} />
         </View>
         <View style={styles.tileRow}>
-          <StatTile value={number(stats.hours)} label={words.hours(stats.hours)} note={change(stats.hours, stats.earlier?.hours, period)} />
+          {/* A reader who never runs the timer has no hours: a dash and how
+              to fill it say more than a zero would. */}
+          {stats.hours || stats.earlier?.hours ? (
+            <StatTile value={number(stats.hours)} label={words.hours(stats.hours)} note={change(stats.hours, stats.earlier?.hours, period)} />
+          ) : (
+            <StatTile value="–" label={words.hours(0)} note={words.noHours} />
+          )}
           <StatTile value={number(stats.days)} label={words.daysRead(stats.days)} note={change(stats.days, stats.earlier?.days, period)} />
         </View>
       </View>

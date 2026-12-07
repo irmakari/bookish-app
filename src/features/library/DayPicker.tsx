@@ -24,6 +24,13 @@ export function dayLabel(date: string): string {
   return `${day} ${monthNames[month - 1]}${year === thisYear ? '' : ` ${year}`}`;
 }
 
+// "Bugün", "Dün", else as dayLabel.
+function nearLabel(date: string): string {
+  if (date === todayIso()) return t().dates.today;
+  if (date === yesterdayIso()) return t().dates.yesterday;
+  return dayLabel(date);
+}
+
 type DayPickerProps = {
   value: string | null;
   onChange: (date: string) => void;
@@ -145,15 +152,19 @@ function Stepper({
 // Asked when a book is marked read: the day it was finished. Most books are
 // finished today or were finished long ago, so those are one tap; a book
 // whose day is forgotten stays out of the yearly numbers rather than being
-// counted as finished today.
-export function FinishDateChoice({ onPick }: { onPick: (date: string | null) => void }) {
+// counted as finished today. A book read on some day was not finished
+// before it, so `min`, that day, holds back the days before it and says why.
+export function FinishDateChoice({ onPick, min }: { onPick: (date: string | null) => void; min?: string }) {
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState<string | null>(null);
+  const yesterday = yesterdayIso();
+  const why = min ? <Text variant="caption" color="textMuted" align="center">{t().dates.finishNotBefore(nearLabel(min))}</Text> : null;
 
   if (picking) {
     return (
       <>
-        <DayPicker value={day} onChange={setDay} />
+        <DayPicker value={day} onChange={setDay} min={min} />
+        {why}
         <Button label={day ? t().dates.saveAs(dayLabel(day)) : t().dates.pickDay} disabled={!day} onPress={() => onPick(day)} />
         <Button variant="quiet" label={t().common.back} onPress={() => setPicking(false)} />
       </>
@@ -164,9 +175,16 @@ export function FinishDateChoice({ onPick }: { onPick: (date: string | null) => 
     <>
       <Button label={t().dates.today} onPress={() => onPick(todayIso())} />
       <View style={styles.pair}>
-        <Button variant="secondary" label={t().dates.yesterday} onPress={() => onPick(yesterdayIso())} style={styles.flex} />
+        <Button
+          variant="secondary"
+          label={t().dates.yesterday}
+          disabled={!!min && yesterday < min}
+          onPress={() => onPick(yesterday)}
+          style={styles.flex}
+        />
         <Button variant="secondary" label={t().dates.otherDay} onPress={() => setPicking(true)} style={styles.flex} />
       </View>
+      {min && yesterday < min ? why : null}
       <Button variant="quiet" label={t().dates.forgot} onPress={() => onPick(null)} />
       <Text variant="caption" color="textMuted" align="center">
         {t().dates.undatedNote}

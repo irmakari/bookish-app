@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TopBar } from '@/components/ui';
+import { Button, EmptyState, IconButton, Screen, Sheet, showToast, Text, TopBar, useAfterSheet } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import type { ReadingMood } from '@/data/readingMoods';
@@ -54,6 +54,8 @@ export default function SessionScreen() {
   const [paging, setPaging] = useState(false);
   const [mood, setMood] = useState<ReadingMood | null>(null);
   const percent = usePercentMode(id ?? '', book?.pages ?? 0);
+  // The finish sheet waits until the one asking for the page has gone.
+  const { after, run } = useAfterSheet();
   const startedAt = useRef<number | null>(null);
   const banked = useRef(0);
 
@@ -109,16 +111,31 @@ export default function SessionScreen() {
   const save = (pageValue: number) => {
     allowLeave();
     const pages = Math.max(0, pageValue - startPage);
-    const minutes = Math.max(1, Math.round(elapsed / 60));
-    logSession({ date: today(), bookId: book.id, pages, minutes, mood: mood ?? undefined });
+    // Whole minutes, as the reading room counts them: a few seconds are not
+    // a minute read, and a sitting with neither time nor pages writes no day.
+    const minutes = Math.floor(elapsed / 60);
+    if (pages || minutes) logSession({ date: today(), bookId: book.id, pages, minutes, mood: mood ?? undefined });
     setPage(book.id, pageValue, { log: false });
     successFeedback();
-    setEnding(false);
     if (pageValue >= book.pages) {
-      setFinishing(true);
+      after(() => setFinishing(true));
+      setEnding(false);
       return;
     }
-    showToast(pages ? t().session.savedPages(minutes, pages) : t().session.savedMinutes(minutes));
+    setEnding(false);
+    showToast(
+      pages && minutes
+        ? t().session.savedPages(minutes, pages)
+        : pages
+          ? t().session.savedOnlyPages(pages)
+          : minutes
+            ? t().session.savedMinutes(minutes)
+            : pageValue !== startPage
+              ? percent
+                ? t().progress.ribbonAt(percentAt(pageValue, book.pages))
+                : t().progress.ribbonPage(pageValue)
+              : t().session.tooShort,
+    );
     goBack();
   };
 
@@ -162,7 +179,7 @@ export default function SessionScreen() {
         </View>
       </Screen>
 
-      <Sheet visible={ending} onClose={() => setEnding(false)} title={t().progress.whereTitle} subtitle={t().session.readFor(clock(elapsed))}>
+      <Sheet visible={ending} onClose={() => setEnding(false)} onHidden={run} title={t().progress.whereTitle} subtitle={t().session.readFor(clock(elapsed))}>
         {ending ? <EndForm book={book} startPage={startPage} mood={mood} onMood={setMood} onSave={save} /> : null}
       </Sheet>
 
@@ -174,14 +191,7 @@ export default function SessionScreen() {
         onFinished={() => setFinishing(true)}
       />
 
-      <FinishSheet
-        book={book}
-        visible={finishing}
-        onClose={() => {
-          setFinishing(false);
-          goBack();
-        }}
-      />
+      <FinishSheet book={book} visible={finishing} onClose={() => setFinishing(false)} onHidden={() => goBack()} />
     </View>
   );
 }

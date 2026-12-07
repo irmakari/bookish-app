@@ -5,20 +5,11 @@ import { Avatar, Card, EmptyState, Icon, ListGroup, ListRow, Text } from '@/comp
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { useLibrary } from '@/features/library/libraryStore';
-import { daysBetween, todayIso } from '@/lib/dates';
 import { colors, radii, spacing, themed } from '@/theme';
 
+import { daysLeftLabel } from './clubDates';
 import { type Club, clubPerson, pageOf, unreadIn, useClubs } from './clubStore';
 import { t } from '@/i18n';
-
-export function daysLeftLabel(endsOn?: string): string | null {
-  if (!endsOn) return null;
-  const left = daysBetween(todayIso(), endsOn);
-  if (left > 1) return t().clubs.daysLeft(left);
-  if (left === 1) return t().clubs.endsTomorrow;
-  if (left === 0) return t().clubs.endsToday;
-  return t().clubs.ended;
-}
 
 // The reader's clubs, on the Kulüp tab.
 export function ClubList() {
@@ -36,7 +27,7 @@ export function ClubList() {
       ) : (
         <EmptyState
           title={state.loaded ? t().clubs.emptyTitle : t().clubs.loading}
-          body={t().clubs.emptyBody}
+          body={state.loaded ? t().clubs.emptyBody : undefined}
         />
       )}
 

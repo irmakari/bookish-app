@@ -61,3 +61,14 @@ export function toNumber(value: number): string {
   const vowel = BACK.includes(lastVowel(word)) ? 'a' : 'e';
   return `${value}’${/[aeıioöuü]$/.test(word) ? 'y' : ''}${vowel}`;
 }
+
+// Folds Turkish letters and case for searching, so "cicek", "CICEK" and
+// "çiçek" all find "Çiçek", and "INCE" typed on an English keyboard finds
+// "İnce Memed".
+export function fold(text: string): string {
+  return text
+    .toLocaleLowerCase('tr-TR')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/ı/g, 'i');
+}

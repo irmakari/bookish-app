@@ -24,7 +24,8 @@ import {
 import { bookById } from '@/data/books';
 import { useSavedAvatar } from '@/features/avatar/avatar';
 import { BookCover } from '@/features/book/BookCover';
-import { daysLeftLabel } from '@/features/club/ClubList';
+import { daysLeftLabel } from '@/features/club/clubDates';
+import { clubLineAhead } from '@/features/club/clubSpoiler';
 import {
   type Club,
   clubById,
@@ -266,7 +267,7 @@ export default function ClubScreen() {
           ) : (
             chat.map((message) => {
               const mine = message.userId === state.userId;
-              const ahead = !mine && !!clubBook && message.clubBookId === clubBook.id && message.page > myPage;
+              const ahead = clubLineAhead(message, [club.current, ...club.past], state.userId, library.entries);
               return (
                 <View key={message.id} style={styles.chatLine}>
                   <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={32} />
@@ -337,8 +338,8 @@ export default function ClubScreen() {
                   <Pressable
                     key={past.id}
                     accessibilityRole="button"
-                    accessibilityLabel={pastBook.title}
-                    onPress={() => router.push({ pathname: '/book/[id]', params: { id: pastBook.id } })}
+                    accessibilityLabel={t().club.pastNotesLabel(pastBook.title)}
+                    onPress={() => router.push({ pathname: '/club/[id]/notes', params: { id: club.id, book: past.id } })}
                     style={({ pressed }) => pressed && styles.pressed}
                   >
                     <BookCover book={pastBook} width={64} />

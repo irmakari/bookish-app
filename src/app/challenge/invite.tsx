@@ -1,9 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { BackButton, Button, PageHeader, Screen, showToast, Text } from '@/components/ui';
 import { FriendPicker, useChallengeFriends } from '@/features/challenges/FriendPicker';
 import { challengeById, inviteFriends, useChallenges } from '@/features/challenges/challengeStore';
+import { shareInvite } from '@/features/challenges/shareInvite';
 import { successFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { supabase } from '@/lib/supabase';
@@ -69,7 +70,7 @@ export default function InviteToChallengeScreen() {
           disabled={!chosen.length || sending}
         />
       ) : (
-        <Button variant="secondary" label={words.shareCode} onPress={() => router.back()} />
+        <Button variant="secondary" label={words.shareCode} onPress={() => shareInvite(challenge)} />
       )}
       <Text variant="small" color="textSecondary" align="center">
         {words.onlyMutual}

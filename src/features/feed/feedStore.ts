@@ -47,6 +47,10 @@ type State = {
   // When each post and post-it in the feed was written, to keep the feed in
   // order as older posts are added under it.
   times: Record<string, string>;
+  // Posts read for one reader's page (their "Gönderiler"), kept apart from
+  // the feed so its pages of older posts stay in step. Opening, liking,
+  // editing and commenting work on them as on the feed's.
+  elsewhere: FeedItem[];
 };
 
 const empty: State = {
@@ -65,6 +69,7 @@ const empty: State = {
   reading: [],
   blocked: [],
   times: {},
+  elsewhere: [],
 };
 
 const cacheKey = (userId: string) => `bookish.social.${userId}`;
@@ -120,6 +125,15 @@ function write(
     () => {},
   );
   pending = Promise.all([pending, done]);
+}
+
+// A change the database may refuse without an error: row level security
+// lets an update or delete through on no rows at all. Asking for the rows
+// back tells the two apart, so the reader hears it was not saved.
+function touched(run: PromiseLike<{ data: unknown[] | null; error: WriteError | null }>) {
+  return Promise.resolve(run).then(({ data, error }) => ({
+    error: error ?? (data?.length ? null : { message: 'no rows changed' }),
+  }));
 }
 
 // --- People ----------------------------------------------------------------
@@ -187,7 +201,70 @@ export async function searchPeople(query: string): Promise<Friend[]> {
   else request = request.order('created_at', { ascending: false });
   const { data, error } = await request.limit(30);
   if (error) throw error;
-  return (data ?? []).filter((row) => row.id !== state.userId).map(personFromRow);
+  // Not the reader, nor anyone they blocked.
+  return (data ?? []).filter((row) => row.id !== state.userId && !isBlocked(row.id, state)).map(personFromRow);
+}
+
+// Who to show on "Bul" before anything is typed, most likely known first:
+// people who follow the reader and are not followed back; people the
+// reader's follows follow, by how many of them do; then whoever joined last.
+// Nobody already followed, blocked, or shown twice.
+export type Suggestions = {
+  followBack: Friend[];
+  mutual: { friend: Friend; via: Friend[] }[];
+  newcomers: Friend[];
+};
+
+const MUTUAL = 10;
+const NEWCOMERS = 20;
+
+export async function suggestPeople(): Promise<Suggestions> {
+  const owner = state.userId;
+  if (!owner) return { followBack: [], mutual: [], newcomers: [] };
+  const taken = new Set([owner, ...state.following, ...state.blocked]);
+  const followBackIds = state.followers.filter((id) => !taken.has(id));
+  for (const id of followBackIds) taken.add(id);
+  const profile = 'id, name, handle, avatar_path';
+  const [viaRes, newRes] = await Promise.all([
+    state.following.length
+      ? supabase.from('follows').select('follower, followee').in('follower', state.following).limit(1000)
+      : Promise.resolve({ data: [] as { follower: string; followee: string }[], error: null }),
+    supabase
+      .from('profiles')
+      .select(profile)
+      .not('handle', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(NEWCOMERS + taken.size),
+  ]);
+  if (viaRes.error) throw viaRes.error;
+  if (newRes.error) throw newRes.error;
+
+  // Who of the reader's follows follows each candidate.
+  const via = new Map<string, string[]>();
+  for (const row of viaRes.data ?? []) {
+    if (taken.has(row.followee)) continue;
+    via.set(row.followee, [...(via.get(row.followee) ?? []), row.follower]);
+  }
+  const mutualIds = [...via.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, MUTUAL)
+    .map(([id]) => id);
+  const unknown = [...followBackIds, ...mutualIds].filter((id) => !state.people[id]);
+  const knownRes = unknown.length
+    ? await supabase.from('profiles').select(profile).not('handle', 'is', null).in('id', unknown)
+    : { data: [] };
+  const people: Record<string, Friend> = { ...state.people };
+  for (const row of knownRes.data ?? []) people[row.id] = personFromRow(row);
+  const found = (ids: string[]) => ids.map((id) => people[id]).filter((friend): friend is Friend => !!friend?.handle);
+
+  const followBack = found(followBackIds);
+  const mutual = found(mutualIds).map((friend) => ({ friend, via: found(via.get(friend.id) ?? []) }));
+  for (const friend of mutual) taken.add(friend.friend.id);
+  const newcomers = (newRes.data ?? [])
+    .filter((row) => !taken.has(row.id))
+    .slice(0, NEWCOMERS)
+    .map(personFromRow);
+  return { followBack, mutual, newcomers };
 }
 
 // Fetches readers not yet known, for the follower and following lists.
@@ -219,12 +296,14 @@ type PostRow = {
   rating: number | null;
   body: string;
   created_at: string;
+  // Missing until the editing migration is in (docs/taslak/gonderi_duzenleme.sql).
+  edited_at?: string | null;
 };
 
 function postFromRow(row: PostRow, friend: Friend, likes: number, comments: number): FeedItem | null {
   const book = row.book_id ? bookById(row.book_id) : undefined;
   if (!book) return null;
-  const base = { id: row.id, friend, when: timeAgo(row.created_at), likes, comments };
+  const base = { id: row.id, friend, when: timeAgo(row.created_at), likes, comments, edited: !!row.edited_at };
   switch (row.kind) {
     case 'quote':
       return { ...base, kind: 'quote', book, page: row.page ?? 0, quote: row.body };
@@ -240,12 +319,70 @@ function postFromRow(row: PostRow, friend: Friend, likes: number, comments: numb
   }
 }
 
+type CommentRow = { id: string; body: string; created_at: string; edited_at?: string | null };
+
+function commentFromRow(row: CommentRow, friend: Friend): Comment {
+  return { id: row.id, friend, text: row.body, when: timeAgo(row.created_at), edited: !!row.edited_at };
+}
+
 export function allPosts(current: State): FeedItem[] {
   return current.posts.filter((item) => !current.hidden.includes(item.id));
 }
 
+// A post from the feed or from a reader's page, unless hidden.
+export function findPost(current: State, id: string): FeedItem | undefined {
+  if (current.hidden.includes(id)) return undefined;
+  return current.posts.find((item) => item.id === id) ?? current.elsewhere.find((item) => item.id === id);
+}
+
 export function postById(id: string): FeedItem | undefined {
-  return allPosts(state).find((item) => item.id === id);
+  return findPost(state, id);
+}
+
+// Whether the reader can change a post after sharing it: their own words,
+// not the posts the app wrote for them (started a book, added to the shelf).
+export function canEdit(item: FeedItem): boolean {
+  return isMine(item) && (item.kind === 'quote' || item.kind === 'update' || item.kind === 'finished');
+}
+
+type Changes = { text: string; page?: number; rating?: number };
+
+function changed(item: FeedItem, changes: Changes): FeedItem {
+  switch (item.kind) {
+    case 'quote':
+      return { ...item, quote: changes.text, page: changes.page ?? item.page, edited: true };
+    case 'update':
+      return { ...item, text: changes.text, page: changes.page ?? item.page, edited: true };
+    case 'finished':
+      return { ...item, review: changes.text, rating: changes.rating ?? item.rating, edited: true };
+    default:
+      return item;
+  }
+}
+
+// Saves the reader's changes to one of their posts. The book and the kind of
+// post stay as they were.
+export function editPost(id: string, changes: Changes) {
+  const item = findPost(state, id);
+  if (!item || !canEdit(item)) return;
+  const swap = (list: FeedItem[]) => list.map((post) => (post.id === id ? changed(post, changes) : post));
+  commit({ ...state, posts: swap(state.posts), elsewhere: swap(state.elsewhere) });
+  const row =
+    item.kind === 'finished'
+      ? { body: changes.text, rating: changes.rating || null }
+      : { body: changes.text, page: changes.page || null };
+  write('edit post', touched(supabase.from('posts').update(row).eq('id', id).select('id')));
+}
+
+export function editComment(postId: string, commentId: string, text: string) {
+  commit({
+    ...state,
+    comments: {
+      ...state.comments,
+      [postId]: (state.comments[postId] ?? []).map((c) => (c.id === commentId ? { ...c, text, edited: true } : c)),
+    },
+  });
+  write('edit comment', touched(supabase.from('comments').update({ body: text }).eq('id', commentId).select('id')));
 }
 
 export function toggleLike(id: string) {
@@ -273,7 +410,7 @@ export function deleteComment(postId: string, commentId: string) {
     ...state,
     comments: { ...state.comments, [postId]: (state.comments[postId] ?? []).filter((c) => c.id !== commentId) },
   });
-  write('delete comment', supabase.from('comments').delete().eq('id', commentId));
+  write('delete comment', touched(supabase.from('comments').delete().eq('id', commentId).select('id')));
 }
 
 type Draft =
@@ -332,7 +469,11 @@ export function publish(draft: Draft): string {
 }
 
 export function deletePost(id: string) {
-  commit({ ...state, posts: state.posts.filter((item) => item.id !== id) });
+  commit({
+    ...state,
+    posts: state.posts.filter((item) => item.id !== id),
+    elsewhere: state.elsewhere.filter((item) => item.id !== id),
+  });
   write('delete post', supabase.from('posts').delete().eq('id', id));
 }
 
@@ -553,14 +694,14 @@ export function readingWithFriends(current: State = state): { book: Book; reader
 
 // --- A friend's shelf --------------------------------------------------------
 
-// `followed` says whether the reader was among the followers when counted.
+// `otherFollowers` leaves the reader out: whether they follow is known here
+// at once, while a count read just after a follow may not include it yet.
 export type FriendShelf = {
   friend: Friend;
   bio: string;
   entries: ShelfEntry[];
   books: number;
-  followers: number;
-  followed: boolean;
+  otherFollowers: number;
   // The books they are reading now.
   reading: Book[];
   // Whether the reader may see the shelf, as its owner chose. When not,
@@ -580,7 +721,9 @@ export function canSeeShelf(ownerId: string, visibility: LibraryVisibility, curr
 export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> {
   const [profileRes, followersRes] = await Promise.all([
     supabase.from('profiles').select('id, name, handle, avatar_path, bio, library_visibility').eq('id', id).maybeSingle(),
-    supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id),
+    state.userId
+      ? supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id).neq('follower', state.userId)
+      : supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id),
   ]);
   if (profileRes.error) throw profileRes.error;
   if (!profileRes.data) return null;
@@ -593,8 +736,7 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
       bio: profileRes.data.bio ?? '',
       entries: [],
       books: 0,
-      followers: followersRes.count ?? 0,
-      followed: state.following.includes(id),
+      otherFollowers: followersRes.count ?? 0,
       reading: [],
       visibility,
       visible: false,
@@ -622,8 +764,7 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
     bio: profileRes.data.bio ?? '',
     entries,
     books: booksRes.count ?? 0,
-    followers: followersRes.count ?? 0,
-    followed: state.following.includes(id),
+    otherFollowers: followersRes.count ?? 0,
     reading: readingIds.map((bookId) => bookById(bookId)).filter((book): book is Book => !!book),
     visibility,
     visible: true,
@@ -754,7 +895,7 @@ async function fetchSocial(userId: string): Promise<State> {
   const comments: Record<string, Comment[]> = {};
   for (const row of commentsRes.data ?? []) {
     if (away(row.user_id)) continue;
-    (comments[row.post_id] ??= []).push({ id: row.id, friend: who(row.user_id), text: row.body, when: timeAgo(row.created_at) });
+    (comments[row.post_id] ??= []).push(commentFromRow(row, who(row.user_id)));
   }
 
   const items: FeedItem[] = [];
@@ -790,6 +931,7 @@ async function fetchSocial(userId: string): Promise<State> {
     reading: reading.filter((row) => !away(row.userId)),
     blocked,
     times: Object.fromEntries(order),
+    elsewhere: state.userId === userId ? state.elsewhere : [],
   };
 }
 
@@ -852,7 +994,7 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   const comments = { ...state.comments };
   for (const row of commentsRes.data ?? []) {
     if (state.blocked.includes(row.user_id)) continue;
-    (comments[row.post_id] ??= []).push({ id: row.id, friend: who(row.user_id), text: row.body, when: timeAgo(row.created_at) });
+    (comments[row.post_id] ??= []).push(commentFromRow(row, who(row.user_id)));
   }
   const times = { ...state.times };
   const added: FeedItem[] = [];
@@ -865,6 +1007,82 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   const posts = [...state.posts, ...added].sort((a, b) => (times[b.id] ?? '').localeCompare(times[a.id] ?? ''));
   commit({ ...state, people, liked, comments, times, posts });
   return rows.length;
+}
+
+// --- One reader's posts ----------------------------------------------------
+
+const PROFILE_PAGE = 20;
+
+// One reader's posts, newest first, for the "Gönderiler" part of their page;
+// `before` (a time from an earlier answer) reads the next older ones. They
+// are kept with the feed's, so they open, like and take comments the same
+// way. Returns their ids in order, the oldest one's time and whether there
+// may be more.
+export async function fetchPostsBy(
+  userId: string,
+  before?: string,
+): Promise<{ ids: string[]; oldest?: string; more: boolean }> {
+  const owner = state.userId;
+  if (!owner || isBlocked(userId)) return { ids: [], more: false };
+  let query = supabase
+    .from('posts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(PROFILE_PAGE);
+  if (before) query = query.lt('created_at', before);
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = (data ?? []) as PostRow[];
+  if (!rows.length) return { ids: [], more: false };
+  const ids = rows.map((row) => row.id);
+  const [likesRes, commentsRes] = await Promise.all([
+    supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
+    supabase.from('comments').select('*').in('post_id', ids).order('created_at'),
+  ]);
+  const missing = [
+    ...new Set([userId, ...(commentsRes.data ?? []).map((c) => c.user_id as string)]),
+  ].filter((id) => id !== owner && !state.people[id]);
+  const peopleRes = missing.length
+    ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', missing)
+    : { data: [] };
+  await fetchUnknownBooks(rows.map((row) => row.book_id ?? ''));
+  if (state.userId !== owner) return { ids: [], more: false };
+
+  const people = { ...state.people };
+  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+  const self = me();
+  const who = (id: string): Friend => (id === owner ? self : people[id] ?? { id, name: t().common.someone, handle: '' });
+  const likeCount: Record<string, number> = {};
+  const liked = new Set(state.liked);
+  for (const like of likesRes.data ?? []) {
+    if (like.user_id === owner) liked.add(like.post_id);
+    else likeCount[like.post_id] = (likeCount[like.post_id] ?? 0) + 1;
+  }
+  const comments = { ...state.comments };
+  for (const id of ids) comments[id] = [];
+  for (const row of commentsRes.data ?? []) {
+    if (state.blocked.includes(row.user_id)) continue;
+    comments[row.post_id].push(commentFromRow(row, who(row.user_id)));
+  }
+  const times = { ...state.times };
+  const read: FeedItem[] = [];
+  for (const row of rows) {
+    const item = postFromRow(row, who(row.user_id), likeCount[row.id] ?? 0, comments[row.id]?.length ?? 0);
+    if (!item) continue;
+    read.push(item);
+    times[row.id] = row.created_at;
+  }
+  const fresh = new Map(read.map((item) => [item.id, item]));
+  const elsewhere = [...state.elsewhere.filter((item) => !fresh.has(item.id)), ...read];
+  // The feed's copies take the fresh counts too.
+  const posts = state.posts.map((item) => fresh.get(item.id) ?? item);
+  commit({ ...state, people, liked: [...liked], comments, times, posts, elsewhere });
+  return {
+    ids: read.map((item) => item.id),
+    oldest: rows[rows.length - 1].created_at,
+    more: rows.length === PROFILE_PAGE,
+  };
 }
 
 let loading: Promise<void> | null = null;

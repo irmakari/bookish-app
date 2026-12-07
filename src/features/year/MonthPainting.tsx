@@ -39,12 +39,15 @@ type MonthPaintingProps = {
   month: number;
   // On its own page, whose header already names the month.
   inPage?: boolean;
+  // In a sheet: given the way to the share screen, to take once the sheet
+  // has gone (iOS shows one modal at a time).
+  leave?: (go: () => void) => void;
 };
 
 // A month as a diamond painting: every day with some reading sets the next
 // piece of the picture, so a month read every day ends as a finished
 // painting. A day missed is a piece left as bare canvas, nothing more.
-export function MonthPainting({ year, month, inPage = false }: MonthPaintingProps) {
+export function MonthPainting({ year, month, inPage = false, leave }: MonthPaintingProps) {
   useLibrary();
   const [width, setWidth] = useState(0);
   const [choosing, setChoosing] = useState(false);
@@ -110,7 +113,11 @@ export function MonthPainting({ year, month, inPage = false }: MonthPaintingProp
         <Button
           icon="share"
           label={words.share}
-          onPress={() => router.push({ pathname: '/share/painting', params: { year: String(year), month: String(month) } })}
+          onPress={() => {
+            const go = () => router.push({ pathname: '/share/painting', params: { year: String(year), month: String(month) } });
+            if (leave) leave(go);
+            else go();
+          }}
         />
       ) : null}
 

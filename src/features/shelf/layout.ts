@@ -183,3 +183,37 @@ export function place(
   }
   return { xs, rows, lifts, count: row + 1 };
 }
+
+// Where a new thing goes on shelves `inner` wide: at the end of the lowest
+// shelf with room for it, the one nearest the tray it was picked from, and
+// without moving anything already there. Past the end, which opens a shelf
+// of its own below, only when no shelf has room. Gives the place in
+// `entries` to put it at.
+export function roomFor(entries: ShelfEntry[], added: ShelfEntry, inner: number): number {
+  const laid = (list: ShelfEntry[]) => {
+    const items = shelfItems(list);
+    return {
+      items,
+      placed: place(
+        items.map(itemWidth),
+        items.map(itemGap),
+        items.map((item) => item.shelf),
+        items.map(itemPairs),
+        inner,
+      ),
+    };
+  };
+  const before = laid(entries);
+  for (let row = before.placed.count - 1; row >= 0; row--) {
+    const last = before.placed.rows.lastIndexOf(row);
+    if (last < 0) continue;
+    const at = before.items[last].index + 1;
+    const after = laid([...entries.slice(0, at), added, ...entries.slice(at)]);
+    const fresh = after.items.findIndex((item) => item.index === at);
+    if (fresh < 0 || after.placed.count !== before.placed.count || after.placed.rows[fresh] !== row) continue;
+    // Everything else stays on the shelf it was on.
+    const kept = after.placed.rows.filter((_, position) => position !== fresh);
+    if (kept.every((shelfRow, position) => shelfRow === before.placed.rows[position])) return at;
+  }
+  return entries.length;
+}

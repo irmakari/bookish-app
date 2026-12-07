@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { DecorKind } from './decor';
-import type { ShelfEntry } from './layout';
+import { roomFor, type ShelfEntry } from './layout';
 import { supabase } from '@/lib/supabase';
 
 // A new reader's shelf: empty but for a plant and the reading candle.
@@ -81,13 +81,48 @@ export function arrangeShelf(next: ShelfEntry[]) {
   save(next);
 }
 
-export function addDecor(decor: DecorKind) {
-  save([...arrangement, { decor }]);
+// How wide the shelves are drawn, for finding room for something new. The
+// tab and the exhibition can both have a shelf open; the narrower one
+// decides, so what fits there fits on both.
+const shelfWidths = new Map<symbol, number>();
+
+export function reportShelfWidth(inner: number) {
+  const key = Symbol('shelf');
+  shelfWidths.set(key, inner);
+  return () => {
+    shelfWidths.delete(key);
+  };
 }
 
-// Stands a finished painting on the shelf, after everything else.
+// The place of what was just put on the shelf from the tray, for a moment,
+// so the shelf can make it grow into view where it landed.
+let arrival: number | null = null;
+let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function arrivalIndex(): number | null {
+  return arrival;
+}
+
+// Onto the lowest shelf with room for it, rather than always last, where it
+// could open a shelf of its own out of sight below the case.
+function putOnShelf(entry: ShelfEntry) {
+  const inner = shelfWidths.size ? Math.min(...shelfWidths.values()) : 0;
+  const at = inner > 0 ? roomFor(arrangement, entry, inner) : arrangement.length;
+  clearTimeout(arrivalTimer);
+  arrival = at;
+  arrivalTimer = setTimeout(() => {
+    arrival = null;
+  }, 1500);
+  save([...arrangement.slice(0, at), entry, ...arrangement.slice(at)]);
+}
+
+export function addDecor(decor: DecorKind) {
+  putOnShelf({ decor });
+}
+
+// Stands a finished painting on the shelf.
 export function addPainting(id: string) {
-  save([...arrangement, { painting: id }]);
+  putOnShelf({ painting: id });
 }
 
 export function removeEntry(index: number) {

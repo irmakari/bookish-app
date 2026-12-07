@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { Button, SectionHeader, Text } from '@/components/ui';
+import { Button, confirm, SectionHeader, Text } from '@/components/ui';
 import { monthNames } from '@/data/readingLog';
 import { myBooks } from '@/features/library/libraryStore';
 import { useFinishedPaintings } from '@/features/year/finishedPaintings';
@@ -10,6 +10,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 import { Decor, type DecorKind, decorLabel } from './decor';
 import { addDecor, addPainting, resetShelf, useArrangement } from './shelfStore';
 import { t } from '@/i18n';
+import { tapFeedback } from '@/lib/haptics';
 
 export const decorKinds: DecorKind[] = [
   'plant',
@@ -48,7 +49,10 @@ export function DecorTray() {
             key={kind}
             accessibilityRole="button"
             accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
-            onPress={() => addDecor(kind)}
+            onPress={() => {
+              tapFeedback();
+              addDecor(kind);
+            }}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
             <View style={styles.art}>
@@ -74,7 +78,10 @@ export function DecorTray() {
                 accessibilityLabel={t().shelf.putPainting(painting.title)}
                 accessibilityState={{ disabled: onShelf }}
                 disabled={onShelf}
-                onPress={() => addPainting(painting.id)}
+                onPress={() => {
+                  tapFeedback();
+                  addPainting(painting.id);
+                }}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed, onShelf && styles.onShelf]}
               >
                 <View style={styles.painting}>
@@ -92,7 +99,15 @@ export function DecorTray() {
           {t().shelf.noPaintings}
         </Text>
       )}
-      <Button variant="quiet" label={t().shelf.resetLayout} onPress={() => resetShelf(myBooks().map((book) => book.id))} />
+      <Button
+        variant="quiet"
+        label={t().shelf.resetLayout}
+        onPress={async () => {
+          // Decorations, order and hung paintings all go at once, so ask first.
+          const sure = await confirm(t().shelf.resetTitle, t().shelf.resetBody, t().shelf.resetAction);
+          if (sure) resetShelf(myBooks().map((book) => book.id));
+        }}
+      />
     </View>
   );
 }

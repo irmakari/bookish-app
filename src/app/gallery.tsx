@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BackButton, IconButton, PageHeader, Screen, Sheet } from '@/components/ui';
+import { BackButton, IconButton, PageHeader, Screen, Sheet, useAfterSheet } from '@/components/ui';
 import { daysOfMonth, monthNames, paintedDays, readingDates, TODAY, YEAR } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { MonthPainting } from '@/features/year/MonthPainting';
@@ -17,6 +17,8 @@ export default function GalleryScreen() {
   const [year, setYear] = useState(YEAR);
   const [month, setMonth] = useState(thisMonth);
   const [open, setOpen] = useState(false);
+  // The share screen waits until the sheet has gone.
+  const { after, run } = useAfterSheet();
   // The wall goes back as far as the reading does.
   const firstYear = Number(readingDates()[0]?.slice(0, 4) ?? YEAR);
 
@@ -65,8 +67,15 @@ export default function GalleryScreen() {
         }}
       />
 
-      <Sheet visible={open} onClose={() => setOpen(false)}>
-        <MonthPainting year={year} month={month} />
+      <Sheet visible={open} onClose={() => setOpen(false)} onHidden={run}>
+        <MonthPainting
+          year={year}
+          month={month}
+          leave={(go) => {
+            after(go);
+            setOpen(false);
+          }}
+        />
       </Sheet>
     </Screen>
   );

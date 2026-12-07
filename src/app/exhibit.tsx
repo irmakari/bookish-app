@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 // Gesture handler's own scroll view, so holding and dragging a book can take
 // over from scrolling, as on the shelf tab.
 import { ScrollView } from 'react-native-gesture-handler';
@@ -129,7 +129,7 @@ export default function ExhibitScreen() {
               scrollRef.current?.scrollTo({ y: 0, animated: false });
             }}
           />
-          <Control icon="share" label={t().art.shareShelf} onPress={share} />
+          <Control icon="share" label={t().art.shareShelf} busy={sharing} onPress={share} />
         </View>
       </View>
     </View>
@@ -154,16 +154,32 @@ function Wall({ lit }: { lit: boolean }) {
   );
 }
 
-function Control({ icon, label, filled, onPress }: { icon: IconName; label: string; filled?: boolean; onPress: () => void }) {
+// `busy`: the picture is being made and the share sheet opened, which on
+// iOS takes a second or two for a whole wall; a spinner in place of the
+// glyph says the tap was heard.
+function Control({
+  icon,
+  label,
+  filled,
+  busy = false,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  filled?: boolean;
+  busy?: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ busy }}
       hitSlop={spacing.xs}
       onPress={onPress}
       style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
     >
-      <Icon name={icon} size={20} tint={INK} filled={filled} />
+      {busy ? <ActivityIndicator color={INK} /> : <Icon name={icon} size={20} tint={INK} filled={filled} />}
     </Pressable>
   );
 }

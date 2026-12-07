@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -18,7 +18,9 @@ export default function RatingsScreen() {
   // Drawn again when the day turns over.
   useToday();
   useLibrary();
-  const [period, setPeriod] = useState<Period>(currentPeriod('month'));
+  // From the profile's all-time card it opens on all time, so the numbers match.
+  const { period: start } = useLocalSearchParams<{ period?: Period['kind'] }>();
+  const [period, setPeriod] = useState<Period>(currentPeriod(start && kinds.includes(start) ? start : 'month'));
   const rated = everyRating().filter((item) => inPeriod(item.date, period));
   const average = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : 0;
   const back = stepPeriod(period, -1);

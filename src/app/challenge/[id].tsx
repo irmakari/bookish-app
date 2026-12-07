@@ -1,7 +1,6 @@
-import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Avatar, BackButton, Button, Card, confirm, EmptyState, Icon, PageHeader, Screen, Section, showToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
@@ -13,6 +12,8 @@ import {
   challengeById,
   daysLeft,
   deleteChallenge,
+  challengePerson,
+  inviteById,
   isChallengeOwner,
   kindLabel,
   leaveChallenge,
@@ -25,6 +26,9 @@ import {
   unitOf,
   useChallenges,
 } from '@/features/challenges/challengeStore';
+import { InvitePreview } from '@/features/challenges/InvitePreview';
+import { shareInvite } from '@/features/challenges/shareInvite';
+import { Standings } from '@/features/challenges/Standings';
 import { dayLabel } from '@/features/library/DayPicker';
 import { useLibrary } from '@/features/library/libraryStore';
 import { tapFeedback } from '@/lib/haptics';
@@ -32,21 +36,6 @@ import { goBack } from '@/lib/navigation';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
 import { locale, t } from '@/i18n';
-
-async function invite(challenge: Challenge) {
-  const link = Linking.createURL('/challenge/join', { queryParams: { code: challenge.inviteCode } });
-  const message = t().challenge.inviteMessage(challenge.title, link, challenge.inviteCode);
-  try {
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.share) {
-      await navigator.clipboard.writeText(message);
-      showToast(t().challenge.inviteCopied);
-      return;
-    }
-    await Share.share({ message });
-  } catch {
-    showToast(t().challenge.inviteCodeIs(challenge.inviteCode));
-  }
-}
 
 export default function ChallengeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -67,6 +56,9 @@ export default function ChallengeScreen() {
   );
 
   if (!challenge) {
+    // Asked in but not joined yet: the invite, with who is in so far.
+    const invite = inviteById(id, state);
+    if (invite) return <InvitePreview invite={invite} />;
     return (
       <Screen>
         <BackButton />
@@ -147,25 +139,37 @@ export default function ChallengeScreen() {
 
       {rows.length > 1 ? (
         <Section title={words.standings} note={words.onlyNumbersShown}>
-          <View style={styles.list}>
-            {rows.map((row, index) => (
-              <View key={row.friend.id} style={styles.member}>
-                <Text variant="label" color="textSecondary" style={styles.rank}>
-                  {index + 1}
-                </Text>
-                <Avatar uri={row.friend.avatarUri} name={row.friend.name} size={32} />
-                <View style={styles.memberText}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {row.me ? t().common.you : row.friend.name}
-                  </Text>
-                  <View style={styles.thinTrack}>
-                    <View style={[styles.fill, { width: `${Math.min(1, row.value / challenge.target) * 100}%` }]} />
+          <Card>
+            <Standings rows={rows} kind={challenge.kind} target={challenge.target} />
+          </Card>
+        </Section>
+      ) : null}
+
+      {phase !== 'over' && challenge.pending.length ? (
+        <Section title={words.pendingTitle} note={words.people(challenge.pending.length)}>
+          <Card style={styles.list}>
+            {challenge.pending.map((asked) => {
+              const friend = challengePerson(asked.invitee, state);
+              return (
+                <View key={asked.invitee} style={styles.member}>
+                  <Avatar uri={friend.avatarUri} name={friend.name} size={32} />
+                  <View style={styles.memberText}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {friend.name}
+                    </Text>
+                    <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                      {asked.inviter === state.userId
+                        ? words.askedByYou
+                        : words.askedBy(challengePerson(asked.inviter, state).name)}
+                    </Text>
                   </View>
+                  <Text variant="caption" color="textMuted">
+                    {words.invited}
+                  </Text>
                 </View>
-                <Text variant="label">{amountOf(challenge.kind, row.value)}</Text>
-              </View>
-            ))}
-          </View>
+              );
+            })}
+          </Card>
         </Section>
       ) : null}
 
@@ -185,7 +189,7 @@ export default function ChallengeScreen() {
             icon="addFriend"
             onPress={() => router.push({ pathname: '/challenge/invite', params: { id: challenge.id } })}
           />
-          <Button variant="secondary" label={words.shareLink} onPress={() => invite(challenge)} />
+          <Button variant="secondary" label={words.shareLink} onPress={() => shareInvite(challenge)} />
         </Card>
       ) : null}
 
@@ -266,12 +270,6 @@ const styles = themed(() => ({
     backgroundColor: colors.highlight,
     overflow: 'hidden',
   },
-  thinTrack: {
-    height: 4,
-    borderRadius: radii.pill,
-    backgroundColor: colors.highlight,
-    overflow: 'hidden',
-  },
   fill: {
     height: '100%',
     borderRadius: radii.pill,
@@ -284,10 +282,6 @@ const styles = themed(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  rank: {
-    width: 16,
-    textAlign: 'center',
   },
   memberText: {
     flex: 1,

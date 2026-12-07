@@ -18,12 +18,15 @@ export function PagesThatDayForm({
   book,
   date,
   remaining,
+  logged,
   onDone,
 }: {
   book: Book;
   date: string;
   // Pages between the bookmark and the end, when known: offered, not assumed.
   remaining?: number;
+  // Pages already written for that day, so only what came after is added.
+  logged?: number;
   // Called once the reader has answered or skipped.
   onDone: () => void;
 }) {
@@ -43,6 +46,7 @@ export function PagesThatDayForm({
       <Text color="textSecondary">
         {t().dates.pagesThatDayBody(dayLabel(date))}
       </Text>
+      {logged ? <Text color="textSecondary">{t().dates.pagesAlreadyLogged(logged)}</Text> : null}
       <TextField
         label={t().progress.page}
         value={text}

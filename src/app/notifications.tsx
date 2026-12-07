@@ -1,9 +1,10 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { BackButton, EmptyState, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Text } from '@/components/ui';
 import { type InboxItem, markInboxRead, type NotificationKind, refreshInbox, useInbox } from '@/features/notifications/inboxStore';
+import { openPathFor } from '@/features/notifications/openPath';
 import { t } from '@/i18n';
 import { timeAgo } from '@/lib/dates';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
@@ -24,15 +25,24 @@ export default function NotificationsScreen() {
   // visit, though they are marked read at once.
   const [fresh, setFresh] = useState<number[]>([]);
 
-  useEffect(() => {
+  // On opening and on every pull: what came in is read, and stays under
+  // "Yeni" for this visit.
+  const refresh = () =>
     refreshInbox()
       .then(markInboxRead)
       .then((ids) => setFresh((before) => [...before, ...ids]));
+  useEffect(() => {
+    refresh();
   }, []);
 
   const isNew = (item: InboxItem) => !item.read || fresh.includes(item.id);
   const recent = items.filter(isNew);
   const earlier = items.filter((item) => !isNew(item));
+
+  const open = (item: InboxItem) => {
+    const path = openPathFor(item.kind, item.path);
+    if (path) router.push(path as Href);
+  };
 
   const row = (item: InboxItem) => (
     <ListRow
@@ -49,12 +59,12 @@ export default function NotificationsScreen() {
           {timeAgo(item.createdAt)}
         </Text>
       }
-      onPress={item.path ? () => router.push(item.path as Href) : undefined}
+      onPress={openPathFor(item.kind, item.path) ? () => open(item) : undefined}
     />
   );
 
   return (
-    <Screen scroll onRefresh={refreshInbox} contentStyle={styles.content}>
+    <Screen scroll onRefresh={refresh} contentStyle={styles.content}>
       <BackButton />
       <PageHeader style={styles.header} title={t().inbox.title} />
       {!items.length ? (
@@ -63,7 +73,9 @@ export default function NotificationsScreen() {
             title={t().inbox.emptyTitle}
             body={t().inbox.emptyBody}
           />
-        ) : null
+        ) : (
+          <ActivityIndicator color={colors.textSecondary} />
+        )
       ) : (
         <>
           {recent.length ? <ListGroup title={t().inbox.fresh}>{recent.map(row)}</ListGroup> : null}

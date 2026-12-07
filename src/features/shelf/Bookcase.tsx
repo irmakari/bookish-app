@@ -3,6 +3,7 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -10,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -49,6 +50,7 @@ import {
   spineHeight,
   STACK_WIDTH,
 } from './layout';
+import { arrivalIndex, reportShelfWidth } from './shelfStore';
 import { t } from '@/i18n';
 
 const SHELF_HEIGHT = 138;
@@ -76,6 +78,8 @@ const SHIFT = { mass: 0.5, damping: 16, stiffness: 240 };
 const SETTLE = { mass: 0.6, damping: 15, stiffness: 220 };
 const LIFT = { mass: 0.4, damping: 12, stiffness: 260 };
 const LEAN = { mass: 0.3, damping: 10, stiffness: 120 };
+// Something just put on the shelf from the tray, growing into its place.
+const ARRIVE = { mass: 0.5, damping: 9, stiffness: 180 };
 
 type Place = { x: number; row: number; lift: number };
 // Everything on the shelves in order, as widths and the shelf each thing is
@@ -323,6 +327,21 @@ function Shelves({
     rows.set(withTiming(now.placed.count, { duration: 220 }));
   }, [signature, order, places, rows]);
 
+  // The tray puts new things where there is room on these shelves, and the
+  // page scrolls to show one that landed out of sight (a shelf of its own,
+  // below the screen's edge).
+  useEffect(() => (movable ? reportShelfWidth(inner) : undefined), [movable, inner]);
+  const arrived = arrivalIndex();
+  const arrivedAt = arrived === null ? -1 : items.findIndex((item) => item.index === arrived);
+  const arrivedRow = arrivedAt < 0 ? -1 : placed.rows[arrivedAt];
+  const caseRef = useRef<View>(null);
+  useEffect(() => {
+    if (arrivedRow < 0) return;
+    // Once the case has grown to take it.
+    const timer = setTimeout(() => reveal(caseRef.current, scrollRef, CROWN + arrivedRow * ROW, ROW), 260);
+    return () => clearTimeout(timer);
+  }, [arrived, arrivedRow, scrollRef]);
+
   // The drag has already put everything where it belongs; this only writes
   // the new order down.
   const drop = useCallback(
@@ -349,7 +368,7 @@ function Shelves({
   const tall = useAnimatedStyle(() => ({ height: CROWN + FOOT + rows.value * ROW }));
 
   return (
-    <Animated.View style={[styles.case, tall]}>
+    <Animated.View ref={caseRef} style={[styles.case, tall]}>
       <View style={[styles.frame, StyleSheet.absoluteFill]}>
         <Upright side="left" />
         <Upright side="right" />
@@ -403,8 +422,11 @@ function Shelves({
               onDrop={drop}
               scrollRef={scrollRef}
               removable={editing && (item.kind === 'decor' || item.kind === 'painting')}
+              arriving={item.index === arrived}
+              // Not while arranging: a tap on its remove button reaches the
+              // candle too, and the streak would pop up as it goes.
               onTap={
-                item.kind === 'decor' && item.decor === 'candle' && candle
+                !editing && item.kind === 'decor' && item.decor === 'candle' && candle
                   ? () => explainCandle(candle.streak, candle.litToday)
                   : undefined
               }
@@ -432,6 +454,27 @@ function Shelves({
       </View>
     </Animated.View>
   );
+}
+
+type Scroller = {
+  scrollTo: (to: { y: number; animated: boolean }) => void;
+  getInnerViewRef: () => unknown;
+};
+
+// Scrolls the page so the shelf `top` points down the case is in the middle
+// of the screen, unless it is already in sight between the header and the
+// tab bar.
+function reveal(node: View | null, scrollRef: RefObject<unknown> | undefined, top: number, height: number) {
+  const scroller = scrollRef?.current as Partial<Scroller> | null | undefined;
+  if (!node || typeof scroller?.scrollTo !== 'function' || typeof scroller.getInnerViewRef !== 'function') return;
+  const { scrollTo, getInnerViewRef } = scroller as Scroller;
+  const screen = Dimensions.get('window').height;
+  node.measureInWindow((_x, y) => {
+    if (y + top >= 80 && y + top + height <= screen - 110) return;
+    node.measureLayout(getInnerViewRef.call(scroller) as View, (_left, inPage) => {
+      scrollTo.call(scroller, { y: Math.max(0, inPage + top + height / 2 - screen / 2), animated: true });
+    });
+  });
 }
 
 function itemKey(item: ShelfItem): string {
@@ -562,6 +605,9 @@ type DraggableProps = {
   onDrop: (id: string, to: number, shelves: number[], lifts: number[]) => void;
   removable: boolean;
   onRemove?: (index: number) => void;
+  // Just put on the shelf from the tray: it grows into place, so the eye
+  // finds where it landed. Only read when it first appears.
+  arriving?: boolean;
 };
 
 // Hold, then drag: the thing lifts off the shelf and follows the finger,
@@ -583,6 +629,7 @@ function Draggable({
   onDrop,
   removable,
   onRemove,
+  arriving = false,
 }: DraggableProps) {
   // Where it stands, and where it is headed.
   const restX = useSharedValue(x);
@@ -600,6 +647,10 @@ function Draggable({
   const above = useSharedValue(false);
   const downX = useSharedValue(0);
   const downY = useSharedValue(0);
+  const grow = useSharedValue(arriving ? 0.3 : 1);
+  useEffect(() => {
+    if (grow.value < 1) grow.set(withSpring(1, ARRIVE));
+  }, [grow]);
 
   // Steps to wherever the shelf now has it, unless it is the one in hand.
   useAnimatedReaction(
@@ -765,7 +816,7 @@ function Draggable({
   const inHand = useAnimatedStyle(() => ({
     transform: [
       { translateY: lift.value * -8 },
-      { scale: 1 + lift.value * 0.07 },
+      { scale: (1 + lift.value * 0.07) * grow.value },
       { rotate: `${lean.value - lift.value * 2}deg` },
     ],
   }));

@@ -209,6 +209,21 @@ export function entryOf(id: string): Entry | undefined {
   return state.entries[id];
 }
 
+// The last day the reader read this book since starting it this time, so a
+// finish day is never put before reading that came after it. An earlier
+// read's days, before the start, do not count.
+export function lastReadingDay(id: string, current: State = state): string | undefined {
+  const started = current.entries[id]?.startedAt?.slice(0, 10);
+  let last: string | undefined;
+  for (const session of current.sessions) {
+    if (session.bookId !== id || (!session.pages && !session.minutes)) continue;
+    const date = session.date.slice(0, 10);
+    if (started && date < started) continue;
+    if (!last || date > last) last = date;
+  }
+  return last;
+}
+
 // --- Rows ------------------------------------------------------------------
 
 function entryRow(userId: string, bookId: string, entry: Entry) {
@@ -346,6 +361,10 @@ function update(id: string, change: (entry: Entry) => Entry, sync = true) {
   if (sync) saveEntry(id);
 }
 
+// Where the bookmark was in a book marked read while the app has been open,
+// so taking the finish back returns to it rather than to the first page.
+const finishedFrom: Record<string, number> = {};
+
 // Puts a book on the shelf with a status, or changes the status of one
 // already there. Moving to "read" fills the pages and dates the finish:
 // the day the reader gave, `null` when they do not remember (the book then
@@ -365,8 +384,27 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
     if (next.finishedAt && next.startedAt && next.startedAt > next.finishedAt) next.startedAt = undefined;
   } else {
     next.finishedAt = undefined;
-    if (status === 'tbr') next.page = 0;
+    // Set aside for later, the bookmark stays where it was: the pages up to
+    // it were counted when read, and are not counted again when the reader
+    // goes on from there.
+    if (base.status === 'read') {
+      const page = finishedFrom[id];
+      if (page !== undefined) {
+        // Finished a moment ago and taken back: the bookmark goes back to
+        // where it was, as no pages were counted for the finish.
+        next.page = page;
+      } else if (status !== 'dnf') {
+        // Read again: a new reading from the first page, begun now.
+        next.page = 0;
+        next.startedAt = status === 'reading' ? now : undefined;
+      }
+      // Given up on long after it was marked read, where the reader stopped
+      // is not known: the page stays for them to set, as going back to it
+      // counts nothing again.
+    }
   }
+  delete finishedFrom[id];
+  if (status === 'read' && base.status !== 'read') finishedFrom[id] = base.page;
   // A book found online is kept with the reader's own books from now on.
   const custom = baseBook(id) || state.custom[id] ? state.custom : { ...state.custom, [id]: book };
   commit({ ...state, custom, entries: { ...state.entries, [id]: next } });
@@ -375,17 +413,29 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
 }
 
 export function removeFromLibrary(id: string) {
+  const coverPath = state.entries[id]?.coverPath;
   const entries = { ...state.entries };
   delete entries[id];
-  commit({ ...state, entries });
+  // The days read go too, so the book's pages no longer count anywhere.
+  commit({ ...state, entries, sessions: state.sessions.filter((session) => session.bookId !== id) });
   if (hasBook(id)) toggleBookEntry(id);
-  // Notes, quotes and the journal for this book go with it.
+  // Notes, quotes, the journal and the reading days for this book go with
+  // it, and so do the pictures: the journal's photos and the reader's own
+  // cover, which is in a public bucket.
   write('remove book', async (userId) => {
-    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements'] as const) {
+    const photos = await supabase.from('journal_photos').select('path').eq('user_id', userId).eq('book_id', id);
+    if (photos.error) return photos;
+    const journal = (photos.data ?? []).map((row) => row.path as string).filter(Boolean);
+    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements', 'reading_sessions'] as const) {
       const { error } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', id);
       if (error) return { error };
     }
-    return supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', id);
+    const removed = await supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', id);
+    if (removed.error) return removed;
+    // A file that stays behind is no reason to tell the reader saving failed.
+    if (journal.length) await supabase.storage.from('journal').remove(journal);
+    if (coverPath) await supabase.storage.from('covers').remove([coverPath]);
+    return removed;
   });
 }
 

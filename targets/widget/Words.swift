@@ -56,7 +56,9 @@ struct Words {
 
   // The reading room's Live Activity.
   let company: (Int) -> String
-  let onBreak: (Int) -> String
+  let breakMinutes: (Int) -> String
+  let readingNow: String
+  let onBreak: String
 }
 
 private let turkish = Words(
@@ -93,7 +95,9 @@ private let turkish = Words(
     default: return "\(count) kişi seninle okuyor"
     }
   },
-  onBreak: { minutes in "\(minutes) dk · mola" }
+  breakMinutes: { minutes in "\(minutes) dk" },
+  readingNow: "okuyorsun",
+  onBreak: "molada"
 )
 
 private let english = Words(
@@ -131,7 +135,9 @@ private let english = Words(
     default: return "\(count) people are reading with you"
     }
   },
-  onBreak: { minutes in "\(minutes) min · break" }
+  breakMinutes: { minutes in "\(minutes) min" },
+  readingNow: "reading",
+  onBreak: "on a break"
 )
 
 func words() -> Words {

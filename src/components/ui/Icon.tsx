@@ -144,7 +144,16 @@ const glyphs = {
       <Path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
     </>
   ),
-  quote: <Path d="M9 7H5v5h4v1a3 3 0 0 1-3 3M19 7h-4v5h4v1a3 3 0 0 1-3 3" />,
+  // Two closing quote marks. The heads are solid, as in print: drawn as
+  // outlines they read as the digits 99.
+  quote: (
+    <>
+      <Circle cx={7} cy={9} r={2.5} fill="currentColor" />
+      <Path d="M9.5 9c0 4-1.8 6.6-4.5 8" />
+      <Circle cx={16.5} cy={9} r={2.5} fill="currentColor" />
+      <Path d="M19 9c0 4-1.8 6.6-4.5 8" />
+    </>
+  ),
   camera: (
     <>
       <Path d="M4 8h3l2-3h6l2 3h3v11H4V8Z" />
@@ -195,6 +204,8 @@ export function Icon({ name, size = 24, color = 'text', tint, strokeWidth = 1.5,
     <Svg
       width={size}
       height={size}
+      // For a glyph that fills one part of itself (currentColor).
+      color={ink}
       viewBox="0 0 24 24"
       fill={filled ? ink : 'none'}
       stroke={ink}

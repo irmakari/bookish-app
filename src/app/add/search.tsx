@@ -1,26 +1,27 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { BackButton, Button, Icon, ListRow, PageHeader, Screen, SectionHeader, showToast, Text, TextField } from '@/components/ui';
+import { BackButton, Button, Icon, ListRow, PageHeader, Screen, SearchField, SectionHeader, showToast, Text } from '@/components/ui';
 import { type Book, catalogue } from '@/data/books';
 import { search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
-import { useLibrary } from '@/features/library/libraryStore';
+import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { StatusSheet } from '@/features/library/StatusSheet';
+import { matchesQuery, rankByQuery, sameBook } from '@/lib/bookMatch';
 import { searchBooks } from '@/lib/bookSearch';
 import { finishFlow } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
-// Same book whatever the edition: title and first author, loosely.
-const sameBook = (a: Book, b: Book) =>
-  a.title.toLocaleLowerCase('tr-TR') === b.title.toLocaleLowerCase('tr-TR') &&
-  a.author.split(',')[0].trim().toLocaleLowerCase('tr-TR') === b.author.split(',')[0].trim().toLocaleLowerCase('tr-TR');
+// The same book, or another edition of it.
+const twins = (a: Book, b: Book) => a.id === b.id || sameBook(a, b);
 
 export default function AddSearchScreen() {
   const library = useLibrary();
-  const [query, setQuery] = useState('');
+  // Keşfet sends what the reader typed when it found nothing.
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(params.q ?? '');
   const [adding, setAdding] = useState<Book | null>(null);
   const trimmed = query.trim();
   const [online, setOnline] = useState<{ query: string; books: Book[] } | null>(null);
@@ -32,7 +33,11 @@ export default function AddSearchScreen() {
     let current = true;
     const timer = setTimeout(() => {
       searchBooks(trimmed)
-        .then((books) => current && setOnline({ query: trimmed, books }))
+        .then((books) => {
+          if (!current) return;
+          setOnline({ query: trimmed, books });
+          setFailed(null);
+        })
         .catch(() => current && setFailed(trimmed));
     }, 400);
     return () => {
@@ -41,12 +46,18 @@ export default function AddSearchScreen() {
     };
   }, [trimmed]);
 
-  const local = trimmed ? search(query) : [];
-  const fresh = online?.query === trimmed ? online.books : [];
-  const results = [...local, ...fresh.filter((book) => !local.some((own) => sameBook(own, book)))];
+  // The reader's own books first, so one already on the shelf is seen as
+  // such, then the catalogue, then what was found online; each book once.
+  const shelf = myBooks();
+  const own = trimmed ? matchesQuery(shelf, trimmed) : [];
+  const local = [...own, ...(trimmed ? search(query) : []).filter((book) => !own.some((mine) => twins(mine, book)))];
+  const fresh = online?.query === trimmed ? rankByQuery(online.books, trimmed) : [];
+  const results = [...local, ...fresh.filter((book) => !local.some((known) => twins(known, book)))];
+  // The copy on the shelf, whichever edition this row is.
+  const onShelf = (book: Book) => (library.entries[book.id] ? book : shelf.find((mine) => sameBook(mine, book)));
   const searching = trimmed.length >= 2 && online?.query !== trimmed && failed !== trimmed;
   // Before typing, a few popular picks to tap straight away.
-  const popular = catalogue.filter((book) => !library.entries[book.id]).slice(0, 6);
+  const popular = catalogue.filter((book) => !onShelf(book)).slice(0, 6);
   const list = query.trim() ? results : popular;
 
   return (
@@ -54,14 +65,7 @@ export default function AddSearchScreen() {
       <Screen scroll contentStyle={styles.content}>
         <BackButton />
         <PageHeader style={styles.header} eyebrow={t().add.eyebrow} title={t().search.title} />
-        <TextField
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t().search.placeholder}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-        />
+        <SearchField value={query} onChangeText={setQuery} placeholder={t().search.placeholder} autoFocus />
 
         <SectionHeader
           title={
@@ -77,8 +81,9 @@ export default function AddSearchScreen() {
 
         <View style={styles.list}>
           {list.map((book) => {
-            const owned = !!library.entries[book.id];
-            const open = () => router.push({ pathname: '/book/[id]', params: { id: book.id } });
+            const mine = onShelf(book);
+            const owned = !!mine;
+            const open = () => router.push({ pathname: '/book/[id]', params: { id: (mine ?? book).id } });
             return (
               // Tapping the book opens its page to look it over; the round
               // button beside it adds it straight away.
@@ -122,7 +127,7 @@ export default function AddSearchScreen() {
           </Text>
         ) : null}
 
-        {query.trim() && !searching ? (
+        {trimmed.length >= 2 && !searching ? (
           <View style={styles.missing}>
             <Text variant="bodyStrong">{t().search.notFound}</Text>
             <Text variant="small" color="textSecondary">

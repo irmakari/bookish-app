@@ -8,6 +8,7 @@ import { dayLabel } from '@/features/library/DayPicker';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { daysBetween } from '@/lib/dates';
+import { noHurry } from '@/lib/goalPace';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
@@ -106,7 +107,10 @@ function paceLine(finished: Finish[], goal: number): string {
   const daysLeft = daysInYear - daysSoFar;
   const left = t().year.left(goal - count, daysLeft);
   // A pace means something only after a few books.
-  if (count < 3) return count ? t().year.noHurry(left) : t().year.fresh(goal);
+  if (count < 3) {
+    if (!count) return t().year.fresh(goal);
+    return noHurry(goal - count, daysLeft) ? t().year.noHurry(left) : left;
+  }
 
   // Books a day so far, carried forward.
   const rate = count / daysSoFar;

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 
 import {
@@ -15,20 +15,23 @@ import {
   Screen,
   Section,
   Sheet,
-  showToast as showSimpleToast,
+  Tabs,
   Text,
 } from '@/components/ui';
 import { bookById } from '@/data/books';
+import { FeedCard } from '@/features/feed/FeedCard';
 import {
   fetchFriendShelf,
+  fetchPostsBy,
+  findPost,
   type FriendShelf,
   followsMe,
   isBlocked,
   isFriend,
   postitsLeftFor,
-  toggleFollow,
   useFeedState,
 } from '@/features/feed/feedStore';
+import { followOrAsk } from '@/features/feed/follow';
 import { confirmBlock, confirmUnblock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { BookCover } from '@/features/book/BookCover';
 import { ListLedge } from '@/features/lists/ListLedge';
@@ -36,6 +39,9 @@ import { listsOf, refreshListsOf, useLists } from '@/features/lists/listStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { colors, fonts, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+
+type Tab = 'shelf' | 'posts' | 'lists';
+type Posts = { owner: string; ids: string[]; oldest?: string; more: boolean; loading: boolean; failed: boolean };
 
 export default function FriendShelfScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -52,20 +58,71 @@ export default function FriendShelfScreen() {
   const [reportNext, setReportNext] = useState<SafetyTarget | null>(null);
   const [reporting, setReporting] = useState<SafetyTarget | null>(null);
   const blocked = isBlocked(id, social);
+  // Which part of their page is open; until the reader picks, the shelf, or
+  // their posts when the shelf is closed to the reader.
+  const [pick, setPick] = useState<{ owner: string; tab: Tab } | null>(null);
+  const picked = pick?.owner === id ? pick.tab : null;
+  // Their posts, read when that part is first opened.
+  const [read, setRead] = useState<Posts | null>(null);
+  const posts = read?.owner === id ? read : null;
+  const asked = useRef<string | null>(null);
+  // The bar's place on the page, to draw its hairline once the page passes under it.
+  const [barY, setBarY] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
+
+  const readPosts = (older?: string) => {
+    const owner = id;
+    asked.current = owner;
+    const kept = (current: Posts | null) => (current?.owner === owner ? current : null);
+    setRead((current) => ({ owner, ids: kept(current)?.ids ?? [], oldest: kept(current)?.oldest, more: false, loading: true, failed: false }));
+    fetchPostsBy(owner, older)
+      .then((answer) =>
+        setRead((current) => ({
+          owner,
+          ids: older ? [...(kept(current)?.ids ?? []), ...answer.ids] : answer.ids,
+          oldest: answer.oldest ?? kept(current)?.oldest,
+          more: answer.more,
+          loading: false,
+          failed: false,
+        })),
+      )
+      .catch(() =>
+        setRead((current) => ({
+          owner,
+          ids: kept(current)?.ids ?? [],
+          oldest: kept(current)?.oldest,
+          more: !!kept(current)?.more,
+          loading: false,
+          failed: true,
+        })),
+      );
+  };
+  // The first time their posts are shown.
+  const openPosts = () => {
+    if (asked.current !== id) readPosts();
+  };
 
   useEffect(() => {
     refreshListsOf(id);
   }, [id, social.following.length]);
 
+
   useEffect(() => {
     let current = true;
     fetchFriendShelf(id)
-      .then((result) => current && setShelf(result))
+      .then((result) => {
+        if (!current) return;
+        setShelf(result);
+        // A closed shelf opens their page on their posts.
+        if (result && !result.visible && !picked && !isBlocked(id)) openPosts();
+      })
       .catch(() => current && setFailed(true));
     return () => {
       current = false;
     };
-    // Following or unfollowing can open or close the shelf.
+    // Following or unfollowing can open or close the shelf. Which part is
+    // picked only matters on the answer, not as a reason to ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, social.following.length]);
 
   if (!shelf) {
@@ -85,118 +142,164 @@ export default function FriendShelfScreen() {
   }
 
   const friend = social.people[id] ?? shelf.friend;
-  const followers = shelf.followers + (following ? 1 : 0) - (shelf.followed ? 1 : 0);
-
+  const followers = shelf.otherFollowers + (following ? 1 : 0);
   const notes = Object.fromEntries(left.map((note) => [note.bookId, [note.color]]));
+  const tabs: { value: Tab; label: string }[] = [
+    { value: 'shelf', label: t().visit.tabShelf },
+    { value: 'posts', label: t().visit.tabPosts },
+    ...(lists.length ? [{ value: 'lists' as const, label: t().visit.tabLists }] : []),
+  ];
+  const tab: Tab = picked && tabs.some((option) => option.value === picked) ? picked : shelf.visible ? 'shelf' : 'posts';
+  const theirPosts = (posts?.ids ?? []).map((postId) => findPost(social, postId)).filter((item) => !!item);
 
   return (
     <View style={styles.root}>
-      <Screen scroll contentStyle={styles.content}>
-        <View style={styles.topRow}>
-          <BackButton />
-          <IconButton plain icon="more" label={t().visit.options} onPress={() => setMenu(true)} />
-        </View>
-        <View style={styles.header}>
-          <Avatar uri={friend.avatarUri} name={friend.name} size={64} />
-          <View style={styles.headerText}>
-            <Text variant="eyebrow" color="textSecondary">
-              {t().visit.eyebrow}
-            </Text>
-            <Text variant="title">{t().visit.title(friend.name)}</Text>
-            <Text variant="small" color="textSecondary">
-              @{friend.handle}
-              {t().visit.stats(shelf.visible ? shelf.books : null, followers)}
-              {followsMe(friend.id) ? t().people.followsYou : ''}
-            </Text>
+      <Screen
+        scroll
+        contentStyle={styles.content}
+        // The bar of their page's parts stays at the top while it scrolls.
+        stickyHeaderIndices={blocked ? undefined : [1]}
+        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > barY + 1)}
+      >
+        <View style={styles.top}>
+          <View style={styles.topRow}>
+            <BackButton />
+            <IconButton plain icon="more" label={t().visit.options} onPress={() => setMenu(true)} />
           </View>
+          <View style={styles.header}>
+            <Avatar uri={friend.avatarUri} name={friend.name} size={64} />
+            <View style={styles.headerText}>
+              <Text variant="eyebrow" color="textSecondary">
+                {t().visit.eyebrow}
+              </Text>
+              <Text variant="title">{t().visit.title(friend.name)}</Text>
+              <Text variant="small" color="textSecondary">
+                @{friend.handle}
+                {t().visit.stats(shelf.visible ? shelf.books : null, followers)}
+                {followsMe(friend.id) ? t().people.followsYou : ''}
+              </Text>
+            </View>
+          </View>
+          {shelf.bio ? <Text color="textSecondary">{shelf.bio}</Text> : null}
+          {blocked ? (
+            <Card style={styles.closed}>
+              <Icon name="block" size={22} color="textSecondary" />
+              <Text variant="subheading" align="center">
+                {t().visit.youBlocked(friend.name)}
+              </Text>
+              <Text variant="small" color="textSecondary" align="center">
+                {t().visit.youBlockedBody}
+              </Text>
+              <Button variant="secondary" label={t().blocked.unblock} onPress={() => void confirmUnblock(friend)} />
+            </Card>
+          ) : (
+            <Button
+              variant={following ? 'secondary' : 'primary'}
+              label={following ? t().people.followingButton : followsMe(friend.id) ? t().people.followBack : t().people.follow}
+              onPress={() => void followOrAsk(friend, shelf.visible && shelf.visibility === 'friends')}
+            />
+          )}
         </View>
-        {shelf.bio ? <Text color="textSecondary">{shelf.bio}</Text> : null}
-        {blocked ? (
-          <Card style={styles.closed}>
-            <Icon name="block" size={22} color="textSecondary" />
-            <Text variant="subheading" align="center">
-              {t().visit.youBlocked(friend.name)}
-            </Text>
-            <Text variant="small" color="textSecondary" align="center">
-              {t().visit.youBlockedBody}
-            </Text>
-            <Button variant="secondary" label={t().blocked.unblock} onPress={() => void confirmUnblock(friend)} />
-          </Card>
-        ) : (
-          <Button
-            variant={following ? 'secondary' : 'primary'}
-            label={following ? t().people.followingButton : t().people.follow}
-            onPress={() => {
-              toggleFollow(friend);
-              showSimpleToast(following ? t().people.unfollowed(friend.name) : t().people.followed(friend.name));
-            }}
-          />
+
+        {blocked ? null : (
+          <View
+            style={[styles.bar, scrolled && styles.barScrolled]}
+            onLayout={(event) => setBarY(event.nativeEvent.layout.y)}
+          >
+            <Tabs
+              options={tabs}
+              value={tab}
+              onChange={(next) => {
+                setPick({ owner: id, tab: next });
+                if (next === 'posts') openPosts();
+              }}
+            />
+          </View>
         )}
 
-        {!blocked && shelf.reading.length ? (
-          <Section title={t().visit.readingNow} style={styles.readingList}>
-            {shelf.reading.map((book) => (
-              <Pressable
-                key={book.id}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
-                style={({ pressed }) => [styles.readingRow, pressed && styles.pressed]}
-              >
-                <BookCover book={book} width={40} />
-                <View style={styles.readingText}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {book.title}
-                  </Text>
-                  <Text variant="small" color="textSecondary" numberOfLines={1}>
-                    {book.author}
-                  </Text>
-                </View>
-              </Pressable>
+        {blocked ? null : tab === 'shelf' ? (
+          <View style={styles.part}>
+            {shelf.reading.length ? (
+              <Section title={t().visit.readingNow} style={styles.readingList}>
+                {shelf.reading.map((book) => (
+                  <Pressable
+                    key={book.id}
+                    accessibilityRole="button"
+                    onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
+                    style={({ pressed }) => [styles.readingRow, pressed && styles.pressed]}
+                  >
+                    <BookCover book={book} width={40} />
+                    <View style={styles.readingText}>
+                      <Text variant="bodyStrong" numberOfLines={1}>
+                        {book.title}
+                      </Text>
+                      <Text variant="small" color="textSecondary" numberOfLines={1}>
+                        {book.author}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </Section>
+            ) : null}
+
+            {shelf.visible ? (
+              <>
+                <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
+                <Text variant="small" color="textSecondary" align="center">
+                  {isFriend(friend.id, social) ? t().visit.tapFriend : t().visit.tapOther}
+                </Text>
+              </>
+            ) : (
+              <Card style={styles.closed}>
+                <Icon name="lock" size={22} color="textSecondary" />
+                <Text variant="subheading" align="center">
+                  {shelf.visibility === 'friends' ? t().visit.friendsShelf : t().visit.hiddenShelf}
+                </Text>
+                <Text variant="small" color="textSecondary" align="center">
+                  {shelf.visibility === 'friends'
+                    ? t().visit.friendsShelfBody(friend.name)
+                    : t().visit.hiddenShelfBody(friend.name)}
+                </Text>
+              </Card>
+            )}
+
+            {left.length ? (
+              <Section title={t().visit.yourNotes}>
+                {left.map((note) => (
+                  <View key={note.id} style={[styles.leftNote, { backgroundColor: note.color }]}>
+                    <RNText style={styles.leftText}>{note.text}</RNText>
+                    <RNText style={styles.leftBook}>— {bookById(note.bookId)?.title ?? ''}</RNText>
+                  </View>
+                ))}
+              </Section>
+            ) : null}
+          </View>
+        ) : tab === 'posts' ? (
+          <View style={styles.posts}>
+            {theirPosts.map((item) => (
+              <FeedCard key={item.id} item={item} />
             ))}
-          </Section>
-        ) : null}
-
-        {blocked ? null : shelf.visible ? (
-          <>
-            <Bookcase entries={shelf.entries} lit borrowed notes={notes} owner={friend.id} />
-            <Text variant="small" color="textSecondary" align="center">
-              {isFriend(friend.id, social)
-                ? t().visit.tapFriend
-                : t().visit.tapOther}
-            </Text>
-          </>
+            {!posts || posts.loading ? (
+              <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
+            ) : posts.failed ? (
+              <EmptyState
+                title={t().visit.postsFailed}
+                body={t().people.checkInternet}
+                action={{ label: t().visit.retry, onPress: () => readPosts(theirPosts.length ? posts.oldest : undefined) }}
+              />
+            ) : theirPosts.length === 0 ? (
+              <EmptyState title={t().visit.noPosts(friend.name)} />
+            ) : posts.more ? (
+              <Button variant="quiet" label={t().visit.olderPosts} onPress={() => readPosts(posts.oldest)} />
+            ) : null}
+          </View>
         ) : (
-          <Card style={styles.closed}>
-            <Icon name="lock" size={22} color="textSecondary" />
-            <Text variant="subheading" align="center">
-              {shelf.visibility === 'friends' ? t().visit.friendsShelf : t().visit.hiddenShelf}
-            </Text>
-            <Text variant="small" color="textSecondary" align="center">
-              {shelf.visibility === 'friends'
-                ? t().visit.friendsShelfBody(friend.name)
-                : t().visit.hiddenShelfBody(friend.name)}
-            </Text>
-          </Card>
-        )}
-
-        {!blocked && lists.length ? (
-          <Section title={t().visit.lists} style={styles.lists}>
+          <View style={styles.lists}>
             {lists.map((list) => (
               <ListLedge key={list.id} list={list} showVisibility={false} />
             ))}
-          </Section>
-        ) : null}
-
-        {left.length ? (
-          <Section title={t().visit.yourNotes}>
-            {left.map((note) => (
-              <View key={note.id} style={[styles.leftNote, { backgroundColor: note.color }]}>
-                <RNText style={styles.leftText}>{note.text}</RNText>
-                <RNText style={styles.leftBook}>— {bookById(note.bookId)?.title ?? ''}</RNText>
-              </View>
-            ))}
-          </Section>
-        ) : null}
+          </View>
+        )}
       </Screen>
 
       <Sheet
@@ -247,6 +350,36 @@ const styles = themed(() => ({
   },
   content: {
     gap: spacing.xl,
+  },
+  top: {
+    gap: spacing.xl,
+  },
+  // Pinned under the status bar, over the page scrolling beneath it.
+  bar: {
+    marginHorizontal: -spacing.screen,
+    // The page's gap above the bar is taken back in its own padding, so it
+    // covers what scrolls under it.
+    marginTop: -spacing.md,
+    marginBottom: -spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
+  },
+  barScrolled: {
+    borderBottomColor: colors.border,
+  },
+  part: {
+    gap: spacing.xl,
+  },
+  posts: {
+    // The posts bring their own padding between them.
+    marginTop: -spacing.md,
+  },
+  loading: {
+    paddingVertical: spacing.xxl,
   },
   lists: {
     gap: spacing.xl,
