@@ -38,10 +38,12 @@ import {
   pageOf,
   refreshClubs,
   refreshNotes,
+  setClubSeats,
   unreadIn,
   useClubs,
 } from '@/features/club/clubStore';
 import { MemberProgress } from '@/features/club/MemberProgress';
+import { SeatPicker } from '@/features/club/SeatPicker';
 import { useMySitting, useRoom } from '@/features/club/roomStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { goBack } from '@/lib/navigation';
@@ -135,7 +137,7 @@ export default function ClubScreen() {
                 })}
               </View>
               <Text variant="small" color="textSecondary">
-                {t().clubs.readers(club.members.length)}
+                {t().clubs.readersOf(club.members.length, club.maxMembers)}
               </Text>
             </View>
           </View>
@@ -193,7 +195,25 @@ export default function ClubScreen() {
             {t().club.holdToCopy}
           </Text>
         </View>
+        {club.members.length >= club.maxMembers ? (
+          <Text variant="small" color="textSecondary">
+            {owner ? t().club.fullRaise : t().club.full}
+          </Text>
+        ) : null}
         <Button label={t().club.shareLink} onPress={() => invite(club)} />
+        {/* The owner decides how many readers the club takes. */}
+        {owner ? (
+          <View style={styles.seats}>
+            <Text variant="label" color="textSecondary">
+              {t().club.seats}
+            </Text>
+            <SeatPicker
+              value={club.maxMembers}
+              least={club.members.length}
+              onChange={(seats) => setClubSeats(club.id, seats).catch(() => showToast(t().club.failed))}
+            />
+          </View>
+        ) : null}
       </Sheet>
 
       <View style={styles.rule} />
@@ -427,6 +447,9 @@ const styles = themed(() => ({
   },
   code: {
     letterSpacing: 6,
+  },
+  seats: {
+    gap: spacing.sm,
   },
   // The book and everyone's place in it, one block on the page.
   bookCard: {

@@ -24,6 +24,8 @@ export type Club = {
   color: string;
   owner: string;
   inviteCode: string;
+  // The most readers the club takes; its owner sets it, up to 30.
+  maxMembers: number;
   members: ClubMember[];
   current?: ClubBook;
   past: ClubBook[];
@@ -135,6 +137,7 @@ type ClubRow = {
   color: string;
   owner: string;
   invite_code: string;
+  max_members?: number;
   created_at: string;
   club_members: { user_id: string; role: ClubMember['role']; joined_at: string }[];
   club_books: { id: string; book_id: string; status: ClubBook['status']; starts_on: string; ends_on: string | null; created_at: string }[];
@@ -189,6 +192,7 @@ function clubFromRow(row: ClubRow): Club {
     color: row.color,
     owner: row.owner,
     inviteCode: row.invite_code,
+    maxMembers: row.max_members ?? MAX_SEATS,
     members: [...row.club_members]
       .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joined_at.localeCompare(b.joined_at)))
       .map((m) => ({ userId: m.user_id, role: m.role })),
@@ -314,7 +318,11 @@ function shelveForClub(book: Book) {
   if (status !== 'reading' && status !== 'read') setStatus(book.id, 'reading');
 }
 
-export async function createClub(draft: { name: string; about: string; book: Book; endsOn?: string }) {
+// The limits a club can have, and the most there is.
+export const MAX_SEATS = 30;
+export const SEAT_OPTIONS = [5, 10, 20, MAX_SEATS];
+
+export async function createClub(draft: { name: string; about: string; book: Book; endsOn?: string; seats: number }) {
   await saveToCatalogue(draft.book);
   const { data, error } = await supabase.rpc('create_club', {
     name: draft.name.trim(),
@@ -322,11 +330,26 @@ export async function createClub(draft: { name: string; about: string; book: Boo
     color: clubColor,
     book: draft.book.id,
     ends: draft.endsOn ?? null,
+    seats: draft.seats,
   });
   if (error) throw error;
   shelveForClub(draft.book);
   await refreshClubs();
   return data as string;
+}
+
+// The owner changes how many readers the club takes. Lowering it sends
+// nobody away; it only keeps new readers out.
+export async function setClubSeats(clubId: string, seats: number) {
+  const before = clubById(clubId)?.maxMembers ?? MAX_SEATS;
+  const put = (n: number) =>
+    commit({ ...state, clubs: state.clubs.map((club) => (club.id === clubId ? { ...club, maxMembers: n } : club)) });
+  put(seats);
+  const { error } = await supabase.from('clubs').update({ max_members: seats }).eq('id', clubId);
+  if (error) {
+    put(before);
+    throw error;
+  }
 }
 
 export async function startNextBook(clubId: string, book: Book, endsOn?: string) {
@@ -337,15 +360,44 @@ export async function startNextBook(clubId: string, book: Book, endsOn?: string)
   await refreshClubs();
 }
 
-export type ClubPreview = { id: string; name: string; about: string; color: string; bookId: string | null; members: number; joined: boolean };
+export type ClubPreview = {
+  id: string;
+  name: string;
+  about: string;
+  color: string;
+  bookId: string | null;
+  members: number;
+  joined: boolean;
+  seats: number;
+};
 
 export async function previewClub(code: string): Promise<ClubPreview | null> {
   const { data, error } = await supabase.rpc('club_preview', { code });
   if (error) throw error;
-  const row = (data as { id: string; name: string; about: string; color: string; book_id: string | null; members: number; joined: boolean }[])[0];
+  const row = (
+    data as {
+      id: string;
+      name: string;
+      about: string;
+      color: string;
+      book_id: string | null;
+      members: number;
+      joined: boolean;
+      seats?: number;
+    }[]
+  )[0];
   if (!row) return null;
   if (row.book_id) await fetchUnknownBooks([row.book_id]);
-  return { id: row.id, name: row.name, about: row.about, color: row.color, bookId: row.book_id, members: row.members, joined: row.joined };
+  return {
+    id: row.id,
+    name: row.name,
+    about: row.about,
+    color: row.color,
+    bookId: row.book_id,
+    members: row.members,
+    joined: row.joined,
+    seats: row.seats ?? MAX_SEATS,
+  };
 }
 
 export async function joinClub(code: string): Promise<string> {

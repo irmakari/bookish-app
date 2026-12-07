@@ -8,7 +8,10 @@ import { BookCover } from '@/features/book/BookCover';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { sameBook } from '@/lib/bookMatch';
 import { searchBooks } from '@/lib/bookSearch';
+import { shortDate } from '@/data/readingLog';
 import { localIso } from '@/lib/dates';
+
+import { DatePickSheet } from './DatePickSheet';
 import { colors, spacing, themed } from '@/theme';
 import { type Strings, t } from '@/i18n';
 
@@ -103,7 +106,7 @@ export function BookPicker({
   );
 }
 
-const deadlines: { key: keyof Strings['club']['deadlines']; days: number | null }[] = [
+const deadlines: { key: Exclude<keyof Strings['club']['deadlines'], 'pick'>; days: number | null }[] = [
   { key: 'none', days: null },
   { key: 'twoWeeks', days: 14 },
   { key: 'month', days: 30 },
@@ -119,12 +122,37 @@ export function deadlineFrom(days: number | null): string | undefined {
 }
 
 // When the club means to finish the book.
-export function DeadlinePicker({ days, onChange }: { days: number | null; onChange: (days: number | null) => void }) {
+// A few common lengths, or any day picked from a calendar. `value` is the
+// end date itself; none for no end date.
+export function DeadlinePicker({ value, onChange }: { value?: string; onChange: (date: string | undefined) => void }) {
+  const [picking, setPicking] = useState(false);
+  const preset = deadlines.find((option) => deadlineFrom(option.days) === value);
   return (
     <View style={styles.chips}>
       {deadlines.map((option) => (
-        <Chip key={option.key} label={t().club.deadlines[option.key]} selected={days === option.days} onPress={() => onChange(option.days)} />
+        <Chip
+          key={option.key}
+          label={t().club.deadlines[option.key]}
+          selected={preset === option}
+          onPress={() => onChange(deadlineFrom(option.days))}
+        />
       ))}
+      <Chip
+        label={value && !preset ? shortDate(value) : t().club.deadlines.pick}
+        selected={!!value && !preset}
+        onPress={() => setPicking(true)}
+      />
+      {picking ? (
+        <DatePickSheet
+          visible
+          value={value}
+          onClose={() => setPicking(false)}
+          onPick={(date) => {
+            onChange(date);
+            setPicking(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

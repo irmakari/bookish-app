@@ -16,7 +16,7 @@ export default function NextClubBookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const club = clubById(id, useClubs());
   const [book, setBook] = useState<Book | null>(null);
-  const [days, setDays] = useState<number | null>(30);
+  const [endsOn, setEndsOn] = useState<string | undefined>(() => deadlineFrom(30));
   const [saving, setSaving] = useState(false);
   const before = club?.current ? bookById(club.current.bookId) : undefined;
 
@@ -33,7 +33,7 @@ export default function NextClubBookScreen() {
     if (!book) return;
     setSaving(true);
     try {
-      await startNextBook(club.id, book, deadlineFrom(days));
+      await startNextBook(club.id, book, endsOn);
       successFeedback();
       showToast(t().club.newBookStarted);
       router.back();
@@ -60,7 +60,7 @@ export default function NextClubBookScreen() {
         <Text variant="label" color="textSecondary">
           {t().club.deadline}
         </Text>
-        <DeadlinePicker days={days} onChange={setDays} />
+        <DeadlinePicker value={endsOn} onChange={setEndsOn} />
       </View>
 
       <Button label={t().club.letsStart} onPress={save} loading={saving} disabled={!book || saving} />

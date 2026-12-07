@@ -326,6 +326,7 @@ export const en: Strings = {
     cardA11y: (name, unread) => `${name} club${unread ? `, ${plural(unread, 'new message', 'new messages')}` : ''}`,
     noBook: 'Next book not chosen yet',
     readers: (n) => plural(n, 'reader', 'readers'),
+    readersOf: (n, max) => `${n}/${max} readers`,
   },
 
   auth: {
@@ -417,6 +418,8 @@ export const en: Strings = {
   },
 
   book: {
+    withClub: (name) => `Reading with ${name}`,
+    readInRoom: 'Read in the room',
     signYou: '— you',
     thisBook: 'This book',
     notFoundTitle: 'Book not found',
@@ -901,7 +904,11 @@ export const en: Strings = {
     dueAhead: (page) => `Today’s mark is p. ${page}; you’re ahead`,
     change: 'Change',
     fromShelf: 'From your shelf',
-    deadlines: { none: 'No date', twoWeeks: '2 weeks', month: '1 month', sixWeeks: '6 weeks', twoMonths: '2 months' },
+    deadlines: { none: 'No date', twoWeeks: '2 weeks', month: '1 month', sixWeeks: '6 weeks', twoMonths: '2 months', pick: 'Pick a date' },
+    pickDate: 'End date',
+    pickThisDate: 'Pick this date',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
     newLeaveTitle: 'The club wasn’t started',
     newLeaveBody: 'What you’ve typed will be lost.',
     createFailed: 'Couldn’t start the club. Check your internet connection.',
@@ -914,7 +921,11 @@ export const en: Strings = {
     create: 'Start the club',
     createNote: 'Once it’s started, you share an invite link. Only members can see the club.',
     joined: (name) => `You joined ${name}`,
-    full: 'This club is full (30 readers at most).',
+    full: 'This club is full and takes no new readers.',
+    fullRaise: 'The club is full. Raise the limit below to let new readers in.',
+    isFull: 'Club is full',
+    seats: 'Member limit',
+    seatsOption: (n) => `${n} people`,
     joinFailed: 'Couldn’t join. Check your internet connection.',
     codePlaceholder: '8 characters, e.g. 4F7A1C2E',
     unreachable: 'Couldn’t reach the club. Check your internet connection.',

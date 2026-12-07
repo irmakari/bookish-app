@@ -29,6 +29,7 @@ import { BookAbout, BookPreview } from '@/features/book/BookPreview';
 import { BookTimeline } from '@/features/book/BookTimeline';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { closeBook } from '@/features/book/openBook';
+import { ClubReadingLine } from '@/features/club/ClubReadingLine';
 import {
   friendNotesFor,
   isFriend,
@@ -379,6 +380,9 @@ export default function BookScreen() {
               />
             </Animated.View>
           ) : null}
+
+          {/* Read with a club: the way into its reading room, from the book itself. */}
+          {owned && book.status !== 'read' && book.status !== 'dnf' ? <ClubReadingLine bookId={book.id} /> : null}
 
           {/* The preview already says these under the title. */}
           {preview ? null : (

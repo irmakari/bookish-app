@@ -123,9 +123,11 @@ export const ARMFRONT_MAN: Figure = {
   },
 };
 
-// Curled up in the green armchair, and in a cream one.
-export const ARM_WOMAN: Figure = {
-  base: require('../../../assets/cafe/readers/arm-w.png'),
+// Cross-legged, without a chair of their own, for the café's armchairs
+// turned toward the coffee table: they sit on the armchair in the picture.
+// Their own green armchair was cut away (docs/kafe/araclar/cutchair.py).
+export const ARMSIT_WOMAN: Figure = {
+  base: require('../../../assets/cafe/readers/arm-w-sit.png'),
   parts: {
     hair: {
       shape: require('../../../assets/cafe/readers/arm-w-hair.png'),
@@ -142,44 +144,8 @@ export const ARM_WOMAN: Figure = {
   },
 };
 
-export const ARM_MAN: Figure = {
-  base: require('../../../assets/cafe/readers/arm-m.png'),
-  parts: {
-    hair: {
-      shape: require('../../../assets/cafe/readers/arm-m-hair.png'),
-      shade: require('../../../assets/cafe/readers/arm-m-hair-shade.png'),
-    },
-    sweater: {
-      shape: require('../../../assets/cafe/readers/arm-m-sweater.png'),
-      shade: require('../../../assets/cafe/readers/arm-m-sweater-shade.png'),
-    },
-    trousers: {
-      shape: require('../../../assets/cafe/readers/arm-m-trousers.png'),
-      shade: require('../../../assets/cafe/readers/arm-m-trousers-shade.png'),
-    },
-  },
-};
-
-export const ARMCREAM_WOMAN: Figure = {
-  base: require('../../../assets/cafe/readers/armcream-w.png'),
-  parts: {
-    hair: {
-      shape: require('../../../assets/cafe/readers/arm-w-hair.png'),
-      shade: require('../../../assets/cafe/readers/arm-w-hair-shade.png'),
-    },
-    sweater: {
-      shape: require('../../../assets/cafe/readers/arm-w-sweater.png'),
-      shade: require('../../../assets/cafe/readers/arm-w-sweater-shade.png'),
-    },
-    trousers: {
-      shape: require('../../../assets/cafe/readers/arm-w-trousers.png'),
-      shade: require('../../../assets/cafe/readers/arm-w-trousers-shade.png'),
-    },
-  },
-};
-
-export const ARMCREAM_MAN: Figure = {
-  base: require('../../../assets/cafe/readers/armcream-m.png'),
+export const ARMSIT_MAN: Figure = {
+  base: require('../../../assets/cafe/readers/arm-m-sit.png'),
   parts: {
     hair: {
       shape: require('../../../assets/cafe/readers/arm-m-hair.png'),

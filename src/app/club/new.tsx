@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import { BackButton, Button, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { BookPicker, deadlineFrom, DeadlinePicker } from '@/features/club/BookPicker';
-import { createClub } from '@/features/club/clubStore';
+import { createClub, MAX_SEATS } from '@/features/club/clubStore';
+import { SeatPicker } from '@/features/club/SeatPicker';
 import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback } from '@/lib/haptics';
 import { useConfirmLeave } from '@/lib/navigation';
@@ -16,7 +17,8 @@ export default function NewClubScreen() {
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
   const [book, setBook] = useState<Book | null>(null);
-  const [days, setDays] = useState<number | null>(30);
+  const [endsOn, setEndsOn] = useState<string | undefined>(() => deadlineFrom(30));
+  const [seats, setSeats] = useState(MAX_SEATS);
   const [saving, setSaving] = useState(false);
   const ready = name.trim().length > 0 && !!book;
   const dirty = name.trim().length > 0 || about.trim().length > 0 || !!book;
@@ -31,7 +33,7 @@ export default function NewClubScreen() {
     if (hasBlockedWord(name, about)) return showToast(t().common.notAllowed);
     setSaving(true);
     try {
-      const id = await createClub({ name, about, book, endsOn: deadlineFrom(days) });
+      const id = await createClub({ name, about, book, endsOn, seats });
       successFeedback();
       allowLeave();
       router.replace({ pathname: '/club/[id]', params: { id } });
@@ -68,7 +70,14 @@ export default function NewClubScreen() {
         <Text variant="label" color="textSecondary">
           {t().club.deadline}
         </Text>
-        <DeadlinePicker days={days} onChange={setDays} />
+        <DeadlinePicker value={endsOn} onChange={setEndsOn} />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="label" color="textSecondary">
+          {t().club.seats}
+        </Text>
+        <SeatPicker value={seats} onChange={setSeats} />
       </View>
 
       <Button label={t().club.create} onPress={save} loading={saving} disabled={!ready || saving} />

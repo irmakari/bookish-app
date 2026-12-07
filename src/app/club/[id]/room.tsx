@@ -4,9 +4,11 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState, type AppStateStatus, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Button, Icon, type IconName, Sheet, showToast, Text, useAfterSheet } from '@/components/ui';
+import { Avatar as Photo, Button, Icon, type IconName, Sheet, showToast, Text, useAfterSheet } from '@/components/ui';
 import { bookById } from '@/data/books';
+import { readingCandle } from '@/data/readingLog';
 import type { ReadingMood } from '@/data/readingMoods';
 import { type Avatar, avatarFor, useSavedAvatar } from '@/features/avatar/avatar';
 import { SEATS, SEATS_BY_NEARNESS, seatFits } from '@/features/club/cafeScene';
@@ -57,6 +59,8 @@ const GREEN = '#7AB070';
 const DARK = '#2A1D12';
 // The top bar, and the buttons along the bottom.
 const BAR = 44;
+// The soft ink on the person card's paper.
+const PAPER_SOFT = '#7A6656';
 const ACTION = 52;
 // The bottom's height: the buttons and the hint over them.
 const FOOTER = ACTION + spacing.md + 16;
@@ -82,7 +86,7 @@ function names(list: string[]) {
 type Reader = RoomReader & { minutes: number; page: number };
 type WelcomeBack = { came: string[]; left: string[] };
 // The room's sheets, shown one at a time.
-type RoomSheet = 'welcome' | 'still' | 'ended' | 'finishing' | 'person';
+type RoomSheet = 'welcome' | 'still' | 'ended' | 'finishing';
 
 export default function ClubRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -235,9 +239,7 @@ export default function ClubRoomScreen() {
         ? 'ended'
         : finishing
           ? 'finishing'
-          : open
-            ? 'person'
-            : null;
+          : null;
   const [up, setUp] = useState<RoomSheet | null>(null);
   if (wanted && !up) setUp(wanted);
   const shown = (sheet: RoomSheet) => wanted === sheet && up === sheet;
@@ -331,8 +333,27 @@ export default function ClubRoomScreen() {
         insets={{ top: insets.top + spacing.sm + BAR, bottom: insets.bottom + spacing.lg + FOOTER }}
         onPressReader={(readerId) => {
           tapFeedback();
-          setOpenId(readerId);
+          setOpenId((current) => (current === readerId ? null : readerId));
         }}
+        onPressNothing={() => setOpenId(null)}
+        card={
+          open
+            ? {
+                readerId: open.id,
+                content: (
+                  <PersonCard
+                    reader={open}
+                    bookTitle={book?.title}
+                    avatarLabel={savedAvatar ? t().room.editAvatar : t().room.makeAvatar}
+                    onAvatar={() => {
+                      setOpenId(null);
+                      router.push('/avatar');
+                    }}
+                  />
+                ),
+              }
+            : undefined
+        }
         onPressSeat={(seatId) => {
           if (taken.has(seatId)) return;
           if (fitsMe(seatId)) sit(seatId);
@@ -534,40 +555,100 @@ export default function ClubRoomScreen() {
       {book ? (
         <FinishSheet book={book} visible={shown('finishing')} onClose={() => setFinishing(false)} onHidden={sheetGone} />
       ) : null}
+    </View>
+  );
+}
 
-      <Sheet visible={shown('person')} onClose={() => setOpenId(null)} onHidden={sheetGone} title={open?.name}>
-        {open ? (
-          <View style={styles.card}>
-            {book ? (
-              <Text color="textSecondary">
-                {book.title}
-                {open.page ? ` · ${t().common.page(open.page)}` : ''}
-              </Text>
-            ) : null}
-            <Text color="textSecondary">
-              {open.status === 'break'
-                ? t().room.shortBreak
-                : open.mine
-                  ? open.minutes
-                    ? t().room.youFor(open.minutes)
-                    : t().room.justSat
-                  : t().room.theyFor(open.minutes)}
+// Who a reader is, on the small card beside them: their picture and name,
+// the club's book and their page in it, how long they have been reading;
+// for the reader themselves their streak too, and their avatar to change.
+function PersonCard({
+  reader,
+  bookTitle,
+  avatarLabel,
+  onAvatar,
+}: {
+  reader: Reader;
+  bookTitle?: string;
+  avatarLabel: string;
+  onAvatar: () => void;
+}) {
+  // The reader's own reading candle, as on their shelf: how many days in a
+  // row, next to their name. Other readers' candles are theirs to show.
+  const candle = reader.mine ? readingCandle() : null;
+  const status =
+    reader.status === 'break'
+      ? t().room.shortBreak
+      : reader.mine
+        ? reader.minutes
+          ? t().room.youFor(reader.minutes)
+          : t().room.justSat
+        : t().room.theyFor(reader.minutes);
+  return (
+    <>
+      <View style={styles.personHead}>
+        <Photo uri={reader.avatarUri} name={reader.name} size={34} />
+        <View style={styles.personName}>
+          <View style={styles.personNameRow}>
+            <Text variant="label" numberOfLines={1} style={[styles.paperInk, styles.shrink]}>
+              {reader.name}
             </Text>
-            {open.mine ? (
-              <Button
-                variant="secondary"
-                label={savedAvatar ? t().room.editAvatar : t().room.makeAvatar}
-                style={styles.cardAction}
-                onPress={() => {
-                  afterSheet(() => router.push('/avatar'));
-                  setOpenId(null);
-                }}
-              />
+            {candle && candle.streak > 0 ? (
+              <View accessible accessibilityLabel={t().candle.label(candle.streak)} style={styles.candlePill}>
+                <Text variant="caption" style={styles.candleCount}>
+                  {candle.streak}
+                </Text>
+                <TinyCandle lit={candle.litToday} />
+              </View>
             ) : null}
           </View>
-        ) : null}
-      </Sheet>
-    </View>
+          <View style={styles.personStatus}>
+            <View style={[styles.statusDot, reader.status === 'break' && styles.statusDotBreak]} />
+            <Text variant="caption" numberOfLines={1} style={styles.paperSoft}>
+              {status}
+            </Text>
+          </View>
+        </View>
+      </View>
+      {bookTitle ? (
+        <View style={styles.personLine}>
+          <Icon name="book" size={13} tint={PAPER_SOFT} />
+          <Text variant="caption" numberOfLines={1} style={[styles.paperInk, styles.grow]}>
+            {bookTitle}
+            {reader.page ? <Text variant="caption" style={styles.paperSoft}>{` · ${t().common.page(reader.page)}`}</Text> : null}
+          </Text>
+        </View>
+      ) : null}
+      {reader.mine ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAvatar}
+          style={({ pressed }) => [styles.personButton, pressed && styles.personButtonPressed]}
+        >
+          <Text variant="caption" style={styles.paperInk}>
+            {avatarLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+// The shelf's reading candle in small: burning once today has had reading,
+// a cold wick until then.
+function TinyCandle({ lit }: { lit: boolean }) {
+  return (
+    <Svg width={10} height={16} viewBox="0 0 10 16">
+      {lit ? (
+        <>
+          <Path d="M5 0.5 C 7 3, 7 5, 5 6.3 C 3 5, 3 3, 5 0.5Z" fill="#F4B544" />
+          <Path d="M5 3 C 5.8 4, 5.8 5, 5 5.7 C 4.2 5, 4.2 4, 5 3Z" fill="#FFF1C9" />
+        </>
+      ) : null}
+      <Path d="M5 6.3 V7.6" stroke="#3A2A20" strokeWidth={0.9} />
+      <Rect x={2.2} y={7.6} width={5.6} height={6.4} rx={1} fill="#F1E6D2" stroke="#D9C7A6" strokeWidth={0.6} />
+      <Rect x={0.8} y={13.6} width={8.4} height={2.2} rx={1} fill="#B08A4E" />
+    </Svg>
   );
 }
 
@@ -716,8 +797,72 @@ const styles = StyleSheet.create({
   card: {
     gap: spacing.xs,
   },
-  cardAction: {
-    marginTop: spacing.md,
+  personHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  personName: {
+    flex: 1,
+    gap: 2,
+  },
+  personNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  shrink: {
+    flexShrink: 1,
+  },
+  // The candle beside the name, warm as its flame.
+  candlePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingLeft: 7,
+    paddingRight: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: 'rgba(244, 181, 68, 0.2)',
+  },
+  candleCount: {
+    color: '#8A5A12',
+    fontWeight: '700',
+  },
+  personStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#7AB070',
+  },
+  statusDotBreak: {
+    backgroundColor: '#C9A15A',
+  },
+  personLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  personButton: {
+    alignItems: 'center',
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: 'rgba(58, 42, 32, 0.08)',
+  },
+  personButtonPressed: {
+    backgroundColor: 'rgba(58, 42, 32, 0.16)',
+  },
+  // The card is paper whatever the app's theme: the ink is fixed too.
+  paperInk: {
+    color: '#3A2A20',
+  },
+  paperSoft: {
+    color: PAPER_SOFT,
   },
   // On the reading screen the bars step aside: the time is said once, in the
   // middle, and a touch anywhere brings them back.

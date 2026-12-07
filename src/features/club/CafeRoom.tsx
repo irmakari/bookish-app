@@ -1,9 +1,12 @@
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { type ImageSourcePropType, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   FadeIn,
+  Easing,
+  FadeOut,
+  Keyframe,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -71,6 +74,10 @@ type CafeRoomProps = {
   // How much closer than the whole room it opens: for a small still picture
   // of the room, where readers would otherwise be specks.
   closer?: number;
+  // A small card beside one reader, which stays beside them as the room
+  // moves; a tap on nothing in particular says so, to put it away.
+  card?: { readerId: string; content: ReactNode };
+  onPressNothing?: () => void;
 };
 
 // One world point is one point on screen at zoom 1. The café always fills
@@ -94,6 +101,8 @@ export function CafeRoom({
   focus,
   insets = { top: 0, bottom: 0 },
   closer = 1,
+  card,
+  onPressNothing,
 }: CafeRoomProps) {
   const [view, setView] = useState({ width: 0, height: 0 });
   // The café picture is big and arrives last: until it has, a blurred
@@ -252,6 +261,7 @@ export function CafeRoom({
     }
     const free = seatHits.find(inside);
     if (free) scheduleOnRN(onPressSeat, free.id);
+    else if (onPressNothing) scheduleOnRN(onPressNothing);
   });
 
   const gesture = Gesture.Race(Gesture.Simultaneous(pan, pinch), Gesture.Exclusive(doubleTap, tap));
@@ -260,105 +270,204 @@ export function CafeRoom({
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: zoom.get() }],
   }));
 
+  const carded = card ? seated.find((entry) => entry.reader.id === card.readerId) : undefined;
+
   return (
-    <GestureDetector gesture={gesture}>
-      <View style={[styles.viewport, { backgroundColor: evening ? '#120E0C' : GROUND }]} onLayout={onLayout}>
-        <Animated.View style={[styles.room, room]}>
-          {/* Kept at full size: shrunk to the screen first, it would blur when zoomed. */}
-          <Image
-            source={ROOM_IMAGE}
-            placeholder={ROOM_PREVIEW}
-            placeholderContentFit="fill"
-            transition={250}
-            onLoad={() => setRoomLoaded(true)}
-            style={StyleSheet.absoluteFill}
-            contentFit="fill"
-            allowDownscaling={false}
-          />
-          {roomLoaded ? (
-            <Animated.View entering={FadeIn.duration(300)} style={StyleSheet.absoluteFill}>
-              {/* Readers, empty chairs and the tops of the tables some readers
-              sit behind, from the back of the room to the front. */}
-              {[
-                ...seated.map(({ reader, seat }) => {
-                  const { sprite, shown } = readerPicture(seat, reader.avatar.body);
-                  const b = spriteBox(sprite, seat.x, seat.y, seat.mirrored);
-                  return {
-                    key: reader.id,
+    <View style={styles.viewport}>
+      <GestureDetector gesture={gesture}>
+        <View style={[styles.viewport, { backgroundColor: evening ? '#120E0C' : GROUND }]} onLayout={onLayout}>
+          <Animated.View style={[styles.room, room]}>
+            {/* Kept at full size: shrunk to the screen first, it would blur when zoomed. */}
+            <Image
+              source={ROOM_IMAGE}
+              placeholder={ROOM_PREVIEW}
+              placeholderContentFit="fill"
+              transition={250}
+              onLoad={() => setRoomLoaded(true)}
+              style={StyleSheet.absoluteFill}
+              contentFit="fill"
+              allowDownscaling={false}
+            />
+            {roomLoaded ? (
+              <Animated.View entering={FadeIn.duration(300)} style={StyleSheet.absoluteFill}>
+                {/* Readers, empty chairs and the tops of the tables some readers
+                sit behind, from the back of the room to the front. */}
+                {[
+                  ...seated.map(({ reader, seat }) => {
+                    const { sprite, shown } = readerPicture(seat, reader.avatar.body);
+                    const b = spriteBox(sprite, seat.x, seat.y, seat.mirrored);
+                    return {
+                      key: reader.id,
+                      depth: seat.depth ?? seat.y,
+                      figure: sprite.figure,
+                      avatar: reader.avatar,
+                      box: b,
+                      shown,
+                      mirrored: seat.mirrored,
+                    };
+                  }),
+                  ...SEATS.filter((seat) => !taken.has(seat.id) && !seat.behind && !seatIsInPicture(seat)).map((seat) => ({
+                    key: `chair-${seat.id}`,
                     depth: seat.depth ?? seat.y,
-                    figure: sprite.figure,
-                    avatar: reader.avatar,
-                    box: b,
-                    shown,
+                    source: CHAIR_SPRITE.source,
+                    box: spriteBox(CHAIR_SPRITE, seat.x, seat.y, seat.mirrored),
+                    shown: 1,
                     mirrored: seat.mirrored,
-                  };
-                }),
-                ...SEATS.filter((seat) => !taken.has(seat.id) && !seat.behind && !seatIsInPicture(seat)).map((seat) => ({
-                  key: `chair-${seat.id}`,
-                  depth: seat.depth ?? seat.y,
-                  source: CHAIR_SPRITE.source,
-                  box: spriteBox(CHAIR_SPRITE, seat.x, seat.y, seat.mirrored),
-                  shown: 1,
-                  mirrored: seat.mirrored,
-                })),
-                ...TABLE_TOPS.map((top) => ({
-                  key: top.key,
-                  depth: top.depth,
-                  source: top.source,
-                  box: {
-                    left: top.left,
-                    top: top.top,
-                    width: top.width,
-                    height: top.height,
-                  },
-                  shown: 1,
-                  mirrored: false,
-                })),
-              ]
-                .sort((a, b) => a.depth - b.depth)
-                .map(({ key, source, figure, avatar, box: b, shown, mirrored }: Drawn) => (
-                  // A reader behind a table is cut at the waist, under the table top.
-                  <View
-                    key={key}
-                    style={[
-                      styles.sprite,
-                      styles.clip,
-                      {
-                        left: b.left,
-                        top: b.top,
-                        width: b.width,
-                        height: b.height * shown,
-                      },
-                    ]}
-                  >
-                    {figure && avatar ? (
-                      <FigureImage
-                        figure={figure}
-                        avatar={avatar}
-                        width={b.width}
-                        height={b.height}
-                        style={mirrored && styles.mirrored}
-                      />
-                    ) : (
-                      <Image
-                        source={source}
-                        contentFit="fill"
-                        style={[{ width: b.width, height: b.height }, mirrored && styles.mirrored]}
-                      />
-                    )}
-                  </View>
-                ))}
-              {evening ? <EveningLight seats={seated.map((entry) => entry.seat)} /> : null}
-            </Animated.View>
-          ) : null}
-        </Animated.View>
-        {/* Bubbles stay the same size whatever the zoom, above each head. */}
-        {roomLoaded &&
-          seated.map(({ reader, seat }) => (
-            <ReaderTag key={reader.id} reader={reader} seat={seat} zoom={zoom} x={x} y={y} nameZoom={minZoom * 1.4} />
-          ))}
-      </View>
-    </GestureDetector>
+                  })),
+                  ...TABLE_TOPS.map((top) => ({
+                    key: top.key,
+                    depth: top.depth,
+                    source: top.source,
+                    box: {
+                      left: top.left,
+                      top: top.top,
+                      width: top.width,
+                      height: top.height,
+                    },
+                    shown: 1,
+                    mirrored: false,
+                  })),
+                ]
+                  .sort((a, b) => a.depth - b.depth)
+                  .map(({ key, source, figure, avatar, box: b, shown, mirrored }: Drawn) => (
+                    // A reader behind a table is cut at the waist, under the table top.
+                    <View
+                      key={key}
+                      style={[
+                        styles.sprite,
+                        styles.clip,
+                        {
+                          left: b.left,
+                          top: b.top,
+                          width: b.width,
+                          height: b.height * shown,
+                        },
+                      ]}
+                    >
+                      {figure && avatar ? (
+                        <FigureImage
+                          figure={figure}
+                          avatar={avatar}
+                          width={b.width}
+                          height={b.height}
+                          style={mirrored && styles.mirrored}
+                        />
+                      ) : (
+                        <Image
+                          source={source}
+                          contentFit="fill"
+                          style={[{ width: b.width, height: b.height }, mirrored && styles.mirrored]}
+                        />
+                      )}
+                    </View>
+                  ))}
+                {evening ? <EveningLight seats={seated.map((entry) => entry.seat)} /> : null}
+              </Animated.View>
+            ) : null}
+          </Animated.View>
+          {/* Bubbles stay the same size whatever the zoom, above each head. */}
+          {roomLoaded &&
+            seated.map(({ reader, seat }) => (
+              <ReaderTag key={reader.id} reader={reader} seat={seat} zoom={zoom} x={x} y={y} nameZoom={minZoom * 1.4} />
+            ))}
+        </View>
+      </GestureDetector>
+      {/* Outside the room's gestures, so what is on the card answers its own taps. */}
+      {roomLoaded && card && carded ? (
+        <ReaderCard
+          key={card.readerId}
+          seat={carded.seat}
+          body={carded.reader.avatar.body}
+          zoom={zoom}
+          x={x}
+          y={y}
+          view={view}
+          insets={insets}
+        >
+          {card.content}
+        </ReaderCard>
+      ) : null}
+    </View>
+  );
+}
+
+// The card over a reader, as a map shows one over a place: above their
+// bubble, pointing down at it, and moving with them as the room pans and
+// zooms. Too near the top of the screen, it hangs under their feet instead.
+// The same size whatever the zoom.
+const CARD_WIDTH = 204;
+const ARROW = 16;
+const PAPER = '#FBF5EA';
+// It opens quietly: a short fade and the slightest grow, no bounce.
+const CARD_OPEN = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.96 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.out(Easing.quad) },
+}).duration(140);
+
+function ReaderCard({
+  seat,
+  body,
+  zoom,
+  x,
+  y,
+  view,
+  insets,
+  children,
+}: {
+  seat: Seat;
+  body: Avatar['body'];
+  zoom: SharedValue<number>;
+  x: SharedValue<number>;
+  y: SharedValue<number>;
+  view: { width: number; height: number };
+  insets: { top: number; bottom: number };
+  children: ReactNode;
+}) {
+  const [height, setHeight] = useState(100);
+  const { sprite } = readerPicture(seat, body);
+  const b = spriteBox(sprite, seat.x, seat.y, seat.mirrored);
+  const across = sprite.headX ?? 0.5;
+  const headX = b.left + b.width * (seat.mirrored ? 1 - across : across);
+  const headY = b.top + b.height * (sprite.headTop ?? 0);
+  const footY = b.top + b.height;
+  // Where the card sits and where its point is, worked out together.
+  const spot = () => {
+    'worklet';
+    const k = zoom.get();
+    const atX = x.get() + headX * k;
+    // The tip of the point just over the reader's bubble.
+    const tip = y.get() + headY * k - BUBBLE - 6;
+    let top = tip - ARROW / 2 - height;
+    const under = top < insets.top + 8;
+    if (under) top = y.get() + footY * k + 6 + ARROW / 2;
+    top = Math.min(top, view.height - insets.bottom - height - 8);
+    const left = Math.min(Math.max(8, atX - CARD_WIDTH / 2), view.width - CARD_WIDTH - 8);
+    const pointX = Math.min(Math.max(20, atX - left), CARD_WIDTH - 20);
+    return { left, top, under, pointX };
+  };
+  const place = useAnimatedStyle(() => {
+    const { left, top } = spot();
+    return { transform: [{ translateX: left }, { translateY: top }] };
+  });
+  const point = useAnimatedStyle(() => {
+    const { under, pointX } = spot();
+    return {
+      transform: [
+        { translateX: pointX - ARROW / 2 },
+        { translateY: under ? -ARROW / 2 : height - ARROW / 2 },
+        { rotate: '45deg' },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[styles.cardSlot, place]}>
+      <Animated.View entering={CARD_OPEN} exiting={FadeOut.duration(100)}>
+        <Animated.View style={[styles.cardPoint, point]} />
+        <View style={styles.card} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+          {children}
+        </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -512,6 +621,39 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 9,
     backgroundColor: GLASS,
+  },
+  cardSlot: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: CARD_WIDTH,
+  },
+  card: {
+    width: CARD_WIDTH,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 7,
+    borderRadius: 16,
+    backgroundColor: PAPER,
+    shadowColor: '#2A1A10',
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  // The point under the card: a turned square, half hidden by the card.
+  cardPoint: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: ARROW,
+    height: ARROW,
+    borderRadius: 2,
+    backgroundColor: PAPER,
+    shadowColor: '#2A1A10',
+    shadowOpacity: 0.28,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
   // Smaller than any text on the app's pages: the names float over a scene
   // and must not hide it.

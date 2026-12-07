@@ -12,12 +12,10 @@ import type { ImageSourcePropType } from 'react-native';
 
 import type { Body } from '@/features/avatar/avatar';
 import {
-  ARM_MAN,
-  ARM_WOMAN,
-  ARMCREAM_MAN,
-  ARMCREAM_WOMAN,
   ARMFRONT_MAN,
   ARMFRONT_WOMAN,
+  ARMSIT_MAN,
+  ARMSIT_WOMAN,
   type Figure,
   FRONT_MAN,
   FRONT_WOMAN,
@@ -76,29 +74,30 @@ const FRONT_SPRITES: Record<Body, ReaderSprite> = {
   man: { ...FRONT, figure: FRONT_MAN },
 };
 
-// Curled up in an armchair, for the armchairs by the fire. The picture
-// brings its own armchair, which covers the one in the café. The man's
-// picture is a little wider.
-const ARM_WOMAN_SIZE = { width: 333 * READER_SCALE, height: 504 * READER_SCALE, footX: 0.5, footY: 1, headX: 0.45 };
-const ARM_MAN_SIZE = { width: 345 * READER_SCALE, height: 485 * READER_SCALE, footX: 0.5, footY: 1, headX: 0.485 };
-const ARMCHAIR_SPRITES: Record<Body, ReaderSprite> = {
-  woman: { ...ARM_WOMAN_SIZE, figure: ARM_WOMAN },
-  man: { ...ARM_MAN_SIZE, figure: ARM_MAN },
-};
-// And in a cream armchair, for the one by the window, drawn a size up to
-// cover the café's own, which is a big one.
-const bigger = (size: Placed) => ({ ...size, width: size.width * 1.25, height: size.height * 1.25 });
-const ARMCHAIR_CREAM_SPRITES: Record<Body, ReaderSprite> = {
-  woman: { ...bigger(ARM_WOMAN_SIZE), figure: ARMCREAM_WOMAN },
-  man: { ...bigger(ARM_MAN_SIZE), figure: ARMCREAM_MAN },
-};
-
-// Facing us again, without the wooden chair, for the armchair that faces
-// us: they sit on the café's own armchair.
+// Facing us, without a chair of their own, for the café's armchairs: they
+// sit on the armchair in the picture, which so looks the same taken or free.
+// The one that faces us first.
 const ARMFRONT = { width: 199 * READER_SCALE, height: 558 * READER_SCALE, footX: 0.5, footY: 1 };
 const ARMCHAIR_FRONT_SPRITES: Record<Body, ReaderSprite> = {
   woman: { ...ARMFRONT, figure: ARMFRONT_WOMAN },
   man: { ...ARMFRONT, figure: ARMFRONT_MAN },
+};
+// Cross-legged on the armchairs turned toward the coffee table, placed as
+// they were in their own armchair, which stood where the café's does. The
+// man's picture is a little wider.
+const ARMSIT_SIZES: Record<Body, Placed> = {
+  woman: { width: 333 * READER_SCALE, height: 504 * READER_SCALE, footX: 0.5, footY: 1, headX: 0.45 },
+  man: { width: 345 * READER_SCALE, height: 485 * READER_SCALE, footX: 0.5, footY: 1, headX: 0.485 },
+};
+const ARMCHAIR_SIDE_SPRITES: Record<Body, ReaderSprite> = {
+  woman: { ...ARMSIT_SIZES.woman, figure: ARMSIT_WOMAN },
+  man: { ...ARMSIT_SIZES.man, figure: ARMSIT_MAN },
+};
+// And on the cream armchair by the window, which faces us: cross-legged too,
+// lifted from the spot under it onto its cushion.
+const ARMCHAIR_CREAM_SPRITES: Record<Body, ReaderSprite> = {
+  woman: { ...ARMCHAIR_SIDE_SPRITES.woman, footX: 0.54, footY: 1.05 },
+  man: { ...ARMCHAIR_SIDE_SPRITES.man, footX: 0.54, footY: 1.05 },
 };
 
 // Perched on a bar stool, without the stool: they sit on the café's own
@@ -304,7 +303,7 @@ export function readerPicture(seat: Seat, body: Body): { sprite: ReaderSprite; s
   if (seat.armchair && seat.facing) return { sprite: ARMCHAIR_FRONT_SPRITES[body], shown: 0.985 };
   if (seat.stool) return { sprite: STOOL_SPRITE, shown: 1 };
   if (seat.cream) return { sprite: ARMCHAIR_CREAM_SPRITES[body], shown: 1 };
-  if (seat.armchair) return { sprite: ARMCHAIR_SPRITES[body], shown: 1 };
+  if (seat.armchair) return { sprite: ARMCHAIR_SIDE_SPRITES[body], shown: 1 };
   return { sprite: READER_SPRITES[body], shown: 1 };
 }
 

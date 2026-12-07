@@ -41,6 +41,7 @@ export default function JoinClubScreen() {
   const club = shown?.club ?? null;
   const book = club?.bookId ? bookById(club.bookId) : undefined;
   const looking = clean.length === 8 && !shown && !failed;
+  const full = !!club && !club.joined && club.members >= club.seats;
 
   const join = async () => {
     if (!club) return;
@@ -98,7 +99,7 @@ export default function JoinClubScreen() {
             <Text variant="heading">{club.name}</Text>
             {club.about ? <Text color="textSecondary">{club.about}</Text> : null}
             <Text variant="small" color="textSecondary">
-              {t().clubs.readers(club.members)}
+              {t().clubs.readersOf(club.members, club.seats)}
             </Text>
             {book ? (
               <View style={styles.book}>
@@ -117,8 +118,17 @@ export default function JoinClubScreen() {
               </View>
             ) : null}
           </View>
-          <Button label={club.joined ? t().club.goToClub : t().club.joinClub} onPress={join} loading={joining} />
-          {!club.joined && book ? (
+          <Button
+            label={club.joined ? t().club.goToClub : full ? t().club.isFull : t().club.joinClub}
+            onPress={join}
+            loading={joining}
+            disabled={full}
+          />
+          {full ? (
+            <Text variant="caption" color="textMuted" align="center">
+              {t().club.full}
+            </Text>
+          ) : !club.joined && book ? (
             <Text variant="caption" color="textMuted" align="center">
               {t().club.addsToShelf}
             </Text>

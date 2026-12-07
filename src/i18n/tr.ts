@@ -322,6 +322,7 @@ export const tr = {
     cardA11y: (name: string, unread: number) => `${name} kulübü${unread ? `, ${unread} yeni mesaj` : ''}`,
     noBook: 'Sıradaki kitap seçilmedi',
     readers: (n: number) => `${n} okur`,
+    readersOf: (n: number, max: number) => `${n}/${max} okur`,
   },
 
   auth: {
@@ -414,6 +415,8 @@ export const tr = {
   },
 
   book: {
+    withClub: (name: string) => `${name} kulübüyle okuyorsun`,
+    readInRoom: 'Odada oku',
     signYou: '— sen',
     thisBook: 'Bu kitap',
     notFoundTitle: 'Bu kitap bulunamadı',
@@ -898,7 +901,11 @@ export const tr = {
     dueAhead: (page: number) => `Bugünün hedefi s. ${page}; öndesin`,
     change: 'Değiştir',
     fromShelf: 'Rafından',
-    deadlines: { none: 'Tarih yok', twoWeeks: '2 hafta', month: '1 ay', sixWeeks: '6 hafta', twoMonths: '2 ay' },
+    deadlines: { none: 'Tarih yok', twoWeeks: '2 hafta', month: '1 ay', sixWeeks: '6 hafta', twoMonths: '2 ay', pick: 'Tarih seç' },
+    pickDate: 'Bitiş tarihi',
+    pickThisDate: 'Bu tarihi seç',
+    previousMonth: 'Önceki ay',
+    nextMonth: 'Sonraki ay',
     newLeaveTitle: 'Kulüp kurulmadı',
     newLeaveBody: 'Yazdıkların silinecek.',
     createFailed: 'Kulüp kurulamadı. İnternetini kontrol et.',
@@ -911,7 +918,11 @@ export const tr = {
     create: 'Kulübü kur',
     createNote: 'Kurduktan sonra bir davet linki paylaşırsın. Kulübü sadece katılanlar görür.',
     joined: (name: string) => `Katıldın: ${name}`,
-    full: 'Bu kulüp dolu (en çok 30 okur).',
+    full: 'Bu kulüp dolu, yeni okur alamıyor.',
+    fullRaise: 'Kulüp dolu. Yeni okur katılsın istersen aşağıdan sınırı yükselt.',
+    isFull: 'Kulüp dolu',
+    seats: 'Üye sınırı',
+    seatsOption: (n: number) => `${n} kişi`,
     joinFailed: 'Katılamadın. İnternetini kontrol et.',
     codePlaceholder: '8 karakter, ör. 4F7A1C2E',
     unreachable: 'Kulübe ulaşılamadı. İnternetini kontrol et.',
