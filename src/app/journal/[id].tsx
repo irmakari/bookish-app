@@ -12,6 +12,7 @@ import { moodsForBook } from '@/data/readingLog';
 import { type JournalItem, buildJournal, PAGE_RATIO, paperLabel, placementFor } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
 import { Sticker, stickerKinds, stickerLabel } from '@/features/journal/Sticker';
+import { MoodSummary } from '@/features/book/MoodTags';
 import { NoteSheet, QuoteSheet } from '@/features/library/editors';
 import {
   addPhoto,
@@ -233,9 +234,9 @@ export default function JournalScreen() {
       </ScrollView>
 
       {moods.length ? (
-        <Text variant="small" color="textSecondary" align="center" style={styles.hint}>
-          {t().book.whileReading(moods.map((each) => `${each.label} ×${each.count}`).join(' · '))}
-        </Text>
+        <View style={styles.hint}>
+          <MoodSummary moods={moods} centered />
+        </View>
       ) : null}
       <Text variant="caption" color="textMuted" align="center" style={styles.hint}>
         {t().journal.hint}

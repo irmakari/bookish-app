@@ -446,7 +446,6 @@ export const en: Strings = {
     year: 'Year',
     publisher: 'Publisher',
     journal: 'My journal',
-    whileReading: (moods) => `While reading this book: ${moods}`,
     friendsNotes: 'Notes from friends',
     locked: ' · locked',
     opensIn: (pages, name) => `Opens in ${plural(pages, 'page', 'pages')}. ${possessive(name)} note is waiting for you.`,
@@ -458,7 +457,7 @@ export const en: Strings = {
     pickCover: 'Choose a cover from your photos',
     removeFromShelf: 'Remove from shelf',
     removeTitle: 'Remove from your shelf?',
-    removeBody: (title) => `${title} will leave your shelf. Your notes, quotes, journal and reading history for it will be deleted too, and its pages will no longer count in your stats.`,
+    removeBody: (title) => `${title} will leave your shelf. Your notes, quotes and journal for it will be deleted too. The days you read it stay in your streak, calendar and stats.`,
     removed: 'Removed from your shelf',
     tapToClose: 'Tap anywhere to close',
     journalNotes: (n) => plural(n, 'note', 'notes'),
@@ -486,6 +485,7 @@ export const en: Strings = {
 
   timeline: {
     title: 'Your reading history',
+    felt: 'While reading',
     showAll: (days) => `See all (${plural(days, 'day', 'days')})`,
     addStart: 'Add the day you started',
     addFinish: 'Add the day you finished',
@@ -1372,6 +1372,7 @@ export const en: Strings = {
     howYouRead: 'How you read',
     moodsNote: 'the moods you picked',
     times: (n) => plural(n, 'time', 'times'),
+    readings: 'readings',
     pace: 'Your pace',
     pagesPerDay: 'pages on an average reading day',
     daysPerBook: 'on average to finish a book',

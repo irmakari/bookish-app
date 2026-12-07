@@ -3,12 +3,15 @@ import { Pressable, View } from 'react-native';
 
 import { Icon, Section, Text } from '@/components/ui';
 import { type ActivityDay, type ActivityItem, bookActivity } from '@/data/bookActivity';
+import { countMoods } from '@/data/readingMoods';
 import { dayLabel } from '@/features/library/DayPicker';
 import { percentAt } from '@/features/library/percentMode';
 import { type Entry, useLibrary } from '@/features/library/libraryStore';
 import { localIso, todayIso } from '@/lib/dates';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+
+import { MoodSummary, MoodTags } from './MoodTags';
 
 // How many days show before "Tümünü gör".
 const FIRST = 4;
@@ -29,6 +32,10 @@ type Props = {
 export function BookTimeline({ bookId, entry, pages, percent, onEditStart, onEditFinish }: Props) {
   const { sessions } = useLibrary();
   const days = useMemo(() => bookActivity(bookId, entry, sessions, pages), [bookId, entry, sessions, pages]);
+  const moods = useMemo(
+    () => countMoods(sessions.filter((session) => session.bookId === bookId).map((session) => session.mood)),
+    [bookId, sessions],
+  );
   const [all, setAll] = useState(false);
   const shown = all ? days : days.slice(0, FIRST);
   const missingStart = entry.status !== 'tbr' && !entry.startedAt;
@@ -36,6 +43,11 @@ export function BookTimeline({ bookId, entry, pages, percent, onEditStart, onEdi
 
   return (
     <Section title={t().timeline.title}>
+      {moods.length ? (
+        <View style={styles.summary}>
+          <MoodSummary moods={moods} />
+        </View>
+      ) : null}
       <View>
         {shown.map((item, index) => (
           <Day
@@ -112,6 +124,13 @@ function Day({
               </Text>
               <Icon name="edit" size={12} color="textMuted" />
             </Pressable>
+          ) : item.kind === 'read' ? (
+            <View key={item.kind}>
+              <Text variant="small" color="text">
+                {itemLabel(item, pages, percent)}
+              </Text>
+              <MoodTags moods={item.moods} />
+            </View>
           ) : (
             <Text key={item.kind} variant="small" color="textSecondary">
               {itemLabel(item, pages, percent)}
@@ -183,6 +202,9 @@ function itemLabel(item: ActivityItem, pages: number, percent: boolean): string 
 const DOT = 9;
 
 const styles = themed(() => ({
+  summary: {
+    marginBottom: spacing.md,
+  },
   day: {
     flexDirection: 'row',
     gap: spacing.md,

@@ -416,17 +416,18 @@ export function removeFromLibrary(id: string) {
   const coverPath = state.entries[id]?.coverPath;
   const entries = { ...state.entries };
   delete entries[id];
-  // The days read go too, so the book's pages no longer count anywhere.
-  commit({ ...state, entries, sessions: state.sessions.filter((session) => session.bookId !== id) });
+  // The days read stay: they are the reader's, whatever is on the shelf
+  // now, so the candle, the calendar, the paintings and the stats keep them.
+  commit({ ...state, entries });
   if (hasBook(id)) toggleBookEntry(id);
-  // Notes, quotes, the journal and the reading days for this book go with
-  // it, and so do the pictures: the journal's photos and the reader's own
-  // cover, which is in a public bucket.
+  // Notes, quotes and the journal for this book go with it, and so do the
+  // pictures: the journal's photos and the reader's own cover, which is in
+  // a public bucket.
   write('remove book', async (userId) => {
     const photos = await supabase.from('journal_photos').select('path').eq('user_id', userId).eq('book_id', id);
     if (photos.error) return photos;
     const journal = (photos.data ?? []).map((row) => row.path as string).filter(Boolean);
-    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements', 'reading_sessions'] as const) {
+    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements'] as const) {
       const { error } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', id);
       if (error) return { error };
     }
@@ -941,9 +942,11 @@ async function fetchLibrary(userId: string): Promise<State> {
     if (entry) entry.placements = { ...entry.placements, [row.item_id]: { page: row.page, x: row.x, y: row.y, rot: row.rot, scale: row.scale } };
   }
 
-  // Books on the shelf that the app does not carry: added by hand, by this
-  // reader or another.
-  const unknown = Object.keys(entries).filter((id) => !baseBook(id));
+  // Books the app does not carry, added by hand by this reader or another:
+  // those on the shelf, and those taken off it whose reading days are kept.
+  const unknown = [
+    ...new Set([...Object.keys(entries), ...(sessionsRes.data ?? []).map((row) => row.book_id as string)]),
+  ].filter((id) => !baseBook(id));
   const custom: Record<string, Book> = {};
   if (unknown.length) {
     // Failing here fails the whole load, so the device's copy stays: an

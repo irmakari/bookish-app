@@ -154,13 +154,26 @@ export function toggleBookEntry(id: string) {
         )
         .filter((entry) => !(typeof entry === 'object' && 'stack' in entry && entry.stack.length === 0)),
     );
-  } else save([...arrangement, id]);
+  } else save([...withoutTrailingBreaks(arrangement), id]);
 }
 
 // Many books at once, after an import: saved as one change.
 export function addBooksToShelf(ids: string[]) {
   const fresh = ids.filter((id) => !hasBook(id));
-  if (fresh.length) save([...arrangement, ...fresh]);
+  if (fresh.length) save([...withoutTrailingBreaks(arrangement), ...fresh]);
+}
+
+// A new book goes next to the last thing on the shelves. Taking books off
+// leaves behind the breaks that started their shelves; one at the end
+// would start a shelf of its own for the next book, under a half empty one.
+function withoutTrailingBreaks(entries: ShelfEntry[]): ShelfEntry[] {
+  let end = entries.length;
+  while (end > 0) {
+    const entry = entries[end - 1];
+    if (typeof entry === 'object' && 'break' in entry) end -= 1;
+    else break;
+  }
+  return end === entries.length ? entries : entries.slice(0, end);
 }
 
 // Back to how the shelf was first set out: every book in the order it was

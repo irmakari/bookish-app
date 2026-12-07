@@ -1,3 +1,4 @@
+import type { ReadingMood } from '@/data/readingMoods';
 import type { Entry, LoggedSession } from '@/features/library/libraryStore';
 
 // What the reader did with one book, day by day, for the timeline on its
@@ -12,7 +13,8 @@ import type { Entry, LoggedSession } from '@/features/library/libraryStore';
 
 export type ActivityItem =
   | { kind: 'finished' }
-  | { kind: 'read'; pages: number; minutes: number; reached: number | null }
+  // `moods`: how the day's sittings felt, each once, in the order picked.
+  | { kind: 'read'; pages: number; minutes: number; reached: number | null; moods: ReadingMood[] }
   | { kind: 'notes'; count: number }
   | { kind: 'quotes'; count: number }
   | { kind: 'started' }
@@ -50,10 +52,11 @@ export function bookActivity(bookId: string, entry: Entry, sessions: LoggedSessi
 
   // Every sitting on a day is one line: the pages and minutes added up.
   const own = sessions.filter((session) => session.bookId === bookId);
-  const read = new Map<string, { pages: number; minutes: number }>();
+  const read = new Map<string, { pages: number; minutes: number; moods: ReadingMood[] }>();
   for (const session of own) {
-    const sum = read.get(session.date) ?? { pages: 0, minutes: 0 };
-    read.set(session.date, { pages: sum.pages + session.pages, minutes: sum.minutes + session.minutes });
+    const sum = read.get(session.date) ?? { pages: 0, minutes: 0, moods: [] };
+    const moods = session.mood && !sum.moods.includes(session.mood) ? [...sum.moods, session.mood] : sum.moods;
+    read.set(session.date, { pages: sum.pages + session.pages, minutes: sum.minutes + session.minutes, moods });
   }
   const now = entry.status === 'read' ? pages : entry.page;
   read.forEach((sum, date) => {

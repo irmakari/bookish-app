@@ -96,8 +96,7 @@ export default function ShelfScreen() {
 
       {editing ? (
         <View style={styles.editHint}>
-          <Icon name="sparkle" size={18} color="textSecondary" />
-          <Text variant="small" color="textSecondary" style={styles.editHintText}>
+          <Text variant="small" color="textSecondary">
             {s.editHint}
           </Text>
         </View>
@@ -220,16 +219,10 @@ const styles = themed(() => ({
     backgroundColor: colors.accent,
   },
   editHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radii.control,
     backgroundColor: colors.surface,
     marginBottom: -spacing.sm,
-  },
-  editHintText: {
-    flex: 1,
   },
   readingList: {
     // The rows bring their own vertical padding.

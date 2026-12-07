@@ -443,7 +443,6 @@ export const tr = {
     year: 'Yıl',
     publisher: 'Yayınevi',
     journal: 'Defterim',
-    whileReading: (moods: string) => `Bu kitabı okurken: ${moods}`,
     friendsNotes: 'Arkadaşlarının notları',
     locked: ' · kilitli',
     opensIn: (pages: number, name: string) => `${pages} sayfa sonra açılacak. ${genitive(name)} notu seni bekliyor.`,
@@ -455,7 +454,7 @@ export const tr = {
     pickCover: 'Kapağı galeriden seç',
     removeFromShelf: 'Raftan kaldır',
     removeTitle: 'Raftan kaldırılsın mı?',
-    removeBody: (title: string) => `${title} rafından çıkar. Notların, alıntıların, defterin ve okuma geçmişin de silinir; okuduğun sayfalar istatistiklerinden düşer.`,
+    removeBody: (title: string) => `${title} rafından çıkar. Notların, alıntıların ve defterin de silinir. Okuduğun günler serinde, takviminde ve istatistiklerinde kalır.`,
     removed: 'Raftan kaldırıldı',
     tapToClose: 'Kapatmak için boşluğa dokun',
     journalNotes: (n: number) => `${n} not`,
@@ -483,6 +482,7 @@ export const tr = {
 
   timeline: {
     title: 'Okuma geçmişin',
+    felt: 'Okurken',
     showAll: (days: number) => `Tümünü gör (${days} gün)`,
     addStart: 'Başladığın günü ekle',
     addFinish: 'Bitirdiğin günü ekle',
@@ -1370,6 +1370,7 @@ export const tr = {
     howYouRead: 'Nasıl okudun',
     moodsNote: 'seçtiğin ruh halleri',
     times: (n: number) => `${n} kez`,
+    readings: 'okuma',
     pace: 'Okuma hızın',
     pagesPerDay: 'okuduğun günlerde ortalama sayfa',
     daysPerBook: 'bir kitabı bitirmen ortalama',

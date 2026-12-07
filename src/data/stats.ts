@@ -202,7 +202,7 @@ export function statsFor(period: Period) {
       20,
     ).sort((a, b) => a.label.localeCompare(b.label)),
     // How the readings in the period felt, when the reader said.
-    moods: countMoods(sessions.map((session) => session.mood)).map((each) => ({ label: each.label, count: each.count })),
+    moods: countMoods(sessions.map((session) => session.mood)),
     pace: {
       // Days from starting a book to finishing it, counting both ends.
       daysPerBook: timed.length

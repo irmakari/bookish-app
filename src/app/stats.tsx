@@ -8,6 +8,7 @@ import { currentPeriod, type Finished, type Period, periodLabel, statsFor, stepP
 import { useLibrary } from '@/features/library/libraryStore';
 import { EndedChallenges } from '@/features/challenges/EndedChallenges';
 import { Columns, Rows } from '@/features/stats/Bars';
+import { MoodRing } from '@/features/stats/MoodRing';
 import { Stamp } from '@/features/stats/Stamp';
 import { MonthCalendar } from '@/features/year/MonthCalendar';
 import { useToday } from '@/lib/today';
@@ -143,7 +144,7 @@ export default function StatsScreen() {
 
       {stats.moods.length ? (
         <Section title={words.howYouRead} note={words.moodsNote}>
-          <Rows rows={stats.moods} format={words.times} />
+          <MoodRing moods={stats.moods} format={words.times} />
         </Section>
       ) : null}
 
