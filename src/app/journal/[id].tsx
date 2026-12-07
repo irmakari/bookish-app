@@ -11,7 +11,8 @@ import { bookById } from '@/data/books';
 import { moodsForBook } from '@/data/readingLog';
 import { type JournalItem, buildJournal, PAGE_RATIO, paperLabel, placementFor } from '@/features/journal/journalModel';
 import { JournalPage } from '@/features/journal/JournalPage';
-import { Sticker, stickerKinds, stickerLabel } from '@/features/journal/Sticker';
+import { QuoteViewer } from '@/features/journal/QuoteViewer';
+import { isLabelSticker, Sticker, stickerKinds, stickerLabel } from '@/features/journal/Sticker';
 import { MoodSummary } from '@/features/book/MoodTags';
 import { NoteSheet, QuoteSheet } from '@/features/library/editors';
 import {
@@ -20,7 +21,6 @@ import {
   type Paper,
   type Placement,
   removeJournalItem,
-  saveQuote,
   setPaper,
   setPlacement,
   useLibrary,
@@ -56,6 +56,8 @@ export default function JournalScreen() {
   const [selected, setSelected] = useState<JournalItem | null>(null);
   const [editNote, setEditNote] = useState<string | null>(null);
   const [editQuote, setEditQuote] = useState<string | null>(null);
+  // A quote with a page photo, lifted off the page to be turned over.
+  const [viewing, setViewing] = useState<string | null>(null);
   // What a tile or a button chose waits until its sheet has gone: iOS
   // shows one sheet, picker or modal screen at a time.
   const { after, run } = useAfterSheet();
@@ -106,17 +108,32 @@ export default function JournalScreen() {
     [id, goTo],
   );
 
+  // From the polaroid turned over to the quote's editor.
+  const editViewed = useCallback((quoteId: string) => {
+    setViewing(null);
+    setEditQuote(quoteId);
+  }, [setViewing, setEditQuote]);
+
   // Stable, so the pages' gestures are not rebuilt while one is in use.
-  const onMove = useCallback((item: JournalItem, placement: Placement) => setPlacement(id, item.id, placement), [id]);
+  // Dropped onto the page beside, the journal follows it there.
+  const onMove = useCallback(
+    (item: JournalItem, placement: Placement) => {
+      setPlacement(id, item.id, placement);
+      if (placement.page !== item.placement.page) goTo(placement.page);
+    },
+    [id, goTo],
+  );
   // A tap opens what the thing is for: a note or a quote straight in its
   // editor. Size, turn and place are the fingers' job on the page itself.
   const onTap = useCallback((item: JournalItem) => {
     tapFeedback();
     if (item.kind === 'note') setEditNote(item.id);
-    else if (item.kind === 'quote') setEditQuote(item.id);
-    else if (item.kind === 'postit') showToast(t().journal.postitFrom(item.from));
+    else if (item.kind === 'quote') {
+      if (item.photoUri) setViewing(item.id);
+      else setEditQuote(item.id);
+    }
     else setSelected(item);
-  }, []);
+  }, [setViewing, setEditQuote]);
 
   if (!book || !entry) {
     return (
@@ -176,6 +193,7 @@ export default function JournalScreen() {
   const pageMove = (item: JournalItem | undefined) =>
     item ? <PageMove page={item.placement.page} onMove={(page) => moveTo(item, page)} /> : null;
   const editingQuote = itemById(editQuote);
+  const viewed = itemById(viewing);
 
   const remove = async () => {
     if (!selected) return;
@@ -183,13 +201,7 @@ export default function JournalScreen() {
     const label = itemTitle(item);
     if (item.kind !== 'sticker' && !(await confirm(t().journal.deleteTitle(label), t().journal.deleteBody, t().common.delete))) return;
     setSelected(null);
-    if (item.id.endsWith('-photo')) {
-      // A quote's page photo: the quote stays, the photo goes.
-      const quote = entry.quotes.find((q) => `${q.id}-photo` === item.id);
-      if (quote) saveQuote(book.id, { id: quote.id, text: quote.text, page: quote.page, photoUri: undefined });
-    } else {
-      removeJournalItem(book.id, item.id);
-    }
+    removeJournalItem(book.id, item.id);
     showToast(t().journal.deleted(label));
   };
 
@@ -268,7 +280,7 @@ export default function JournalScreen() {
               onPress={() => stick(kind)}
               style={({ pressed }) => [styles.stickerTile, pressed && styles.pressed]}
             >
-              <Sticker kind={kind} size={kind === 'cried' || kind === 'favourite' ? 44 : 52} />
+              <Sticker kind={kind} size={isLabelSticker(kind) ? 44 : 52} />
             </Pressable>
           ))}
         </View>
@@ -290,12 +302,18 @@ export default function JournalScreen() {
         </View>
       </Sheet>
 
-      {/* Photos and stickers have nothing to write in: only where they sit, and taking them out. */}
-      <Sheet visible={!!selected} onClose={() => setSelected(null)} title={selected ? itemTitle(selected) : ''}>
+      {/* Photos and stickers have nothing to write in: only where they sit, and taking them out.
+          A friend's post-it is theirs: it can be moved, not taken out. */}
+      <Sheet
+        visible={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected ? itemTitle(selected) : ''}
+        subtitle={selected?.kind === 'postit' ? t().journal.postitFrom(selected.from) : undefined}
+      >
         {selected ? (
           <>
             {pageMove(selected)}
-            <Button variant="quiet" label={t().journal.removeFromJournal} onPress={remove} />
+            {selected.kind === 'postit' ? null : <Button variant="quiet" label={t().journal.removeFromJournal} onPress={remove} />}
           </>
         ) : null}
       </Sheet>
@@ -347,6 +365,15 @@ export default function JournalScreen() {
           ) : null
         }
       />
+
+      {viewed?.kind === 'quote' && viewed.photoUri ? (
+        <QuoteViewer
+          item={viewed}
+          book={book}
+          onClose={() => setViewing(null)}
+          onEdit={() => editViewed(viewed.id)}
+        />
+      ) : null}
     </View>
   );
 }

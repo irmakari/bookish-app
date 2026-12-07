@@ -30,13 +30,13 @@ import {
   yearInBooks,
 } from '@/data/readingLog';
 import { everyRating } from '@/data/stats';
-import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { ChallengesCard } from '@/features/challenges/ChallengesCard';
 import { ListsCard } from '@/features/lists/ListsCard';
 import { useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
+import { QuoteStrip } from '@/features/profile/QuoteStrip';
 import { useInbox } from '@/features/notifications/inboxStore';
 import { locale, t } from '@/i18n';
 import { WishlistCard } from '@/features/wishlist/WishlistCard';
@@ -68,7 +68,7 @@ export default function ProfileScreen() {
   const quotes = Object.entries(library.entries)
     .flatMap(([bookId, entry]) => entry.quotes.map((quote) => ({ ...quote, bookId })))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 3);
+    .slice(0, 12);
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -265,26 +265,7 @@ export default function ProfileScreen() {
                 <Button variant="secondary" label={t().profile.addQuote} onPress={() => router.push('/add/quote')} />
               </View>
             ) : (
-              quotes.map((quote) => {
-                const book = bookById(quote.bookId);
-                if (!book) return null;
-                return (
-                  <Pressable
-                    key={quote.id}
-                    accessibilityRole="button"
-                    onPress={() => router.push({ pathname: '/share/card', params: { bookId: book.id, template: 'quote', quoteId: quote.id } })}
-                    style={[styles.quote, { borderLeftColor: book.spine }]}
-                  >
-                    <Text variant="quote" numberOfLines={3}>
-                      “{quote.text}”
-                    </Text>
-                    <Text variant="caption" color="textSecondary">
-                      {book.title}
-                      {quote.page ? ` · ${t().common.page(quote.page)}` : ''}
-                    </Text>
-                  </Pressable>
-                );
-              })
+              <QuoteStrip quotes={quotes} />
             )}
           </Card>
         </>
@@ -513,11 +494,6 @@ const styles = themed(() => ({
   },
   noQuotes: {
     gap: spacing.md,
-  },
-  quote: {
-    gap: 4,
-    paddingLeft: spacing.md,
-    borderLeftWidth: 3,
   },
   wrapped: {
     padding: spacing.xl - 4,

@@ -48,6 +48,7 @@ import { PostItDeck } from '@/features/feed/PostItNote';
 import { type Entry, lastReadingDay, removeFromLibrary, setDates, setOwnCover, setRating, setRibbon, touch, useEntry } from '@/features/library/libraryStore';
 import { Ribbon, ribbonColour, ribbonColours } from '@/features/shelf/Ribbon';
 import { StatusSheet } from '@/features/library/StatusSheet';
+import { SpineSheet } from '@/features/book/SpineSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
 import { colors, radii, sizes, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
@@ -88,6 +89,7 @@ export default function BookScreen() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [editingDate, setEditingDate] = useState<'start' | 'finish' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [spineOpen, setSpineOpen] = useState(false);
   // The post-its inside the cover, lifted off the page to be read in full.
   // Which of them to show first; null while they stay on the page.
   const [readingNotes, setReadingNotes] = useState<number | null>(null);
@@ -442,6 +444,7 @@ export default function BookScreen() {
         />
         <PageSheet book={book} visible={pageOpen} onClose={() => setPageOpen(false)} onFinished={() => setFinishOpen(true)} />
         <FinishSheet book={book} visible={finishOpen} onClose={() => setFinishOpen(false)} />
+        <SpineSheet book={book} visible={spineOpen} onClose={() => setSpineOpen(false)} />
         <DateSheet
           visible={editingDate === 'start'}
           onClose={() => setEditingDate(null)}
@@ -493,6 +496,7 @@ export default function BookScreen() {
             <ListRow leading="edit" title={t().book.changeStatus} chevron={false} onPress={() => fromMenu(() => setStatusOpen(true))} />
             <ListRow leading="camera" title={t().book.takeCoverPhoto} chevron={false} onPress={() => fromMenu(() => changeCover(true))} />
             <ListRow leading="photo" title={t().book.pickCover} chevron={false} onPress={() => fromMenu(() => changeCover(false))} />
+            <ListRow leading="book" title={t().book.changeSpine} chevron={false} onPress={() => fromMenu(() => setSpineOpen(true))} />
             <ListRow
               leading="close"
               title={t().book.removeFromShelf}

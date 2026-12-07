@@ -27,7 +27,23 @@ export type Quote = { id: string; page: number; text: string; createdAt: string;
 // of the page's width and height, a tilt in degrees and a size.
 export type Placement = { page: number; x: number; y: number; rot: number; scale: number };
 export type Paper = 'cream' | 'lined' | 'grid' | 'kraft';
-export type StickerKind = 'star' | 'heart' | 'cried' | 'coffee' | 'tape' | 'favourite' | 'smile' | 'leaf';
+export type StickerKind =
+  | 'star'
+  | 'heart'
+  | 'cried'
+  | 'coffee'
+  | 'tape'
+  | 'favourite'
+  | 'smile'
+  | 'leaf'
+  | 'bookmark'
+  | 'moon'
+  | 'candle'
+  | 'glasses'
+  | 'flower'
+  | 'cat'
+  | 'spoiler'
+  | 'reread';
 export type Sticker = { id: string; kind: StickerKind; createdAt: string };
 export type Photo = { id: string; uri: string; caption?: string; createdAt: string };
 
@@ -183,9 +199,12 @@ function view(id: string, base: Book | undefined): Book | undefined {
   if (!book) return undefined;
   const entry = state.entries[id];
   if (!entry) return { ...book, status: 'none', page: undefined, rating: undefined, idleDays: 0 };
-  const own = entry.cover
-    ? { coverUri: entry.cover, ...(entry.spine ? { spine: entry.spine, ink: isDarkColor(entry.spine) ? '#F4EDE2' : '#2A1F1A' } : {}) }
-    : {};
+  // The reader's own cover photo, and the spine colour they gave their copy
+  // (or the one taken from that photo).
+  const own = {
+    ...(entry.cover ? { coverUri: entry.cover } : {}),
+    ...(entry.spine ? { spine: entry.spine, ink: isDarkColor(entry.spine) ? '#F4EDE2' : '#2A1F1A' } : {}),
+  };
   return { ...book, ...own, ...(entry.ribbon ? { ribbon: entry.ribbon } : {}), status: entry.status, page: entry.page, rating: entry.rating, idleDays: idleDays(entry) };
 }
 
@@ -239,7 +258,8 @@ function entryRow(userId: string, bookId: string, entry: Entry) {
     finished_at: entry.finishedAt ?? null,
     touched_at: entry.touchedAt ?? null,
     // Only sent when there is one, so saving never depends on these columns.
-    ...(entry.coverPath ? { cover_path: entry.coverPath, cover_spine: entry.spine ?? null } : {}),
+    ...(entry.coverPath ? { cover_path: entry.coverPath } : {}),
+    ...(entry.spine ? { cover_spine: entry.spine } : {}),
     ...(entry.ribbon ? { ribbon: entry.ribbon } : {}),
   };
 }
@@ -670,6 +690,16 @@ export function setRibbon(id: string, colour: string) {
   update(id, (entry) => ({ ...entry, ribbon: colour }));
 }
 
+// The colour the reader gives their copy's spine, for them alone.
+export function setSpine(id: string, colour: string) {
+  update(id, (entry) => ({ ...entry, spine: colour }));
+}
+
+// The spine colour the book came with, before the reader changed it.
+export function originalSpine(id: string): string | undefined {
+  return (baseBook(id) ?? state.custom[id] ?? known[id])?.spine;
+}
+
 // The reader's own photo of their copy's cover, for them alone. Shown at
 // once; uploaded in the background and kept with their shelf entry.
 export function setOwnCover(id: string, photo: { uri: string; spine: string }) {
@@ -896,9 +926,9 @@ async function fetchLibrary(userId: string): Promise<State> {
         ? {
             cover: supabase.storage.from('covers').getPublicUrl(row.cover_path).data.publicUrl,
             coverPath: row.cover_path,
-            spine: row.cover_spine ?? undefined,
           }
         : {}),
+      spine: row.cover_spine ?? undefined,
       notes: [],
       quotes: [],
       stickers: [],

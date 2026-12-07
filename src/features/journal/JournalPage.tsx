@@ -17,6 +17,8 @@ import { t } from '@/i18n';
 // Pages are designed 300 units wide; everything scales from that, so the
 // same page draws as a small preview or full screen.
 const BASE = 300;
+// How near a page's side a thing is let go to go onto the page beside.
+const EDGE = 0.06;
 
 type JournalPageProps = {
   book: Book;
@@ -150,6 +152,18 @@ function EditableItem({
 
   const gesture = useMemo(() => {
     const save = (dx: number, dy: number, scale: number, turn: number) => {
+      // Let go at the page's side, it goes onto the page beside, near the
+      // side it came in from.
+      const side = leavingTo(placement, placement.x + dx / width);
+      if (side) {
+        onMove(item, {
+          ...placement,
+          page: placement.page + side,
+          x: side < 0 ? 0.72 : 0.28,
+          y: Math.min(0.86, Math.max(0.12, placement.y + dy / height)),
+        });
+        return;
+      }
       onMove(item, {
         page: placement.page,
         // Kept far enough from the edges that nothing hangs off the page.
@@ -228,16 +242,22 @@ function EditableItem({
     pinch.set(1);
     twist.set(0);
   }, [key, tx, ty, pinch, twist]);
-  const style = useAnimatedStyle(() => ({
-    zIndex: lifted.value ? 20 : 1,
-    transform: [
-      { translateX: tx.value },
-      { translateY: ty.value },
-      { rotate: `${placement.rot + twist.value}deg` },
-      { scale: placement.scale * pinch.value * (1 + lifted.value * 0.06) },
-    ],
-    shadowOpacity: lifted.value ? 0.3 : 0,
-  }));
+  const style = useAnimatedStyle(() => {
+    // Held over the page's side, it shrinks a little and fades: let go,
+    // and it goes onto the page beside.
+    const leaving = lifted.value && leavingTo(placement, placement.x + tx.value / width) ? 1 : 0;
+    return {
+      zIndex: lifted.value ? 20 : 1,
+      opacity: 1 - leaving * 0.4,
+      transform: [
+        { translateX: tx.value },
+        { translateY: ty.value },
+        { rotate: `${placement.rot + twist.value}deg` },
+        { scale: placement.scale * pinch.value * (1 + lifted.value * 0.06 - leaving * 0.18) },
+      ],
+      shadowOpacity: lifted.value ? 0.3 : 0,
+    };
+  });
 
   // Pinching and turning need two fingers; with a screen reader the same
   // changes are actions on the thing itself.
@@ -276,6 +296,16 @@ function EditableItem({
   );
 }
 
+// Which page beside a thing dragged to `x` (a share of the page's width)
+// would go onto: -1 the one before, 1 the next, 0 none. There is none
+// before the first.
+function leavingTo(placement: Placement, x: number): number {
+  'worklet';
+  if (x < EDGE && placement.page > 0) return -1;
+  if (x > 1 - EDGE) return 1;
+  return 0;
+}
+
 // What a screen reader says for a thing on the page.
 function itemLabel(item: JournalItem): string {
   switch (item.kind) {
@@ -311,6 +341,19 @@ export function ItemView({ item, book, u }: { item: JournalItem; book: Book; u: 
         </View>
       );
     case 'quote':
+      if (item.photoUri) {
+        return (
+          <View style={[styles.polaroid, { width: 120 * u, padding: 7 * u, paddingBottom: 8 * u }]}>
+            <Image source={{ uri: item.photoUri }} style={{ width: 106 * u, height: 106 * u, backgroundColor: '#ddd' }} contentFit="cover" />
+            <Text style={[styles.polaroidQuote, { fontSize: 13 * u, lineHeight: 16 * u, marginTop: 5 * u }]} numberOfLines={2}>
+              “{item.text}”
+            </Text>
+            {item.page ? (
+              <Text style={[styles.polaroidPage, { fontSize: 11 * u, lineHeight: 13 * u }]}>{t().common.page(item.page)}</Text>
+            ) : null}
+          </View>
+        );
+      }
       return (
         <View style={[styles.quote, { width: 156 * u, padding: 12 * u, backgroundColor: book.spine }]}>
           <Text style={[styles.quoteText, { color: book.ink, fontSize: 12.5 * u, lineHeight: 17 * u }]} numberOfLines={8}>
@@ -476,6 +519,20 @@ const styles = StyleSheet.create({
   caption: {
     fontFamily: fonts.hand,
     color: '#2B302D',
+  },
+  polaroidQuote: {
+    alignSelf: 'stretch',
+    fontFamily: fonts.hand,
+    color: '#2B302D',
+    paddingLeft: 2,
+    paddingRight: 5,
+  },
+  polaroidPage: {
+    alignSelf: 'stretch',
+    fontFamily: fonts.handStrong,
+    color: '#8A908B',
+    textAlign: 'right',
+    paddingHorizontal: 2,
   },
   postit: {
     backgroundColor: '#F7DC7C',

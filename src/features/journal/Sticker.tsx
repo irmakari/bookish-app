@@ -5,21 +5,51 @@ import type { StickerKind } from '@/features/library/libraryStore';
 import { localized, t } from '@/i18n';
 import { fonts } from '@/theme';
 
-export const stickerKinds: StickerKind[] = ['star', 'heart', 'cried', 'favourite', 'coffee', 'smile', 'tape', 'leaf'];
+export const stickerKinds: StickerKind[] = [
+  'star',
+  'heart',
+  'cried',
+  'favourite',
+  'spoiler',
+  'reread',
+  'bookmark',
+  'moon',
+  'candle',
+  'glasses',
+  'flower',
+  'cat',
+  'coffee',
+  'smile',
+  'tape',
+  'leaf',
+];
+
+// Stickers that are words on a pill, and the pill's colour.
+type LabelKind = 'cried' | 'favourite' | 'spoiler' | 'reread';
+const labels: Partial<Record<StickerKind, string>> = {
+  cried: '#A9D3E8',
+  favourite: '#F4B6C2',
+  spoiler: '#F7C873',
+  reread: '#BFE0C2',
+};
+
+export function isLabelSticker(kind: StickerKind): boolean {
+  return kind in labels;
+}
 
 export const stickerLabel: Record<StickerKind, string> = localized((strings) => strings.journal.stickers);
 
 // Small things to stick on a journal page, drawn on a 100×100 grid.
 export function Sticker({ kind, size = 100 }: { kind: StickerKind; size?: number }) {
-  if (kind === 'cried' || kind === 'favourite') {
-    const cried = kind === 'cried';
+  const pill = labels[kind];
+  if (pill) {
     return (
       <View
         style={{
           width: size * 1.5,
           height: size * 0.62,
           borderRadius: size * 0.31,
-          backgroundColor: cried ? '#A9D3E8' : '#F4B6C2',
+          backgroundColor: pill,
           borderWidth: size * 0.04,
           borderColor: '#FFFFFF',
           alignItems: 'center',
@@ -31,7 +61,7 @@ export function Sticker({ kind, size = 100 }: { kind: StickerKind; size?: number
         }}
       >
         <Text style={{ fontFamily: fonts.handStrong, fontSize: size * 0.26, color: '#2A1F1A' }}>
-          {cried ? t().journal.cried : t().journal.favourite}
+          {t().journal.stickerWords[kind as LabelKind]}
         </Text>
       </View>
     );
@@ -76,6 +106,80 @@ export function Sticker({ kind, size = 100 }: { kind: StickerKind; size?: number
           {[10, 26, 42, 58, 74, 90].map((x) => (
             <Rect key={x} x={x} y={4} width={6} height={28} fill="#FFFFFF" opacity={0.55} />
           ))}
+        </G>
+      ) : null}
+      {kind === 'bookmark' ? (
+        // A ribbon bookmark with a notched end.
+        <G>
+          <Path d="M28 4 H72 V96 L50 78 L28 96 Z" fill="#FFFFFF" />
+          <Path d="M34 10 H66 V84 L50 71 L34 84 Z" fill="#B5485D" />
+          <Path d="M40 18 H60" stroke="#F4D7DD" strokeWidth={3} strokeLinecap="round" />
+        </G>
+      ) : null}
+      {kind === 'moon' ? (
+        // A crescent moon, for reading late.
+        <G>
+          <Path d="M60 10 A42 42 0 1 0 60 90 A44 44 0 0 1 60 10 Z" fill="#F2D27A" stroke="#FFFFFF" strokeWidth={7} strokeLinejoin="round" />
+          <Circle cx={80} cy={26} r={4} fill="#F2D27A" stroke="#FFFFFF" strokeWidth={2} />
+          <Circle cx={88} cy={52} r={3} fill="#F2D27A" stroke="#FFFFFF" strokeWidth={2} />
+        </G>
+      ) : null}
+      {kind === 'candle' ? (
+        <G>
+          <Path d="M50 6 C 62 20, 64 32, 50 40 C 36 32, 38 20, 50 6Z" fill="#FFFFFF" />
+          <Path d="M50 12 C 58 22, 59 30, 50 36 C 41 30, 42 22, 50 12Z" fill="#F29A38" />
+          <Path d="M50 22 C 54 27, 54 31, 50 34 C 46 31, 46 27, 50 22Z" fill="#FFE29A" />
+          <Rect x={33} y={40} width={34} height={56} rx={5} fill="#FFFFFF" />
+          <Rect x={38} y={44} width={24} height={48} rx={3} fill="#F3E3C3" />
+          <Path d="M50 36 V44" stroke="#3B2A20" strokeWidth={2.5} />
+          <Path d="M42 52 C 42 58, 46 58, 46 64" stroke="#E6D0A6" strokeWidth={3} fill="none" strokeLinecap="round" />
+        </G>
+      ) : null}
+      {kind === 'glasses' ? (
+        // Reading glasses: a white edge first, then the frames.
+        <G>
+          <Circle cx={29} cy={56} r={19} fill="#FFFFFF" />
+          <Circle cx={71} cy={56} r={19} fill="#FFFFFF" />
+          <Path d="M44 50 Q 50 44 56 50" stroke="#FFFFFF" strokeWidth={11} fill="none" strokeLinecap="round" />
+          <Circle cx={29} cy={56} r={14} fill="#CFE6F2" opacity={0.7} stroke="#2B2B2B" strokeWidth={5} />
+          <Circle cx={71} cy={56} r={14} fill="#CFE6F2" opacity={0.7} stroke="#2B2B2B" strokeWidth={5} />
+          <Path d="M43 51 Q 50 45 57 51" stroke="#2B2B2B" strokeWidth={5} fill="none" strokeLinecap="round" />
+          <Path d="M15 50 L5 38 M85 50 L95 38" stroke="#2B2B2B" strokeWidth={5} strokeLinecap="round" />
+          <Path d="M22 50 Q 26 46 30 48" stroke="#FFFFFF" strokeWidth={3} fill="none" strokeLinecap="round" />
+        </G>
+      ) : null}
+      {kind === 'flower' ? (
+        // A flower pressed between pages.
+        <G>
+          <Path d="M50 52 Q 46 74 54 96" stroke="#FFFFFF" strokeWidth={9} fill="none" strokeLinecap="round" />
+          <Path d="M50 52 Q 46 74 54 96" stroke="#6A9A5B" strokeWidth={4} fill="none" strokeLinecap="round" />
+          <Path d="M50 78 Q 64 70 70 76 Q 62 84 50 78Z" fill="#6A9A5B" stroke="#FFFFFF" strokeWidth={3} />
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <Ellipse
+              key={angle}
+              cx={50}
+              cy={22}
+              rx={11}
+              ry={17}
+              fill="#E99BB0"
+              stroke="#FFFFFF"
+              strokeWidth={4}
+              transform={`rotate(${angle} 50 38)`}
+            />
+          ))}
+          <Circle cx={50} cy={38} r={8} fill="#F2C14E" stroke="#FFFFFF" strokeWidth={3} />
+        </G>
+      ) : null}
+      {kind === 'cat' ? (
+        // A cat's face, the reading companion.
+        <G>
+          <Path d="M14 30 L22 6 L40 24 Q 50 21 60 24 L78 6 L86 30 Q 94 46 90 62 Q 84 92 50 92 Q 16 92 10 62 Q 6 46 14 30Z" fill="#E6A15A" stroke="#FFFFFF" strokeWidth={7} strokeLinejoin="round" />
+          <Path d="M24 14 L28 28 L36 24Z M76 14 L72 28 L64 24Z" fill="#F4C9A3" />
+          <Ellipse cx={36} cy={54} rx={5} ry={7} fill="#2B2B2B" />
+          <Ellipse cx={64} cy={54} rx={5} ry={7} fill="#2B2B2B" />
+          <Path d="M46 66 H54 L50 71Z" fill="#B5485D" />
+          <Path d="M50 71 Q 46 77 41 75 M50 71 Q 54 77 59 75" stroke="#3B2A20" strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <Path d="M30 68 L12 66 M30 73 L14 77 M70 68 L88 66 M70 73 L86 77" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />
         </G>
       ) : null}
       {kind === 'leaf' ? (

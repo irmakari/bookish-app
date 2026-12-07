@@ -7,6 +7,7 @@ import { BackButton, Button, Chip, Icon, ListGroup, ListRow, PageHeader, Screen,
 import { type Book, type BookFormat, catalogue, statusLabel } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { cropCoverPhoto } from '@/features/book/coverCrop';
+import { spineColours } from '@/features/book/spineColours';
 import { dayLabel, FinishDateChoice } from '@/features/library/DayPicker';
 import { addCustomBook, type Entry, myBooks, newId, setOwnCover, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { BookSpine } from '@/features/shelf/BookSpine';
@@ -18,7 +19,7 @@ import { finishFlow, useConfirmLeave } from '@/lib/navigation';
 import { colors, isDarkColor, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
-const spines = ['#8E2F2A', '#2E4A3B', '#1F2A36', '#C8A15A', '#5E8C8A', '#B5485D', '#3A2E4F', '#D9822B', '#E8E4DA', '#7D5A3C'];
+const spines = spineColours;
 const formats: BookFormat[] = ['pocket', 'standard', 'tall'];
 const statuses: Entry['status'][] = ['tbr', 'reading', 'read', 'dnf'];
 

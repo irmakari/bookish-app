@@ -6,7 +6,7 @@ import { localized } from '@/i18n';
 // Everything a book's journal shows, as one list of things on pages.
 export type JournalItem =
   | { id: string; kind: 'note'; text: string; page: number; createdAt: string; shared?: boolean; placement: Placement }
-  | { id: string; kind: 'quote'; text: string; page: number; createdAt: string; placement: Placement }
+  | { id: string; kind: 'quote'; text: string; page: number; createdAt: string; photoUri?: string; placement: Placement }
   | { id: string; kind: 'photo'; uri: string; caption?: string; createdAt: string; placement: Placement }
   | { id: string; kind: 'sticker'; sticker: StickerKind; createdAt: string; placement: Placement }
   | { id: string; kind: 'postit'; text: string; from: string; createdAt: string; placement: Placement };
@@ -32,13 +32,8 @@ export function buildJournal(book: Book, entry: Entry | undefined): Journal {
   if (!entry) return { paper: 'cream', pages: [[]] };
   const raw: Unplaced[] = [
     ...entry.notes.map((n) => ({ id: n.id, kind: 'note' as const, text: n.text, page: n.page, createdAt: n.createdAt, shared: n.shared })),
-    ...entry.quotes.flatMap((q) => {
-      const quote = { id: q.id, kind: 'quote' as const, text: q.text, page: q.page, createdAt: q.createdAt };
-      // A quote's page photo goes in beside it, as a polaroid.
-      return q.photoUri
-        ? [quote, { id: `${q.id}-photo`, kind: 'photo' as const, uri: q.photoUri, caption: q.page ? `s. ${q.page}` : undefined, createdAt: q.createdAt }]
-        : [quote];
-    }),
+    // A quote with a photo of its page is one polaroid, the words under the photo.
+    ...entry.quotes.map((q) => ({ id: q.id, kind: 'quote' as const, text: q.text, page: q.page, createdAt: q.createdAt, photoUri: q.photoUri })),
     ...(entry.photos ?? []).map((p) => ({ id: p.id, kind: 'photo' as const, uri: p.uri, caption: p.caption, createdAt: p.createdAt })),
     ...(entry.stickers ?? []).map((s) => ({ id: s.id, kind: 'sticker' as const, sticker: s.kind, createdAt: s.createdAt })),
     ...postitsOnBook(book.id).map((p) => ({
