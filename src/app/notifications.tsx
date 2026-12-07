@@ -15,6 +15,7 @@ const ICONS: Record<NotificationKind, IconName> = {
   joined: 'flag',
   postit: 'pin',
   note: 'bookmark',
+  reply: 'comment',
 };
 
 // What friends did, newest first: the ones that came since the last visit

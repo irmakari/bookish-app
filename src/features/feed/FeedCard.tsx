@@ -5,6 +5,7 @@ import { Pressable, Text as RNText, View } from 'react-native';
 import { Avatar, confirm, Icon, ListGroup, ListRow, Sheet, showToast, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import type { FeedItem, Friend } from '@/data/feed';
+import { inkFor } from '@/features/book/spineColours';
 import { BookCover } from '@/features/book/BookCover';
 import type { Planner } from '@/data/planner';
 import { PlannerSpread } from '@/features/planner/PlannerViews';
@@ -22,14 +23,14 @@ const openedSeals = new Set<string>();
 
 const openBook = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 const openPost = (item: FeedItem) => router.push({ pathname: '/post/[id]', params: { id: item.id } });
-const visit = (friend: Friend) =>
+export const visit = (friend: Friend) =>
   isMe(friend.id) ? router.navigate('/profile') : router.push({ pathname: '/friend/[id]', params: { id: friend.id } });
 
 // On its own page a post is the main thing on screen, so it reads larger.
 const scale = (detail: boolean) =>
   detail
     ? ({ cover: 88, coverSmall: 64, meta: 'body', title: styles.bookTitleBig, text: styles.textBig } as const)
-    : ({ cover: 64, coverSmall: 48, meta: 'small', title: undefined, text: undefined } as const);
+    : ({ cover: 64, coverSmall: 48, meta: 'small', title: undefined, text: styles.textFeed } as const);
 
 export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: boolean }) {
   const size = scale(detail);
@@ -37,19 +38,20 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
   // A quote or a note from further on in a book the reader is reading stays
   // closed until they open it (the same rule as the club chat).
   // Once opened it stays open, in the feed and on the post's own page.
+  // A review its writer marked as a spoiler stays closed the same way for
+  // anyone who has not finished the book.
   const [opened, setOpened] = useState(() => openedSeals.has(item.id));
-  const sealed =
-    !opened &&
-    !isMine(item) &&
-    (item.kind === 'quote' || item.kind === 'update') &&
-    isAhead(item.page, library.entries[item.book.id]);
-  const seal = sealed && 'page' in item ? <Sealed
-        page={item.page}
-        onOpen={() => {
-          openedSeals.add(item.id);
-          setOpened(true);
-        }}
-      /> : null;
+  const open = () => {
+    openedSeals.add(item.id);
+    setOpened(true);
+  };
+  const closed = !opened && !isMine(item);
+  const seal =
+    closed && (item.kind === 'quote' || item.kind === 'update') && isAhead(item.page, library.entries[item.book.id]) ? (
+      <Sealed line={sealedLine(item.page)} label={t().post.sealedA11y(item.page)} onOpen={open} />
+    ) : closed && item.kind === 'finished' && item.spoiler && library.entries[item.book.id]?.status !== 'read' ? (
+      <Sealed line={t().post.spoilerLine} label={t().post.spoilerA11y} onOpen={open} />
+    ) : null;
   // The reader's own posts are told to them: "Sen · bir alıntı paylaştın".
   const said = isMine(item) ? t().post.mine : t().post;
   switch (item.kind) {
@@ -68,32 +70,50 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
               <Stars rating={item.rating} />
             </View>
           </Pressable>
-          {item.review ? <Text style={size.text}>{item.review}</Text> : null}
+          {item.review ? (seal ?? <Text style={size.text}>{item.review}</Text>) : null}
           <Actions item={item} book={item.book} detail={detail} />
         </Shell>
       );
 
-    case 'quote':
+    case 'quote': {
+      // The colour its writer picked, or the book's own.
+      const card = item.color ?? item.book.spine;
+      const ink = item.color ? inkFor(item.color) : item.book.ink;
       return (
         <Shell item={item} action={said.sharedQuote} detail={detail}>
           {seal ?? (
             <Pressable
               accessibilityRole="button"
               onPress={() => openBook(item.book)}
-              style={[styles.quote, { backgroundColor: item.book.spine }]}
+              style={[styles.quote, { backgroundColor: card }]}
             >
-              <RNText style={[styles.quoteMark, { color: item.book.ink }]}>“</RNText>
-              <Text variant="quote" style={[detail && styles.quoteBig, { color: item.book.ink }]}>
+              <RNText style={[styles.quoteMark, { color: ink }]}>“</RNText>
+              <Text variant="quote" style={[detail && styles.quoteBig, { color: ink }]}>
                 {item.quote}
               </Text>
               <View style={styles.quoteFoot}>
-                <View style={[styles.quoteRule, { backgroundColor: item.book.ink }]} />
-                <Text variant={detail ? 'small' : 'label'} style={{ color: item.book.ink, opacity: 0.9 }}>
-                  {item.page ? `${item.book.title} · ${t().common.page(item.page)}` : item.book.title}
+                <View style={[styles.quoteRule, { backgroundColor: ink }]} />
+                <Text variant="bookTitleSmall" style={[styles.quoteBook, detail && styles.quoteBookBig, { color: ink }]}>
+                  {item.book.title}
+                  {item.page ? (
+                    <Text variant={detail ? 'small' : 'label'} style={{ color: ink }}>
+                      {`  ·  ${t().common.page(item.page)}`}
+                    </Text>
+                  ) : null}
                 </Text>
               </View>
             </Pressable>
           )}
+          <Actions item={item} book={item.book} detail={detail} />
+        </Shell>
+      );
+    }
+
+    case 'thought':
+      return (
+        <Shell item={item} action={said.sharedThought} detail={detail}>
+          <Text style={size.text}>{item.text}</Text>
+          {item.book ? <BookLine book={item.book} /> : null}
           <Actions item={item} book={item.book} detail={detail} />
         </Shell>
       );
@@ -170,13 +190,13 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
           <View style={styles.postBody}>
             <View style={styles.headRow}>
               <Pressable onPress={() => visit(item.friend)} style={styles.headText}>
-                <Text variant="label" numberOfLines={1}>
+                <Text variant="bodyStrong" style={styles.nameFeed} numberOfLines={1}>
                   {item.friend.name}{' '}
-                  <Text variant="label" color="textMuted">
+                  <Text variant="small" color="textMuted">
                     · {item.when}
                   </Text>
                 </Text>
-                <Text variant="small" color="textSecondary">
+                <Text variant="small" color="textSecondary" style={styles.actionFeed}>
                   {t().post.leftPostit}
                 </Text>
               </Pressable>
@@ -252,18 +272,39 @@ function PostItMenu({ id, friend }: { id: string; friend: Friend }) {
 }
 
 // A quote or note from further on than the reader, closed until tapped.
-function Sealed({ page, onOpen }: { page: number; onOpen: () => void }) {
+// The book a thought is about, small, under its words.
+function BookLine({ book }: { book: Book }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t().post.sealedA11y(page)}
+      onPress={() => openBook(book)}
+      style={({ pressed }) => [styles.bookLine, pressed && styles.pressed]}
+    >
+      <BookCover book={book} width={28} />
+      <View style={styles.bookText}>
+        <Text variant="bookTitleSmall" numberOfLines={1} style={styles.bookLineTitle}>
+          {book.title}
+        </Text>
+        <Text variant="small" color="textSecondary" numberOfLines={1}>
+          {book.author}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Sealed({ line, label, onOpen }: { line: string; label: string; onOpen: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onOpen}
       style={({ pressed }) => [styles.sealed, pressed && styles.sealedPressed]}
     >
       <View style={styles.sealedLine}>
         <Icon name="lock" size={14} color="textMuted" />
         <Text variant="small" color="textSecondary">
-          {sealedLine(page)}
+          {line}
         </Text>
       </View>
       <Text variant="caption" color="accent">
@@ -327,18 +368,18 @@ function Shell({
           {detail ? avatar : null}
           <View style={styles.headText}>
             <Pressable onPress={() => visit(friend)} style={styles.name}>
-              <Text variant={detail ? 'subheading' : 'label'} numberOfLines={1}>
+              <Text variant={detail ? 'subheading' : 'bodyStrong'} style={detail ? undefined : styles.nameFeed} numberOfLines={1}>
                 {mine ? t().common.you : friend.name}{' '}
-                <Text variant={detail ? 'small' : 'label'} color="textMuted">
+                <Text variant="small" color="textMuted">
                   @{friend.handle} · {item.when}
                   {'edited' in item && item.edited ? ` · ${t().post.edited}` : ''}
                 </Text>
               </Text>
             </Pressable>
-            <Text variant={detail ? 'body' : 'small'} color="textSecondary">
+            <Text variant={detail ? 'body' : 'small'} color="textSecondary" style={detail ? undefined : styles.actionFeed}>
               {action}
               {reading ? (
-                <Text variant={detail ? 'body' : 'small'} color="accent">
+                <Text variant={detail ? 'body' : 'small'} color="accent" style={detail ? undefined : styles.actionFeed}>
                   {mine ? t().post.readingNowMine : t().post.readingNow}
                 </Text>
               ) : null}
@@ -445,7 +486,7 @@ function Shell({
 function useReadingNow(item: FeedItem): boolean {
   const feedState = useFeedState();
   const library = useLibrary();
-  if (!('book' in item)) return false;
+  if (!('book' in item) || !item.book) return false;
   if (isMine(item)) return library.entries[item.book.id]?.status === 'reading';
   return isReading(item.friend.id, item.book.id, feedState);
 }
@@ -487,7 +528,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
         hitSlop={8}
       >
         <Icon name="heart" size={detail ? 24 : 20} filled={liked} color={liked ? 'danger' : 'textSecondary'} />
-        <Text variant={detail ? 'bodyStrong' : 'label'} color="textSecondary">
+        <Text variant={detail ? 'bodyStrong' : 'small'} color="textSecondary">
           {baseLikes + (liked ? 1 : 0)}
         </Text>
       </Pressable>
@@ -499,7 +540,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
         hitSlop={8}
       >
         <Icon name="comment" size={detail ? 24 : 20} color="textSecondary" />
-        <Text variant={detail ? 'bodyStrong' : 'label'} color="textSecondary">
+        <Text variant={detail ? 'bodyStrong' : 'small'} color="textSecondary">
           {comments}
         </Text>
       </Pressable>
@@ -526,7 +567,7 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
             color={owned ? 'accent' : 'textSecondary'}
             filled={false}
           />
-          <Text variant={detail ? 'bodyStrong' : 'label'} color={owned ? 'accent' : 'textSecondary'}>
+          <Text variant={detail ? 'bodyStrong' : 'small'} color={owned ? 'accent' : 'textSecondary'}>
             {owned ? t().post.onShelf : t().post.addToShelf}
           </Text>
         </Pressable>
@@ -736,6 +777,43 @@ const styles = themed(() => ({
     width: 18,
     height: 1,
     opacity: 0.7,
+  },
+  // The book's name in the serif it has everywhere else, the page beside it.
+  quoteBook: {
+    flexShrink: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    opacity: 0.95,
+  },
+  quoteBookBig: {
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  // In the feed, a size up from the app's small text, to read at a glance.
+  nameFeed: {
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  actionFeed: {
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  bookLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.control,
+    backgroundColor: colors.surface,
+  },
+  bookLineTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  textFeed: {
+    fontSize: 17,
+    lineHeight: 25,
   },
   actions: {
     flexDirection: 'row',

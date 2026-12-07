@@ -1,12 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BackButton, confirm, EmptyState, Icon, ListGroup, ListRow, SectionHeader, Sheet, showToast, Text } from '@/components/ui';
 import type { Comment } from '@/data/feed';
-import { FeedCard } from '@/features/feed/FeedCard';
-import { addComment, deleteComment, editComment, findPost, isMe, isMine, useFeedState } from '@/features/feed/feedStore';
+import { FeedCard, visit } from '@/features/feed/FeedCard';
+import {
+  addComment,
+  deleteComment,
+  editComment,
+  fetchPost,
+  findPost,
+  isMe,
+  isMine,
+  toggleCommentLike,
+  useFeedState,
+} from '@/features/feed/feedStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
@@ -30,8 +40,39 @@ export default function PostScreen() {
   const [editNext, setEditNext] = useState<Comment | null>(null);
   // The reader's comment being changed in the field below.
   const [editing, setEditing] = useState<Comment | null>(null);
+  // The comment being answered: answers go under a comment, never under an
+  // answer, so answering an answer answers its comment.
+  const [replying, setReplying] = useState<Comment | null>(null);
   const post = findPost(state, id);
   const comments = state.comments[id] ?? [];
+  // Read again on opening, for the latest comments; a post the feed has not
+  // read (from a notification) is looked for before it is called gone.
+  const [looked, setLooked] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetchPost(id).finally(() => {
+      if (live) setLooked(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  // Comments in order, each followed by its answers. An answer whose comment
+  // is out of sight stands on its own.
+  const known = new Set(comments.map((c) => c.id));
+  const top = comments.filter((c) => !c.parentId || !known.has(c.parentId));
+  const answers = (comment: Comment) => comments.filter((c) => c.parentId === comment.id);
+
+  if (!post && !looked) {
+    return (
+      <View style={[styles.root, { paddingTop: insets.top + spacing.lg }]}>
+        <View style={styles.gone}>
+          <BackButton />
+          <ActivityIndicator color={colors.textMuted} />
+        </View>
+      </View>
+    );
+  }
 
   if (!post) {
     return (
@@ -51,6 +92,7 @@ export default function PostScreen() {
   const postMine = isMine(post);
 
   const startEdit = (comment: Comment) => {
+    setReplying(null);
     setEditing(comment);
     fill(comment.text);
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -58,6 +100,19 @@ export default function PostScreen() {
   const stopEdit = () => {
     setEditing(null);
     fill('');
+    inputRef.current?.blur();
+  };
+  const startReply = (comment: Comment) => {
+    const parent = comment.parentId ? comments.find((c) => c.id === comment.parentId) : undefined;
+    if (editing) {
+      setEditing(null);
+      fill('');
+    }
+    setReplying(parent ?? comment);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+  const stopReply = () => {
+    setReplying(null);
     inputRef.current?.blur();
   };
   const askDelete = async (comment: Comment) => {
@@ -80,10 +135,33 @@ export default function PostScreen() {
       inputRef.current?.blur();
       return;
     }
+    if (replying) {
+      addComment(post.id, clean, replying.id);
+      setReplying(null);
+      inputRef.current?.blur();
+      return;
+    }
     addComment(post.id, clean);
     // Show the comment just sent, at the end of the list.
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
   };
+
+  const row = (comment: Comment, answer: boolean) => (
+    <CommentRow
+      key={comment.id}
+      comment={comment}
+      answer={answer}
+      editing={editing?.id === comment.id}
+      onMenu={() => setMenuFor(comment)}
+      onLike={() => {
+        tapFeedback();
+        toggleCommentLike(post.id, comment.id);
+      }}
+      onReply={() => startReply(comment)}
+      onEdit={() => startEdit(comment)}
+      onDelete={() => void askDelete(comment)}
+    />
+  );
 
   return (
     <KeyboardAvoidingView
@@ -103,44 +181,12 @@ export default function PostScreen() {
         {comments.length === 0 ? (
           <Text color="textSecondary">{t().comments.first}</Text>
         ) : (
-          comments.map((comment) => {
-            const mine = isMe(comment.friend.id);
-            return (
-              <Pressable
-                key={comment.id}
-                accessibilityRole="button"
-                accessibilityHint={mine ? t().comments.holdForOptions : t().comments.holdToReport}
-                onLongPress={() => setMenuFor(comment)}
-                style={styles.comment}
-              >
-                <Avatar uri={comment.friend.avatarUri} name={comment.friend.name} size={32} />
-                <View style={styles.commentBody}>
-                  <View style={styles.commentHead}>
-                    <Text variant="label">{mine ? t().common.you : comment.friend.name}</Text>
-                    <Text variant="caption" color="textMuted">
-                      {comment.when}
-                      {comment.edited ? ` · ${t().comments.edited}` : ''}
-                    </Text>
-                  </View>
-                  <Text>{comment.text}</Text>
-                  {mine ? (
-                    <View style={styles.commentActions}>
-                      <Pressable accessibilityRole="button" onPress={() => startEdit(comment)} hitSlop={6}>
-                        <Text variant="caption" color={editing?.id === comment.id ? 'accent' : 'textMuted'}>
-                          {t().comments.edit}
-                        </Text>
-                      </Pressable>
-                      <Pressable accessibilityRole="button" onPress={() => void askDelete(comment)} hitSlop={6}>
-                        <Text variant="caption" color="textMuted">
-                          {t().common.delete}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })
+          top.map((comment) => (
+            <View key={comment.id} style={styles.thread}>
+              {row(comment, false)}
+              {answers(comment).map((answer) => row(answer, true))}
+            </View>
+          ))
         )}
       </ScrollView>
 
@@ -220,6 +266,19 @@ export default function PostScreen() {
       </Sheet>
       <SafetySheet target={reporting} onClose={() => setReporting(null)} />
 
+      {replying && !editing ? (
+        <View style={styles.editBar}>
+          <Icon name="comment" size={16} color="textSecondary" />
+          <Text variant="small" color="textSecondary" style={styles.editLabel} numberOfLines={1}>
+            {t().comments.replyingTo(isMe(replying.friend.id) ? t().common.you : replying.friend.name)}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={stopReply} hitSlop={spacing.sm}>
+            <Text variant="label" color="accent">
+              {t().comments.cancelEdit}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       {editing ? (
         <View style={styles.editBar}>
           <Icon name="edit" size={16} color="textSecondary" />
@@ -234,12 +293,12 @@ export default function PostScreen() {
         </View>
       ) : null}
       {/* On the keyboard the home indicator's room is not needed. */}
-      <View style={[styles.composer, editing && styles.composerJoined, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
+      <View style={[styles.composer, (editing || replying) && styles.composerJoined, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
         <TextInput
           ref={inputRef}
           value={text}
           onChangeText={onChangeText}
-          placeholder={t().comments.placeholder}
+          placeholder={replying && !editing ? t().comments.replyPlaceholder : t().comments.placeholder}
           placeholderTextColor={colors.placeholder}
           style={styles.input}
           multiline
@@ -260,6 +319,95 @@ export default function PostScreen() {
         </Pressable>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+// One comment, or an answer set in under its comment: who, when, the words,
+// and a heart, "Yanıtla", and for the reader's own, edit and delete. Held
+// down, the menu.
+function CommentRow({
+  comment,
+  answer,
+  editing,
+  onMenu,
+  onLike,
+  onReply,
+  onEdit,
+  onDelete,
+}: {
+  comment: Comment;
+  answer: boolean;
+  editing: boolean;
+  onMenu: () => void;
+  onLike: () => void;
+  onReply: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const mine = isMe(comment.friend.id);
+  const likes = comment.likes + (comment.liked ? 1 : 0);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={mine ? t().comments.holdForOptions : t().comments.holdToReport}
+      onLongPress={onMenu}
+      style={[styles.comment, answer && styles.answer]}
+    >
+      <Pressable accessibilityRole="link" accessibilityLabel={comment.friend.name} onPress={() => visit(comment.friend)} hitSlop={4}>
+        <Avatar uri={comment.friend.avatarUri} name={comment.friend.name} size={answer ? 26 : 32} />
+      </Pressable>
+      <View style={styles.commentBody}>
+        <View style={styles.commentHead}>
+          <Pressable accessibilityRole="link" onPress={() => visit(comment.friend)} hitSlop={6} style={styles.nameLink}>
+            <Text variant="label" numberOfLines={1}>
+              {mine ? t().common.you : comment.friend.name}
+            </Text>
+          </Pressable>
+          <Text variant="caption" color="textMuted">
+            {comment.when}
+            {comment.edited ? ` · ${t().comments.edited}` : ''}
+          </Text>
+        </View>
+        <Text>{comment.text}</Text>
+        <View style={styles.commentActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={comment.liked ? t().comments.unlike : t().comments.like}
+            accessibilityValue={{ text: t().comments.likes(likes) }}
+            accessibilityState={{ selected: comment.liked }}
+            onPress={onLike}
+            hitSlop={8}
+            style={styles.like}
+          >
+            <Icon name="heart" size={15} filled={comment.liked} color={comment.liked ? 'danger' : 'textMuted'} />
+            {likes ? (
+              <Text variant="caption" color="textMuted">
+                {likes}
+              </Text>
+            ) : null}
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onReply} hitSlop={6}>
+            <Text variant="caption" color="textMuted">
+              {t().comments.reply}
+            </Text>
+          </Pressable>
+          {mine ? (
+            <>
+              <Pressable accessibilityRole="button" onPress={onEdit} hitSlop={6}>
+                <Text variant="caption" color={editing ? 'accent' : 'textMuted'}>
+                  {t().comments.edit}
+                </Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={onDelete} hitSlop={6}>
+                <Text variant="caption" color="textMuted">
+                  {t().common.delete}
+                </Text>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -284,13 +432,31 @@ const styles = themed(() => ({
   commentBody: {
     flex: 1,
     gap: 2,
+  },
+  commentActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  // A comment and its answers, with a line under them all.
+  thread: {
+    gap: spacing.md,
     paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  commentActions: {
+  // Set in under the comment it answers, past its avatar.
+  answer: {
+    marginLeft: 32 + spacing.md,
+  },
+  like: {
     flexDirection: 'row',
-    gap: spacing.lg,
+    alignItems: 'center',
+    gap: 4,
+  },
+  nameLink: {
+    flexShrink: 1,
   },
   editBar: {
     flexDirection: 'row',
@@ -312,6 +478,7 @@ const styles = themed(() => ({
   commentHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   composer: {
     flexDirection: 'row',

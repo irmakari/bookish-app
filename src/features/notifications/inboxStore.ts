@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 // whether or not a push reached the phone. Written only by the database
 // (see the bildirim_kutusu migration); the app reads it and marks it read.
 
-export type NotificationKind = 'invite' | 'joined' | 'postit' | 'note' | 'follow';
+export type NotificationKind = 'invite' | 'joined' | 'postit' | 'note' | 'follow' | 'reply';
 
 export type InboxItem = {
   id: number;

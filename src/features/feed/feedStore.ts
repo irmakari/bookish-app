@@ -301,6 +301,10 @@ type PostRow = {
   edited_at?: string | null;
   // Set on a shared planner's post (20261207020000_ajanda.sql).
   planner_id?: string | null;
+  // A quote card's own colour and a review's spoiler mark
+  // (20261207040000_dusunce_ve_yanitlar.sql).
+  color?: string | null;
+  spoiler?: boolean | null;
 };
 
 // The planners behind shared intro page posts, to fetch with them.
@@ -313,13 +317,15 @@ function postFromRow(row: PostRow, friend: Friend, likes: number, comments: numb
     return planner?.spreadUri ? { ...base, kind: 'planner', planner } : null;
   }
   const book = row.book_id ? bookById(row.book_id) : undefined;
+  // A thought needs no book; one about a book not known here is left out.
+  if (row.kind === 'thought') return row.book_id && !book ? null : { ...base, kind: 'thought', book, text: row.body };
   if (!book) return null;
   switch (row.kind) {
     case 'quote':
-      return { ...base, kind: 'quote', book, page: row.page ?? 0, quote: row.body };
+      return { ...base, kind: 'quote', book, page: row.page ?? 0, quote: row.body, color: row.color ?? undefined };
     case 'review':
     case 'finished':
-      return { ...base, kind: 'finished', book, rating: row.rating ?? 0, review: row.body };
+      return { ...base, kind: 'finished', book, rating: row.rating ?? 0, review: row.body, spoiler: !!row.spoiler };
     case 'started':
       return { ...base, kind: 'started', book };
     case 'update':
@@ -329,10 +335,42 @@ function postFromRow(row: PostRow, friend: Friend, likes: number, comments: numb
   }
 }
 
-type CommentRow = { id: string; body: string; created_at: string; edited_at?: string | null };
+type CommentRow = {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  edited_at?: string | null;
+  parent_id?: string | null;
+  comment_likes?: { user_id: string }[];
+};
 
-function commentFromRow(row: CommentRow, friend: Friend): Comment {
-  return { id: row.id, friend, text: row.body, when: timeAgo(row.created_at), edited: !!row.edited_at };
+// `likes` counts everyone else's; the reader's own is `liked`, as on posts.
+function commentFromRow(row: CommentRow, friend: Friend, owner: string, blocked: string[]): Comment {
+  const likes = row.comment_likes ?? [];
+  return {
+    id: row.id,
+    friend,
+    text: row.body,
+    when: timeAgo(row.created_at),
+    edited: !!row.edited_at,
+    parentId: row.parent_id ?? undefined,
+    likes: likes.filter((like) => like.user_id !== owner && !blocked.includes(like.user_id)).length,
+    liked: likes.some((like) => like.user_id === owner),
+  };
+}
+
+// The comments under these posts, oldest first, with who liked them. Until
+// the comment likes are in the database, without them.
+async function selectComments(postIds: string[]) {
+  const withLikes = await supabase
+    .from('comments')
+    .select('*, comment_likes(user_id)')
+    .in('post_id', postIds)
+    .order('created_at');
+  if (!withLikes.error) return withLikes;
+  return supabase.from('comments').select('*').in('post_id', postIds).order('created_at');
 }
 
 export function allPosts(current: State): FeedItem[] {
@@ -352,19 +390,27 @@ export function postById(id: string): FeedItem | undefined {
 // Whether the reader can change a post after sharing it: their own words,
 // not the posts the app wrote for them (started a book, added to the shelf).
 export function canEdit(item: FeedItem): boolean {
-  return isMine(item) && (item.kind === 'quote' || item.kind === 'update' || item.kind === 'finished');
+  return isMine(item) && (item.kind === 'quote' || item.kind === 'update' || item.kind === 'finished' || item.kind === 'thought');
 }
 
-type Changes = { text: string; page?: number; rating?: number };
+type Changes = { text: string; page?: number; rating?: number; color?: string; spoiler?: boolean };
 
 function changed(item: FeedItem, changes: Changes): FeedItem {
   switch (item.kind) {
     case 'quote':
-      return { ...item, quote: changes.text, page: changes.page ?? item.page, edited: true };
+      return { ...item, quote: changes.text, page: changes.page ?? item.page, color: changes.color, edited: true };
     case 'update':
       return { ...item, text: changes.text, page: changes.page ?? item.page, edited: true };
+    case 'thought':
+      return { ...item, text: changes.text, edited: true };
     case 'finished':
-      return { ...item, review: changes.text, rating: changes.rating ?? item.rating, edited: true };
+      return {
+        ...item,
+        review: changes.text,
+        rating: changes.rating ?? item.rating,
+        spoiler: changes.spoiler ?? item.spoiler,
+        edited: true,
+      };
     default:
       return item;
   }
@@ -379,8 +425,12 @@ export function editPost(id: string, changes: Changes) {
   commit({ ...state, posts: swap(state.posts), elsewhere: swap(state.elsewhere) });
   const row =
     item.kind === 'finished'
-      ? { body: changes.text, rating: changes.rating || null }
-      : { body: changes.text, page: changes.page || null };
+      ? { body: changes.text, rating: changes.rating || null, spoiler: !!changes.spoiler }
+      : item.kind === 'thought'
+        ? { body: changes.text }
+        : item.kind === 'quote'
+          ? { body: changes.text, page: changes.page || null, color: changes.color ?? null }
+          : { body: changes.text, page: changes.page || null };
   write('edit post', touched(supabase.from('posts').update(row).eq('id', id).select('id')));
 }
 
@@ -407,26 +457,55 @@ export function toggleLike(id: string) {
   }
 }
 
-export function addComment(postId: string, text: string) {
+// `parentId`: the comment this answers, itself never an answer.
+export function addComment(postId: string, text: string, parentId?: string) {
   const owner = state.userId;
   if (!owner) return;
-  const comment: Comment = { id: newId(), friend: me(), text, when: t().time.now };
+  const comment: Comment = { id: newId(), friend: me(), text, when: t().time.now, parentId, likes: 0, liked: false };
   commit({ ...state, comments: { ...state.comments, [postId]: [...(state.comments[postId] ?? []), comment] } });
-  write('comment', supabase.from('comments').insert({ id: comment.id, post_id: postId, user_id: owner, body: text }));
+  write(
+    'comment',
+    supabase
+      .from('comments')
+      .insert({ id: comment.id, post_id: postId, user_id: owner, body: text, ...(parentId ? { parent_id: parentId } : {}) }),
+  );
 }
 
+export function toggleCommentLike(postId: string, commentId: string) {
+  const owner = state.userId;
+  const comment = state.comments[postId]?.find((c) => c.id === commentId);
+  if (!owner || !comment) return;
+  commit({
+    ...state,
+    comments: {
+      ...state.comments,
+      [postId]: state.comments[postId].map((c) => (c.id === commentId ? { ...c, liked: !c.liked } : c)),
+    },
+  });
+  if (comment.liked) {
+    write('unlike comment', supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', owner));
+  } else {
+    write('like comment', supabase.from('comment_likes').insert({ comment_id: commentId, user_id: owner }));
+  }
+}
+
+// A comment goes with its answers, as on the server.
 export function deleteComment(postId: string, commentId: string) {
   commit({
     ...state,
-    comments: { ...state.comments, [postId]: (state.comments[postId] ?? []).filter((c) => c.id !== commentId) },
+    comments: {
+      ...state.comments,
+      [postId]: (state.comments[postId] ?? []).filter((c) => c.id !== commentId && c.parentId !== commentId),
+    },
   });
   write('delete comment', touched(supabase.from('comments').delete().eq('id', commentId).select('id')));
 }
 
 type Draft =
-  | { kind: 'quote'; book: Book; page: number; quote: string }
-  | { kind: 'review'; book: Book; rating: number; review: string }
-  | { kind: 'update'; book: Book; page: number; text: string };
+  | { kind: 'quote'; book: Book; page: number; quote: string; color?: string }
+  | { kind: 'review'; book: Book; rating: number; review: string; spoiler?: boolean }
+  | { kind: 'update'; book: Book; page: number; text: string }
+  | { kind: 'thought'; book?: Book; text: string };
 
 export function publish(draft: Draft): string {
   const id = newId();
@@ -434,21 +513,31 @@ export function publish(draft: Draft): string {
   const base = { id, friend: me(), when: t().time.now, likes: 0, comments: 0 };
   const item: FeedItem =
     draft.kind === 'quote'
-      ? { ...base, kind: 'quote', book: draft.book, page: draft.page, quote: draft.quote }
+      ? { ...base, kind: 'quote', book: draft.book, page: draft.page, quote: draft.quote, color: draft.color }
       : draft.kind === 'review'
-        ? { ...base, kind: 'finished', book: draft.book, rating: draft.rating, review: draft.review }
-        : { ...base, kind: 'update', book: draft.book, page: draft.page, text: draft.text };
+        ? { ...base, kind: 'finished', book: draft.book, rating: draft.rating, review: draft.review, spoiler: draft.spoiler }
+        : draft.kind === 'thought'
+          ? { ...base, kind: 'thought', book: draft.book, text: draft.text }
+          : { ...base, kind: 'update', book: draft.book, page: draft.page, text: draft.text };
   commit({ ...state, posts: [item, ...state.posts], times: { ...state.times, [item.id]: new Date().toISOString() } });
   if (owner) {
     const row = {
       id,
       user_id: owner,
       kind: draft.kind,
-      book_id: draft.book.id,
-      page: draft.kind === 'review' ? null : draft.page || null,
+      book_id: draft.book?.id ?? null,
+      page: draft.kind === 'quote' || draft.kind === 'update' ? draft.page || null : null,
       rating: draft.kind === 'review' ? draft.rating || null : null,
       body: draft.kind === 'quote' ? draft.quote : draft.kind === 'review' ? draft.review : draft.text,
+      // Sent only when set, so a post without them reads the same everywhere.
+      ...(draft.kind === 'quote' && draft.color ? { color: draft.color } : {}),
+      ...(draft.kind === 'review' && draft.spoiler ? { spoiler: true } : {}),
     };
+    const book = draft.book;
+    if (!book) {
+      write('post', supabase.from('posts').insert(row));
+      return id;
+    }
     // The book is written first, in case it was added by hand and the
     // catalogue on the server has not seen it.
     write(
@@ -457,17 +546,17 @@ export function publish(draft: Draft): string {
         .from('books')
         .upsert(
           {
-            id: draft.book.id,
-            title: draft.book.title,
-            author: draft.book.author,
-            pages: draft.book.pages,
-            format: draft.book.format,
-            spine: draft.book.spine,
-            ink: draft.book.ink,
-            spine_style: draft.book.spineStyle,
-            year: draft.book.year || null,
-            publisher: draft.book.publisher || null,
-            moods: draft.book.moods ?? [],
+            id: book.id,
+            title: book.title,
+            author: book.author,
+            pages: book.pages,
+            format: book.format,
+            spine: book.spine,
+            ink: book.ink,
+            spine_style: book.spineStyle,
+            year: book.year || null,
+            publisher: book.publisher || null,
+            moods: book.moods ?? [],
             created_by: owner,
           },
           { onConflict: 'id', ignoreDuplicates: true },
@@ -849,7 +938,7 @@ async function fetchSocial(userId: string): Promise<State> {
       ? supabase.from('post_likes').select('post_id, user_id').in('post_id', postIds)
       : Promise.resolve({ data: [], error: null }),
     postIds.length
-      ? supabase.from('comments').select('*').in('post_id', postIds).order('created_at')
+      ? selectComments(postIds)
       : Promise.resolve({ data: [], error: null }),
     readers.length
       ? supabase.from('user_books').select('user_id, book_id, status').in('user_id', readers).eq('status', 'reading')
@@ -916,7 +1005,7 @@ async function fetchSocial(userId: string): Promise<State> {
   const comments: Record<string, Comment[]> = {};
   for (const row of commentsRes.data ?? []) {
     if (away(row.user_id)) continue;
-    (comments[row.post_id] ??= []).push(commentFromRow(row, who(row.user_id)));
+    (comments[row.post_id] ??= []).push(commentFromRow(row, who(row.user_id), userId, blocked));
   }
 
   const items: FeedItem[] = [];
@@ -991,7 +1080,7 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   const ids = rows.map((row) => row.id);
   const [likesRes, commentsRes] = await Promise.all([
     supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
-    supabase.from('comments').select('*').in('post_id', ids).order('created_at'),
+    selectComments(ids),
   ]);
   const missing = [
     ...new Set([...rows.map((row) => row.user_id), ...(commentsRes.data ?? []).map((c) => c.user_id as string)]),
@@ -1016,7 +1105,7 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   const comments = { ...state.comments };
   for (const row of commentsRes.data ?? []) {
     if (state.blocked.includes(row.user_id)) continue;
-    (comments[row.post_id] ??= []).push(commentFromRow(row, who(row.user_id)));
+    (comments[row.post_id] ??= []).push(commentFromRow(row, who(row.user_id), owner, state.blocked));
   }
   const times = { ...state.times };
   const added: FeedItem[] = [];
@@ -1029,6 +1118,70 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
   const posts = [...state.posts, ...added].sort((a, b) => (times[b.id] ?? '').localeCompare(times[a.id] ?? ''));
   commit({ ...state, people, liked, comments, times, posts });
   return rows.length;
+}
+
+// Posts read on their own, outside the feed's pages: kept with the feed's,
+// with their likes and comments, so they open the same way. The items read;
+// none if the reader changed meanwhile.
+async function absorbPosts(rows: PostRow[], owner: string): Promise<FeedItem[] | null> {
+  const ids = rows.map((row) => row.id);
+  const [likesRes, commentsRes] = await Promise.all([
+    supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
+    selectComments(ids),
+  ]);
+  const missing = [
+    ...new Set([...rows.map((row) => row.user_id), ...(commentsRes.data ?? []).map((c) => c.user_id as string)]),
+  ].filter((id) => id !== owner && !state.people[id]);
+  const peopleRes = missing.length
+    ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', missing)
+    : { data: [] };
+  await fetchUnknownBooks(rows.map((row) => row.book_id ?? ''));
+  await fetchPlanners(plannerIds(rows));
+  if (state.userId !== owner) return null;
+
+  const people = { ...state.people };
+  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+  const self = me();
+  const who = (id: string): Friend => (id === owner ? self : people[id] ?? { id, name: t().common.someone, handle: '' });
+  const likeCount: Record<string, number> = {};
+  const liked = new Set(state.liked);
+  for (const like of likesRes.data ?? []) {
+    if (like.user_id === owner) liked.add(like.post_id);
+    else likeCount[like.post_id] = (likeCount[like.post_id] ?? 0) + 1;
+  }
+  const comments = { ...state.comments };
+  for (const id of ids) comments[id] = [];
+  for (const row of commentsRes.data ?? []) {
+    if (state.blocked.includes(row.user_id)) continue;
+    comments[row.post_id].push(commentFromRow(row, who(row.user_id), owner, state.blocked));
+  }
+  const times = { ...state.times };
+  const read: FeedItem[] = [];
+  for (const row of rows) {
+    const item = postFromRow(row, who(row.user_id), likeCount[row.id] ?? 0, comments[row.id]?.length ?? 0);
+    if (!item) continue;
+    read.push(item);
+    times[row.id] = row.created_at;
+  }
+  const fresh = new Map(read.map((item) => [item.id, item]));
+  const elsewhere = [...state.elsewhere.filter((item) => !fresh.has(item.id)), ...read];
+  // The feed's copies take the fresh counts too.
+  const posts = state.posts.map((item) => fresh.get(item.id) ?? item);
+  commit({ ...state, people, liked: [...liked], comments, times, posts, elsewhere });
+  return read;
+}
+
+// One post read again, with its likes and comments, when its page opens: a
+// link to it (a notification) may come before the feed has read it, or the
+// answers it tells of. Whether it was found.
+export async function fetchPost(id: string): Promise<boolean> {
+  const owner = state.userId;
+  if (!owner) return false;
+  const { data, error } = await supabase.from('posts').select('*').eq('id', id).limit(1);
+  const rows = ((data ?? []) as PostRow[]).filter((row) => !state.blocked.includes(row.user_id));
+  if (error || !rows.length) return false;
+  const read = await absorbPosts(rows, owner);
+  return !!read?.length;
 }
 
 // --- One reader's posts ----------------------------------------------------
@@ -1057,50 +1210,8 @@ export async function fetchPostsBy(
   if (error) throw error;
   const rows = (data ?? []) as PostRow[];
   if (!rows.length) return { ids: [], more: false };
-  const ids = rows.map((row) => row.id);
-  const [likesRes, commentsRes] = await Promise.all([
-    supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
-    supabase.from('comments').select('*').in('post_id', ids).order('created_at'),
-  ]);
-  const missing = [
-    ...new Set([userId, ...(commentsRes.data ?? []).map((c) => c.user_id as string)]),
-  ].filter((id) => id !== owner && !state.people[id]);
-  const peopleRes = missing.length
-    ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', missing)
-    : { data: [] };
-  await fetchUnknownBooks(rows.map((row) => row.book_id ?? ''));
-  await fetchPlanners(plannerIds(rows));
-  if (state.userId !== owner) return { ids: [], more: false };
-
-  const people = { ...state.people };
-  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
-  const self = me();
-  const who = (id: string): Friend => (id === owner ? self : people[id] ?? { id, name: t().common.someone, handle: '' });
-  const likeCount: Record<string, number> = {};
-  const liked = new Set(state.liked);
-  for (const like of likesRes.data ?? []) {
-    if (like.user_id === owner) liked.add(like.post_id);
-    else likeCount[like.post_id] = (likeCount[like.post_id] ?? 0) + 1;
-  }
-  const comments = { ...state.comments };
-  for (const id of ids) comments[id] = [];
-  for (const row of commentsRes.data ?? []) {
-    if (state.blocked.includes(row.user_id)) continue;
-    comments[row.post_id].push(commentFromRow(row, who(row.user_id)));
-  }
-  const times = { ...state.times };
-  const read: FeedItem[] = [];
-  for (const row of rows) {
-    const item = postFromRow(row, who(row.user_id), likeCount[row.id] ?? 0, comments[row.id]?.length ?? 0);
-    if (!item) continue;
-    read.push(item);
-    times[row.id] = row.created_at;
-  }
-  const fresh = new Map(read.map((item) => [item.id, item]));
-  const elsewhere = [...state.elsewhere.filter((item) => !fresh.has(item.id)), ...read];
-  // The feed's copies take the fresh counts too.
-  const posts = state.posts.map((item) => fresh.get(item.id) ?? item);
-  commit({ ...state, people, liked: [...liked], comments, times, posts, elsewhere });
+  const read = await absorbPosts(rows, owner);
+  if (!read) return { ids: [], more: false };
   return {
     ids: read.map((item) => item.id),
     oldest: rows[rows.length - 1].created_at,
