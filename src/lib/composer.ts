@@ -88,5 +88,14 @@ export function useComposer() {
     return clean;
   }, [update]);
 
-  return { inputRef, text, onChangeText, take };
+  // Puts text in the field to be changed and sent again, as when editing a comment.
+  const fill = useCallback(
+    (value: string) => {
+      sent.current = null;
+      update(value);
+    },
+    [update],
+  );
+
+  return { inputRef, text, onChangeText, take, fill };
 }

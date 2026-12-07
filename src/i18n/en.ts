@@ -247,6 +247,8 @@ export const en: Strings = {
     addedToShelf: (title) => `${title} added to your to-read books`,
     onShelf: 'On your shelf',
     addToShelf: 'Add to shelf',
+    edit: 'Edit post',
+    edited: 'edited',
   },
 
   pageNotes: {
@@ -977,6 +979,12 @@ export const en: Strings = {
     pickSubtitle: 'From the books on your shelf',
     searchShelf: 'Search your shelf',
     noneOnShelf: 'No book by that name on your shelf.',
+    editTitle: 'Edit post',
+    save: 'Save',
+    saved: 'Post updated',
+    unchanged: 'Nothing changed yet',
+    editLeaveTitle: 'Changes not saved',
+    editLeaveBody: 'If you leave, the post stays as it was.',
   },
 
   people: {
@@ -1001,6 +1009,16 @@ export const en: Strings = {
     followingButton: 'Following',
     followBack: 'Follow back',
     follow: 'Follow',
+    unfollow: 'Unfollow',
+    unfollowTitle: (name: string) => `Unfollow ${name}?`,
+    unfollowFriend: (name: string, shelfCloses: boolean) =>
+      `You will no longer be friends: you won't see the notes ${name} shares or be able to leave post-its on their shelf.${shelfCloses ? ' Their shelf will close to you too.' : ''}`,
+    followBackTitle: 'Follows you',
+    mutualTitle: 'You may know',
+    followedBy: (name: string, others: number) =>
+      others ? `Followed by ${name} and ${others} more` : `Followed by ${name}`,
+    allFollowed: 'You follow everyone you might know',
+    allFollowedBody: 'New readers show up here as they join. You can also search by name.',
   },
 
   postitPage: {
@@ -1037,6 +1055,17 @@ export const en: Strings = {
     menuTitle: (name) => `${possessive(name)} comment`,
     report: 'Report comment',
     placeholder: 'Write a comment…',
+    edit: 'Edit',
+    editing: 'Editing your comment',
+    cancelEdit: 'Cancel',
+    save: 'Save',
+    edited: 'edited',
+    mineTitle: 'Your comment',
+    holdForOptions: 'Hold to edit or delete',
+    remove: 'Remove comment',
+    removeTitle: 'Remove this comment?',
+    removeBody: (name: string) => `${name}'s comment will be removed from under your post.`,
+    removed: 'Comment removed',
   },
 
   visit: {
@@ -1061,6 +1090,13 @@ export const en: Strings = {
     yourNotes: 'Notes you left',
     report: 'Report',
     block: 'Block',
+    tabShelf: 'Shelf',
+    tabPosts: 'Posts',
+    tabLists: 'Lists',
+    noPosts: (name: string) => `${name} hasn't shared anything yet.`,
+    postsFailed: "Couldn't load posts.",
+    olderPosts: 'Older posts',
+    retry: 'Try again',
   },
 
   safety: {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Card, Chip, ListRow, Text, TextField } from '@/components/ui';
+import { Card, Chip, ListRow, SearchField, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
@@ -79,7 +79,7 @@ export function BookPicker({
 
   return (
     <View style={styles.root}>
-      <TextField value={query} onChangeText={setQuery} placeholder={t().search.placeholder} autoCorrect={false} returnKeyType="search" />
+      <SearchField value={query} onChangeText={setQuery} placeholder={t().search.placeholder} />
       <Text variant="label" color="textSecondary">
         {trimmed
           ? list.length

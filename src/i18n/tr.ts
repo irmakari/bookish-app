@@ -242,6 +242,8 @@ export const tr = {
     addedToShelf: (title: string) => `${title} okuyacaklarına eklendi`,
     onShelf: 'Rafında',
     addToShelf: 'Rafıma ekle',
+    edit: 'Gönderiyi düzenle',
+    edited: 'düzenlendi',
   },
 
   pageNotes: {
@@ -972,6 +974,12 @@ export const tr = {
     pickSubtitle: 'Rafındaki kitaplardan',
     searchShelf: 'Rafında ara',
     noneOnShelf: 'Rafında bu isimde bir kitap yok.',
+    editTitle: 'Gönderiyi düzenle',
+    save: 'Kaydet',
+    saved: 'Gönderi güncellendi',
+    unchanged: 'Henüz bir şey değiştirmedin',
+    editLeaveTitle: 'Değişiklikler kaydedilmedi',
+    editLeaveBody: 'Çıkarsan gönderi eski haliyle kalır.',
   },
 
   people: {
@@ -996,6 +1004,16 @@ export const tr = {
     followingButton: 'Takiptesin',
     followBack: 'Geri takip et',
     follow: 'Takip et',
+    unfollow: 'Takipten çık',
+    unfollowTitle: (name: string) => `${name} takipten çıkarılsın mı?`,
+    unfollowFriend: (name: string, shelfCloses: boolean) =>
+      `Artık arkadaş olmayacaksınız. ${genitive(name)} paylaştığı notları göremeyecek ve rafına post-it bırakamayacaksın.${shelfCloses ? ' Rafı da sana kapanacak.' : ''}`,
+    followBackTitle: 'Seni takip ediyor',
+    mutualTitle: 'Tanıyor olabilirsin',
+    followedBy: (name: string, others: number) =>
+      others ? `${name} ve ${others} kişi takip ediyor` : `${name} takip ediyor`,
+    allFollowed: 'Tanıdığın herkesi takip ediyorsun',
+    allFollowedBody: 'Yeni okurlar katıldıkça burada görünür. İsimle de arayabilirsin.',
   },
 
   postitPage: {
@@ -1032,6 +1050,17 @@ export const tr = {
     menuTitle: (name: string) => `${name} yorumu`,
     report: 'Yorumu şikâyet et',
     placeholder: 'Yorum yaz…',
+    edit: 'Düzenle',
+    editing: 'Yorumunu düzenliyorsun',
+    cancelEdit: 'Vazgeç',
+    save: 'Kaydet',
+    edited: 'düzenlendi',
+    mineTitle: 'Yorumun',
+    holdForOptions: 'Basılı tutarak düzenle ya da sil',
+    remove: 'Yorumu kaldır',
+    removeTitle: 'Yorum kaldırılsın mı?',
+    removeBody: (name: string) => `${genitive(name)} yorumu gönderinin altından kalkar.`,
+    removed: 'Yorum kaldırıldı',
   },
 
   visit: {
@@ -1056,6 +1085,13 @@ export const tr = {
     yourNotes: 'Bıraktığın notlar',
     report: 'Şikâyet et',
     block: 'Engelle',
+    tabShelf: 'Raf',
+    tabPosts: 'Gönderiler',
+    tabLists: 'Listeler',
+    noPosts: (name: string) => `${name} henüz bir şey paylaşmadı.`,
+    postsFailed: 'Gönderiler yüklenemedi.',
+    olderPosts: 'Daha eski gönderiler',
+    retry: 'Yeniden dene',
   },
 
   safety: {

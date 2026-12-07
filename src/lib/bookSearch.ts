@@ -1,6 +1,7 @@
 import type { Book, BookFormat, SpineStyle } from '@/data/books';
 import { rememberBooks } from '@/features/library/libraryStore';
 import { supabase } from '@/lib/supabase';
+import { fold } from '@/lib/turkish';
 
 // Books found online, through the book-search function on the server
 // (Google Books, then Open Library). Found books are remembered so the rest
@@ -93,6 +94,36 @@ function ask(body: { q: string } | { isbn: string }): Promise<Book[]> {
 
 export function searchBooks(query: string): Promise<Book[]> {
   return ask({ q: query.trim() });
+}
+
+// The databases match loosely ("calikusu" brings psychology handbooks too).
+// Books that match what was typed come first, by how well; those matching
+// none of its words are dropped. When nothing matches at all (a typo, an
+// ISBN), the databases' own order is kept.
+export function rankByQuery(books: Book[], query: string): Book[] {
+  const whole = fold(query).trim();
+  const words = whole.split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+  if (!words.length) return books;
+  const wordsOf = (text: string) => text.split(/[^a-z0-9]+/).filter(Boolean);
+  const score = (book: Book) => {
+    const title = fold(book.title);
+    const titleWords = wordsOf(title);
+    const authorWords = wordsOf(fold(book.author));
+    let points = title === whole ? 6 : title.startsWith(whole) ? 3 : 0;
+    for (const word of words) {
+      if (titleWords.some((part) => part === word)) points += 4;
+      else if (titleWords.some((part) => part.startsWith(word))) points += 3;
+      else if (title.includes(word)) points += 1;
+      else if (authorWords.some((part) => part.startsWith(word))) points += 2;
+    }
+    return points;
+  };
+  const scored = books.map((book, index) => ({ book, index, points: score(book) }));
+  if (!scored.some((entry) => entry.points > 0)) return books;
+  return scored
+    .filter((entry) => entry.points > 0)
+    .sort((a, b) => b.points - a.points || a.index - b.index)
+    .map((entry) => entry.book);
 }
 
 export async function findByIsbn(isbn: string): Promise<Book | null> {

@@ -2,21 +2,21 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { BackButton, Button, Icon, ListRow, PageHeader, Screen, SectionHeader, showToast, Text, TextField } from '@/components/ui';
+import { BackButton, Button, Icon, ListRow, PageHeader, Screen, SearchField, SectionHeader, showToast, Text } from '@/components/ui';
 import { type Book, catalogue } from '@/data/books';
 import { search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
 import { useLibrary } from '@/features/library/libraryStore';
 import { StatusSheet } from '@/features/library/StatusSheet';
-import { searchBooks } from '@/lib/bookSearch';
+import { rankByQuery, searchBooks } from '@/lib/bookSearch';
 import { finishFlow } from '@/lib/navigation';
+import { fold } from '@/lib/turkish';
 import { colors, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
 // Same book whatever the edition: title and first author, loosely.
 const sameBook = (a: Book, b: Book) =>
-  a.title.toLocaleLowerCase('tr-TR') === b.title.toLocaleLowerCase('tr-TR') &&
-  a.author.split(',')[0].trim().toLocaleLowerCase('tr-TR') === b.author.split(',')[0].trim().toLocaleLowerCase('tr-TR');
+  fold(a.title) === fold(b.title) && fold(a.author.split(',')[0].trim()) === fold(b.author.split(',')[0].trim());
 
 export default function AddSearchScreen() {
   const library = useLibrary();
@@ -44,7 +44,7 @@ export default function AddSearchScreen() {
   }, [trimmed]);
 
   const local = trimmed ? search(query) : [];
-  const fresh = online?.query === trimmed ? online.books : [];
+  const fresh = online?.query === trimmed ? rankByQuery(online.books, trimmed) : [];
   const results = [...local, ...fresh.filter((book) => !local.some((own) => sameBook(own, book)))];
   const searching = trimmed.length >= 2 && online?.query !== trimmed && failed !== trimmed;
   // Before typing, a few popular picks to tap straight away.
@@ -56,14 +56,7 @@ export default function AddSearchScreen() {
       <Screen scroll contentStyle={styles.content}>
         <BackButton />
         <PageHeader style={styles.header} eyebrow={t().add.eyebrow} title={t().search.title} />
-        <TextField
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t().search.placeholder}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-        />
+        <SearchField value={query} onChangeText={setQuery} placeholder={t().search.placeholder} autoFocus />
 
         <SectionHeader
           title={

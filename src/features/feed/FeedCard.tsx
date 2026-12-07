@@ -6,7 +6,7 @@ import { Avatar, confirm, Icon, ListGroup, ListRow, Sheet, showToast, Text } fro
 import type { Book } from '@/data/books';
 import type { FeedItem, Friend } from '@/data/feed';
 import { BookCover } from '@/features/book/BookCover';
-import { hidePost, deletePost, isMe, isMine, isReading, toggleLike, useFeedState } from '@/features/feed/feedStore';
+import { canEdit, hidePost, deletePost, isMe, isMine, isReading, toggleLike, useFeedState } from '@/features/feed/feedStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { isAhead, sealedLine } from '@/features/spoiler/spoiler';
@@ -320,6 +320,7 @@ function Shell({
                 {mine ? t().common.you : friend.name}{' '}
                 <Text variant={detail ? 'small' : 'label'} color="textMuted">
                   @{friend.handle} · {item.when}
+                  {'edited' in item && item.edited ? ` · ${t().post.edited}` : ''}
                 </Text>
               </Text>
             </Pressable>
@@ -353,6 +354,17 @@ function Shell({
         title={t().post.menuTitle}
       >
         <ListGroup>
+          {mine && canEdit(item) ? (
+            <ListRow
+              leading="edit"
+              title={t().post.edit}
+              chevron={false}
+              onPress={() => {
+                setMenu(false);
+                router.push({ pathname: '/compose', params: { editId: item.id } });
+              }}
+            />
+          ) : null}
           {mine ? (
             <ListRow
               leading="close"
