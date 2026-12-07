@@ -1,3 +1,5 @@
+// Named apart from the browser's File, which the web share below uses.
+import { File as DiskFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { RefObject } from 'react';
 import { Platform, type View } from 'react-native';
@@ -21,7 +23,11 @@ export async function shareCard(card: RefObject<View | null>, options: { title: 
     showToast(t().shareCard.unavailable);
     return;
   }
-  await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: options.title, UTI: 'public.png' });
+  // The capture is saved under a random name, and on iOS that name is what
+  // the reader sees and what the file is saved as: give it the card's own.
+  const named = new DiskFile(Paths.cache, `${options.fileName}.png`);
+  await new DiskFile(uri).move(named, { overwrite: true });
+  await Sharing.shareAsync(named.uri, { mimeType: 'image/png', dialogTitle: options.title, UTI: 'public.png' });
 }
 
 async function shareOnWeb(card: RefObject<View | null>, { title, fileName }: { title: string; fileName: string }) {
