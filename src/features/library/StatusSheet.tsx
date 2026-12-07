@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Icon, type IconName, Sheet, Text } from '@/components/ui';
+import { Button, Icon, type IconName, Sheet, showToast, Text } from '@/components/ui';
 import { type Book, statusLabel } from '@/data/books';
+import { guessPuzzleKind } from '@/features/hobby/hobby';
+import { puzzleDetails, puzzleForm, PuzzleFields, type PuzzleForm } from '@/features/hobby/PuzzleFields';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { FinishDateChoice } from './DayPicker';
-import { type Entry, lastReadingDay, libraryState, setStatus } from './libraryStore';
+import { type Entry, lastReadingDay, libraryState, setHobby, setStatus, unsetHobby } from './libraryStore';
 import { PagesThatDayForm } from './PagesThatDay';
 import { t } from '@/i18n';
 
@@ -23,6 +25,9 @@ type StatusSheetProps = {
   onClose: () => void;
   // Called after the status is set, with the one picked.
   onPicked?: (status: Entry['status']) => void;
+  // Called after the book is put on the hobby shelf or its puzzle details
+  // are saved; the sheet says so itself.
+  onHobby?: () => void;
 };
 
 // Where a book goes on the shelf: reading, to read, read or set aside.
@@ -30,12 +35,18 @@ type StatusSheetProps = {
 // reader wants to say, how many pages they read that day. The book is
 // already marked read by then, so skipping or closing loses nothing; the
 // word that it moved waits until the question has gone, so it never covers it.
-export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
+//
+// A puzzle book (features/hobby) is shown its puzzle details instead, with
+// a way back to the reading shelf. A book being added whose title reads
+// like a puzzle book starts there too, with a way out.
+export function StatusSheet({ book, onClose, onPicked, onHobby }: StatusSheetProps) {
   const current = book && book.status !== 'none' ? book.status : null;
   const [askingDate, setAskingDate] = useState(false);
   // The finish day, the pages that were left and those already written for
   // that day, while asking for that day's pages.
   const [askingPages, setAskingPages] = useState<{ date: string; remaining: number; logged: number } | null>(null);
+  const [puzzle, setPuzzle] = useState<PuzzleForm | null>(null);
+  const [triedPuzzle, setTriedPuzzle] = useState(false);
   const open = !!book;
   // Each time it opens it starts at the statuses.
   const [wasOpen, setWasOpen] = useState(open);
@@ -44,6 +55,11 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
     if (open) {
       setAskingDate(false);
       setAskingPages(null);
+      setTriedPuzzle(false);
+      const entry = book ? libraryState().entries[book.id] : undefined;
+      setPuzzle(
+        book && (book.hobby || (!current && guessPuzzleKind(book.title))) ? puzzleForm(book.title, book.hobby ? entry : undefined) : null,
+      );
     }
   }
 
@@ -73,6 +89,26 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
     }
   };
 
+  const savePuzzle = () => {
+    if (!book || !puzzle) return;
+    const details = puzzleDetails(puzzle);
+    if (!details) {
+      setTriedPuzzle(true);
+      return;
+    }
+    setHobby(book.id, details);
+    showToast(book.hobby ? t().hobby.saved : t().hobby.added);
+    onHobby?.();
+    onClose();
+  };
+
+  const backToReading = () => {
+    if (!book) return;
+    unsetHobby(book.id);
+    showToast(t().hobby.movedBack);
+    onClose();
+  };
+
   const pick = (status: Entry['status'], finishedAt?: string | null) => {
     if (!book) return;
     setStatus(book.id, status, finishedAt === undefined ? {} : { finishedAt });
@@ -85,7 +121,9 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
       visible={open}
       onClose={close}
       title={
-        askingPages
+        puzzle
+          ? t().hobby.title
+          : askingPages
           ? t().statusSheet.pagesThatDay
           : askingDate
             ? t().statusSheet.whenFinished
@@ -95,7 +133,17 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
       }
       subtitle={book?.title}
     >
-      {askingPages && book ? (
+      {puzzle && book ? (
+        <View style={styles.puzzle}>
+          <PuzzleFields form={puzzle} onChange={setPuzzle} tried={triedPuzzle} />
+          <Button label={book.hobby ? t().hobby.save : t().hobby.add} onPress={savePuzzle} />
+          {book.hobby ? (
+            <Button variant="secondary" label={t().hobby.backToReading} onPress={backToReading} />
+          ) : (
+            <Button variant="secondary" label={t().hobby.notPuzzle} onPress={() => setPuzzle(null)} />
+          )}
+        </View>
+      ) : askingPages && book ? (
         <PagesThatDayForm
           book={book}
           date={askingPages.date}
@@ -135,6 +183,25 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
               </Pressable>
             );
           })}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              if (!book) return;
+              tapFeedback();
+              setPuzzle(puzzleForm(book.title));
+            }}
+            style={({ pressed }) => [styles.row, styles.divided, pressed && styles.pressed]}
+          >
+            <View style={styles.icon}>
+              <Icon name="puzzle" size={20} color="text" />
+            </View>
+            <View style={styles.text}>
+              <Text variant="bodyStrong">{t().hobby.moveToHobby}</Text>
+              <Text variant="small" color="textSecondary">
+                {t().hobby.moveToHobbyHint}
+              </Text>
+            </View>
+          </Pressable>
         </View>
       )}
     </Sheet>
@@ -167,5 +234,12 @@ const styles = themed(() => ({
   text: {
     flex: 1,
     gap: 2,
+  },
+  divided: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  puzzle: {
+    gap: spacing.lg,
   },
 }));

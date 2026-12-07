@@ -43,15 +43,17 @@ export function shelfItems(arrangement: ShelfEntry[]): ShelfItem[] {
     }
     let item: ShelfItem | undefined;
     if (typeof entry === 'string') {
+      // Puzzle books stand on the hobby shelf under the bookcase, should
+      // one still be in an arrangement saved before it moved there.
       const book = bookById(entry);
-      if (book) item = { kind: 'book', book, index, shelf };
+      if (book && !book.hobby) item = { kind: 'book', book, index, shelf };
     } else if ('decor' in entry) {
       item = { kind: 'decor', decor: entry.decor, index, shelf };
     } else if ('painting' in entry) {
       const painting = paintingById(entry.painting);
       if (painting) item = { kind: 'painting', painting, above: !!entry.above, index, shelf };
     } else {
-      const books = entry.stack.map(bookById).filter((book): book is Book => !!book);
+      const books = entry.stack.map(bookById).filter((book): book is Book => !!book && !book.hobby);
       if (books.length) item = { kind: 'stack', books, index, shelf };
     }
     if (!item) return;

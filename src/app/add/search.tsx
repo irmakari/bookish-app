@@ -150,6 +150,10 @@ export default function AddSearchScreen() {
           showToast(t().book.added);
           if (added) finishFlow({ pathname: '/book/[id]', params: { id: added.id } });
         }}
+        onHobby={() => {
+          const added = adding;
+          if (added) finishFlow({ pathname: '/book/[id]', params: { id: added.id } });
+        }}
       />
     </View>
   );

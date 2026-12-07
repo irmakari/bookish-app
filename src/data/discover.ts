@@ -1,4 +1,4 @@
-import { libraryState, myBooks } from '@/features/library/libraryStore';
+import { libraryState, readingBooks } from '@/features/library/libraryStore';
 
 import { type Book, bookById, catalogue, discoverBooks } from './books';
 import { t } from '@/i18n';
@@ -13,7 +13,8 @@ const book = (id: string) => bookById(id) as Book;
 
 export function forYou(): Suggestion[] {
   const out: Suggestion[] = [];
-  const books = myBooks();
+  // Suggestions follow what the reader reads, not their puzzle books.
+  const books = readingBooks();
   const owned = libraryState().entries;
   for (const candidate of discoverBooks) {
     if (owned[candidate.id]) continue;

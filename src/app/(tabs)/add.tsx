@@ -54,6 +54,12 @@ export default function AddScreen() {
       onPress: () => router.push('/add/manual'),
     },
     {
+      icon: 'puzzle',
+      title: s.puzzle,
+      detail: s.puzzleDetail,
+      onPress: () => router.push({ pathname: '/add/manual', params: { puzzle: '1' } }),
+    },
+    {
       icon: 'calendar',
       title: s.planner,
       detail: s.plannerDetail,

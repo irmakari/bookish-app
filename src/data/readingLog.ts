@@ -1,5 +1,6 @@
 import { countMoods, type ReadingMood } from '@/data/readingMoods';
-import { libraryState, myBooks } from '@/features/library/libraryStore';
+import { libraryState, readingBooks } from '@/features/library/libraryStore';
+import { isHobby } from '@/features/hobby/hobby';
 import { currentDay, onDayChange } from '@/lib/today';
 
 import { type Book, bookById } from './books';
@@ -76,7 +77,10 @@ function activity(): Activity {
   const library = libraryState();
   if (built?.from === library) return built.activity;
 
+  // Puzzle books are not reading (features/hobby): their days and finishes
+  // stay on the hobby shelf, out of streaks, goals, stats and Wrapped.
   const sessions = library.sessions
+    .filter((session) => !isHobby(library.entries[session.bookId]))
     .map((session) => ({ ...session, book: bookById(session.bookId) as Book }))
     .filter((session) => !!session.book)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -84,7 +88,7 @@ function activity(): Activity {
   // Every dated finish on the reader's shelf, any year. A book marked read
   // without a date is on the shelf but in no year.
   const finishes = Object.entries(library.entries)
-    .filter(([, entry]) => entry.status === 'read' && entry.finishedAt)
+    .filter(([, entry]) => entry.status === 'read' && entry.finishedAt && !isHobby(entry))
     .map(([id, entry]) => ({ date: (entry.finishedAt as string).slice(0, 10), book: bookById(id) as Book }))
     .filter((finish) => !!finish.book)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -359,6 +363,6 @@ export function yearInBooks(target: number = YEAR) {
     shortest: shortest?.book ?? null,
     fiveStars: fiveStars.map((finish) => finish.book),
     palette: finished.map((finish) => finish.book),
-    library: myBooks().length,
+    library: readingBooks().length,
   };
 }

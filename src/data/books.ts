@@ -48,6 +48,10 @@ export type Book = {
   description?: string;
   // The colour of the reader's ribbon in it, when they picked one.
   ribbon?: string;
+  // A puzzle book on the reader's hobby shelf (features/hobby): `page` is
+  // puzzles solved, out of `puzzles`, and it never counts as reading.
+  hobby?: boolean;
+  puzzles?: number;
 };
 
 export const books: Book[] = [

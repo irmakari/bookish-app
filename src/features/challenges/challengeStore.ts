@@ -4,6 +4,7 @@ import type { Book } from '@/data/books';
 import type { Friend } from '@/data/feed';
 import { allFinishes, allSessions } from '@/data/readingLog';
 import { me, personFromRow } from '@/features/feed/feedStore';
+import { isHobby } from '@/features/hobby/hobby';
 import { libraryState, saveToCatalogue } from '@/features/library/libraryStore';
 import { flushPush } from '@/features/notifications/push';
 import { todayIso } from '@/lib/dates';
@@ -460,8 +461,11 @@ export async function togglePick(challengeId: string, book: Book) {
   }
 }
 
-// Books on the reader's shelf, to pick from: read ones first.
+// Books on the reader's shelf, to pick from: read ones first. Puzzle books
+// never count towards a challenge, so they are not offered.
 export function pickableBooks(): string[] {
   const entries = libraryState().entries;
-  return Object.keys(entries).sort((a, b) => Number(entries[b].status === 'read') - Number(entries[a].status === 'read'));
+  return Object.keys(entries)
+    .filter((id) => !isHobby(entries[id]))
+    .sort((a, b) => Number(entries[b].status === 'read') - Number(entries[a].status === 'read'));
 }

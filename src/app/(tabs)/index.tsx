@@ -8,6 +8,7 @@ import { type BookStatus, progress, statusLabel } from '@/data/books';
 import { readingCandle } from '@/data/readingLog';
 import { LegacyNotesCard } from '@/features/library/LegacyNotesCard';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
+import { HobbyShelf } from '@/features/hobby/HobbyShelf';
 import { BookCover } from '@/features/book/BookCover';
 import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
@@ -34,7 +35,11 @@ export default function ShelfScreen() {
   const library = useLibrary();
   // Friends' post-its on these books show as tabs on their spines.
   const social = useFeedState();
-  const books = myBooks();
+  // Puzzle books stand on the hobby shelf under the bookcase and count
+  // for nothing read.
+  const all = myBooks();
+  const books = all.filter((book) => !book.hobby);
+  const puzzles = all.filter((book) => book.hobby);
   const dusty = useDustyCount(books);
   const reading = books
     .filter((book) => book.status === 'reading')
@@ -121,6 +126,8 @@ export default function ShelfScreen() {
         scrollRef={scrollRef}
         candle={readingCandle()}
       />
+
+      {puzzles.length && !editing ? <HobbyShelf books={puzzles} /> : null}
 
       {/* What is being read, under the shelf: slim rows, the ribbon on the
           spine already marks them on the shelf itself. */}

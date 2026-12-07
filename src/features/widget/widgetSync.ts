@@ -76,7 +76,7 @@ function canvasOf(painting: Painting, year: number, month: number, painted: numb
 function currentBook() {
   const { entries } = libraryState();
   const book = myBooks()
-    .filter((candidate) => candidate.status === 'reading')
+    .filter((candidate) => candidate.status === 'reading' && !candidate.hobby)
     .sort((a, b) => (entries[b.id]?.touchedAt ?? '').localeCompare(entries[a.id]?.touchedAt ?? ''))[0];
   if (!book) return null;
   return {

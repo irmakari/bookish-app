@@ -130,6 +130,8 @@ const glyphs = {
     </>
   ),
   edit: <Path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />,
+  // A sudoku grid, for puzzle books.
+  puzzle: <Path d="M4 4h16v16H4zM9.5 4v16M14.5 4v16M4 9.5h16M4 14.5h16" />,
   sparkle: <Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />,
   moon: <Path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
   lamp: (

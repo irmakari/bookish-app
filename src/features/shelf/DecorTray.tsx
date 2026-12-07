@@ -2,7 +2,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { Button, confirm, SectionHeader, Text } from '@/components/ui';
 import { monthNames } from '@/data/readingLog';
-import { myBooks } from '@/features/library/libraryStore';
+import { readingBooks } from '@/features/library/libraryStore';
 import { useFinishedPaintings } from '@/features/year/finishedPaintings';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -105,7 +105,7 @@ export function DecorTray() {
         onPress={async () => {
           // Decorations, order and hung paintings all go at once, so ask first.
           const sure = await confirm(t().shelf.resetTitle, t().shelf.resetBody, t().shelf.resetAction);
-          if (sure) resetShelf(myBooks().map((book) => book.id));
+          if (sure) resetShelf(readingBooks().map((book) => book.id));
         }}
       />
     </View>

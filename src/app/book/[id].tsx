@@ -49,6 +49,7 @@ import { PostItDeck } from '@/features/feed/PostItNote';
 import { type Entry, lastReadingDay, removeFromLibrary, setDates, setOwnCover, setRating, setRibbon, touch, useEntry } from '@/features/library/libraryStore';
 import { Ribbon, ribbonColour, ribbonColours } from '@/features/shelf/Ribbon';
 import { StatusSheet } from '@/features/library/StatusSheet';
+import { PuzzleBookPage } from '@/features/hobby/PuzzleBookPage';
 import { SpineSheet } from '@/features/book/SpineSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
 import { colors, radii, sizes, spacing, themed } from '@/theme';
@@ -150,6 +151,10 @@ export default function BookScreen() {
       </Screen>
     );
   }
+
+  // A puzzle book on the reader's own shelf is solved, not read: its own
+  // page, without the open copy (features/hobby).
+  if (entry?.hobby && !owner) return <PuzzleBookPage book={book} />;
 
   const owned = !!entry;
   // Not on the reader's shelf, nor opened from a friend's: a book being

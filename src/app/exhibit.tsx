@@ -10,7 +10,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon, type IconName, Text } from '@/components/ui';
 import { monthNames, readingCandle, TODAY } from '@/data/readingLog';
-import { myBooks } from '@/features/library/libraryStore';
+import { readingBooks } from '@/features/library/libraryStore';
 import { useProfile } from '@/features/profile/profileStore';
 import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
 import { shareCard } from '@/features/share/shareImage';
@@ -48,7 +48,7 @@ export default function ExhibitScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const card = useRef<View>(null);
 
-  const books = myBooks();
+  const books = readingBooks();
   const title = profile.name ? t().art.nameLibrary(profile.name) : t().art.myLibrary;
   const when = `${monthNames[Number(TODAY.slice(5, 7)) - 1]} ${TODAY.slice(0, 4)}`;
   const top = insets.top + spacing.sm;

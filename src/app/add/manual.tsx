@@ -8,8 +8,10 @@ import { type Book, type BookFormat, catalogue, statusLabel } from '@/data/books
 import { BookCover } from '@/features/book/BookCover';
 import { cropCoverPhoto } from '@/features/book/coverCrop';
 import { spineColours } from '@/features/book/spineColours';
+import { guessPuzzleKind } from '@/features/hobby/hobby';
+import { puzzleDetails, puzzleForm, PuzzleFields, type PuzzleForm } from '@/features/hobby/PuzzleFields';
 import { dayLabel, FinishDateChoice } from '@/features/library/DayPicker';
-import { addCustomBook, type Entry, myBooks, newId, setOwnCover, setStatus, useLibrary } from '@/features/library/libraryStore';
+import { addCustomBook, type Entry, myBooks, newId, setHobby, setOwnCover, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { BookSpine } from '@/features/shelf/BookSpine';
 import { bookProblems } from '@/lib/bookForm';
 import { findTwin } from '@/lib/bookMatch';
@@ -25,7 +27,9 @@ const statuses: Entry['status'][] = ['tbr', 'reading', 'read', 'dnf'];
 
 export default function ManualAddScreen() {
   // From the scanner when the ISBN found nothing: kept with the book.
-  const params = useLocalSearchParams<{ coverUri?: string; spine?: string; title?: string; isbn?: string }>();
+  // `puzzle`: from "Bulmaca kitabı ekle", a puzzle book for the hobby shelf.
+  const params = useLocalSearchParams<{ coverUri?: string; spine?: string; title?: string; isbn?: string; puzzle?: string }>();
+  const hobby = params.puzzle === '1';
   const library = useLibrary();
   const [title, setTitle] = useState(params.title ?? '');
   const [author, setAuthor] = useState('');
@@ -43,17 +47,24 @@ export default function ManualAddScreen() {
   const finish = status === 'read' ? { finishedAt } : {};
   const [cover, setCover] = useState<string | undefined>(params.coverUri);
   const [tried, setTried] = useState(false);
+  // A puzzle book: its kind follows the title until one is picked. It has
+  // puzzles instead of pages, and an author only if the reader gives one.
+  const [puzzle, setPuzzle] = useState<PuzzleForm>(() => puzzleForm(params.title ?? ''));
+  const [kindPicked, setKindPicked] = useState(false);
+  const guessedKind = guessPuzzleKind(title);
+  const puzzleNow: PuzzleForm = kindPicked ? puzzle : { ...puzzle, kind: guessedKind ?? puzzle.kind };
+  const puzzleSave = hobby ? puzzleDetails(puzzleNow) : null;
 
   const pageCount = Number(pages);
   const yearNumber = Number(year);
   const found = bookProblems({ title, author, pages, year });
   const problems = {
     title: found.title ? t().manual.titleMissing : null,
-    author: found.author ? t().manual.authorMissing : null,
-    pages: found.pages === 'missing' ? t().manual.pagesMissing : found.pages ? t().manual.pagesRange : null,
+    author: found.author && !hobby ? t().manual.authorMissing : null,
+    pages: hobby ? null : found.pages === 'missing' ? t().manual.pagesMissing : found.pages ? t().manual.pagesRange : null,
     year: found.year ? t().manual.yearInvalid : null,
   };
-  const valid = !Object.values(problems).some(Boolean);
+  const valid = !Object.values(problems).some(Boolean) && (!hobby || !!puzzleSave);
 
   // The same book may already be on the shelf, or in the catalogue, under
   // that title (and author, once one is typed): the shelf is looked at first.
@@ -102,9 +113,16 @@ export default function ManualAddScreen() {
     setTried(true);
     if (!valid) return;
     const id = newId('custom');
-    addCustomBook({ ...draft, id }, status, finish);
+    if (puzzleSave) {
+      // No placeholder author, and as many pages as puzzles: the catalogue
+      // needs a number there.
+      addCustomBook({ ...draft, id, author: author.trim(), pages: puzzleSave.puzzles }, 'reading');
+      setHobby(id, puzzleSave);
+    } else {
+      addCustomBook({ ...draft, id }, status, finish);
+    }
     successFeedback();
-    showToast(t().book.added);
+    showToast(puzzleSave ? t().hobby.added : t().book.added);
     allowLeave();
     finishFlow({ pathname: '/book/[id]', params: { id } });
   };
@@ -112,7 +130,7 @@ export default function ManualAddScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow={t().add.manual} title={t().manual.title} />
+      <PageHeader style={styles.header} eyebrow={hobby ? t().add.puzzle : t().add.manual} title={t().manual.title} />
       {params.isbn ? (
         <Text variant="caption" color="textMuted">
           ISBN {params.isbn}
@@ -158,7 +176,7 @@ export default function ManualAddScreen() {
         label={t().manual.bookTitle}
         value={title}
         onChangeText={setTitle}
-        placeholder={t().manual.titlePlaceholder}
+        placeholder={hobby ? t().hobby.titlePlaceholder : t().manual.titlePlaceholder}
         error={tried && !!problems.title}
         hint={tried ? (problems.title ?? undefined) : undefined}
         maxLength={120}
@@ -174,7 +192,12 @@ export default function ManualAddScreen() {
             label={twinOwned ? t().manual.onShelfOpen : t().manual.addCatalog}
             onPress={() => {
               if (!twinOwned) {
-                setStatus(twin.id, status, finish);
+                if (hobby && !puzzleSave) {
+                  setTried(true);
+                  return;
+                }
+                if (puzzleSave) setHobby(twin.id, puzzleSave);
+                else setStatus(twin.id, status, finish);
                 // The reader's own photo of their copy goes with it.
                 if (cover && cover !== twin.coverUri) setOwnCover(twin.id, { uri: cover, spine });
                 showToast(t().book.added);
@@ -186,7 +209,7 @@ export default function ManualAddScreen() {
         </View>
       ) : null}
       <TextField
-        label={t().manual.author}
+        label={hobby ? t().hobby.authorOptional : t().manual.author}
         value={author}
         onChangeText={setAuthor}
         placeholder={t().manual.authorPlaceholder}
@@ -195,18 +218,20 @@ export default function ManualAddScreen() {
         maxLength={80}
       />
       <View style={styles.row}>
-        <View style={styles.flex}>
-          <TextField
-            label={t().manual.pages}
-            value={pages}
-            onChangeText={(text) => setPages(text.replace(/[^0-9]/g, ''))}
-            keyboardType="number-pad"
-            placeholder="320"
-            error={!!problems.pages && (tried || !!pages)}
-            hint={tried || pages ? (problems.pages ?? undefined) : undefined}
-            maxLength={4}
-          />
-        </View>
+        {hobby ? null : (
+          <View style={styles.flex}>
+            <TextField
+              label={t().manual.pages}
+              value={pages}
+              onChangeText={(text) => setPages(text.replace(/[^0-9]/g, ''))}
+              keyboardType="number-pad"
+              placeholder="320"
+              error={!!problems.pages && (tried || !!pages)}
+              hint={tried || pages ? (problems.pages ?? undefined) : undefined}
+              maxLength={4}
+            />
+          </View>
+        )}
         <View style={styles.flex}>
           <TextField
             label={t().manual.year}
@@ -239,18 +264,29 @@ export default function ManualAddScreen() {
         </View>
       </View>
 
-      <View style={styles.group}>
-        <Text variant="label" color="textSecondary">
-          {t().manual.where}
-        </Text>
-        <View style={styles.chips}>
-          {statuses.map((value) => (
-            <Chip key={value} label={statusLabel[value]} selected={status === value} onPress={() => setStatusValue(value)} />
-          ))}
+      {hobby ? (
+        <PuzzleFields
+          form={puzzleNow}
+          onChange={(next) => {
+            if (next.kind !== puzzleNow.kind) setKindPicked(true);
+            setPuzzle(next);
+          }}
+          tried={tried}
+        />
+      ) : (
+        <View style={styles.group}>
+          <Text variant="label" color="textSecondary">
+            {t().manual.where}
+          </Text>
+          <View style={styles.chips}>
+            {statuses.map((value) => (
+              <Chip key={value} label={statusLabel[value]} selected={status === value} onPress={() => setStatusValue(value)} />
+            ))}
+          </View>
         </View>
-      </View>
+      )}
 
-      {status === 'read' ? (
+      {status === 'read' && !hobby ? (
         <ListGroup>
           <ListRow
             leading="calendar"
@@ -261,7 +297,7 @@ export default function ManualAddScreen() {
         </ListGroup>
       ) : null}
 
-      <Button label={t().book.addToShelf} onPress={save} />
+      <Button label={hobby ? t().hobby.add : t().book.addToShelf} onPress={save} />
       <Sheet visible={askingDate} onClose={() => setAskingDate(false)} title={t().book.whenFinished}>
         <FinishDateChoice
           onPick={(date) => {

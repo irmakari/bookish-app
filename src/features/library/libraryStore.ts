@@ -8,6 +8,7 @@ import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { isReadingMood, type ReadingMood } from '@/data/readingMoods';
 import { everyRow } from '@/lib/everyRow';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
+import { isHobby, isPuzzleKind, type PuzzleDetails, type PuzzleKind } from '@/features/hobby/hobby';
 import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 import { isDarkColor } from '@/theme';
@@ -75,6 +76,11 @@ export type Entry = {
   spine?: string;
   // The ribbon's colour, when the reader picked one.
   ribbon?: string;
+  // A puzzle book on the hobby shelf (features/hobby): `page` is puzzles
+  // solved, out of `puzzles`. Undefined on books that were never one.
+  hobby?: boolean;
+  puzzleKind?: PuzzleKind;
+  puzzles?: number;
 };
 
 type State = {
@@ -143,6 +149,10 @@ function write(label: string, run: (userId: string) => PromiseLike<{ error: { me
     });
 }
 
+// The same queue for stores kept beside the library whose rows hang off a
+// book's entry, such as the hobby shelf's days (features/hobby).
+export const queueWrite = write;
+
 function idleDays(entry: Entry): number {
   if (!entry.touchedAt) return 0;
   return Math.max(0, daysBetween(entry.touchedAt, todayIso()));
@@ -205,7 +215,8 @@ function view(id: string, base: Book | undefined): Book | undefined {
     ...(entry.cover ? { coverUri: entry.cover } : {}),
     ...(entry.spine ? { spine: entry.spine, ink: isDarkColor(entry.spine) ? '#F4EDE2' : '#2A1F1A' } : {}),
   };
-  return { ...book, ...own, ...(entry.ribbon ? { ribbon: entry.ribbon } : {}), status: entry.status, page: entry.page, rating: entry.rating, idleDays: idleDays(entry) };
+  const hobby = isHobby(entry) ? { hobby: true, puzzles: entry.puzzles } : {};
+  return { ...book, ...own, ...(entry.ribbon ? { ribbon: entry.ribbon } : {}), ...hobby, status: entry.status, page: entry.page, rating: entry.rating, idleDays: idleDays(entry) };
 }
 
 setBookResolver(view);
@@ -261,6 +272,11 @@ function entryRow(userId: string, bookId: string, entry: Entry) {
     ...(entry.coverPath ? { cover_path: entry.coverPath } : {}),
     ...(entry.spine ? { cover_spine: entry.spine } : {}),
     ...(entry.ribbon ? { ribbon: entry.ribbon } : {}),
+    // Only on books that are or were puzzle books, so ordinary saves never
+    // depend on the hobby columns (docs/taslak/hobi_rafi.sql).
+    ...(entry.hobby !== undefined
+      ? { hobby: entry.hobby, puzzle_kind: entry.puzzleKind ?? null, puzzles: entry.puzzles ?? null }
+      : {}),
   };
 }
 
@@ -398,7 +414,8 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
   const next: Entry = { ...base, status, touchedAt: now };
   if (status === 'reading' && !base.startedAt) next.startedAt = now;
   if (status === 'read') {
-    next.page = book.pages;
+    // A finished puzzle book has every puzzle solved.
+    next.page = isHobby(base) ? (base.puzzles ?? base.page) : book.pages;
     next.finishedAt = options.finishedAt !== undefined ? (options.finishedAt ?? undefined) : (base.finishedAt ?? now);
     // A start stamped later than the finish was only the day it was shelved.
     if (next.finishedAt && next.startedAt && next.startedAt > next.finishedAt) next.startedAt = undefined;
@@ -429,7 +446,8 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
   const custom = baseBook(id) || state.custom[id] ? state.custom : { ...state.custom, [id]: book };
   commit({ ...state, custom, entries: { ...state.entries, [id]: next } });
   saveEntry(id);
-  if (!hasBook(id)) toggleBookEntry(id);
+  // A puzzle book stands on the hobby shelf, not in the bookcase.
+  if (!hasBook(id) && !next.hobby) toggleBookEntry(id);
 }
 
 export function removeFromLibrary(id: string) {
@@ -484,9 +502,11 @@ export function setPage(id: string, page: number, options: { log?: boolean; mood
   const book = bookViewById(id);
   if (!book) return;
   const now = todayIso();
-  const clamped = Math.max(0, Math.min(book.pages, Math.round(page)));
+  // On a puzzle book the bookmark counts puzzles, and solving them is not
+  // reading: nothing is logged (the hobby shelf keeps its own days).
+  const clamped = Math.max(0, Math.min(book.hobby ? (book.puzzles ?? Infinity) : book.pages, Math.round(page)));
   const before = state.entries[id]?.page ?? 0;
-  if (options.log !== false && state.entries[id] && clamped > before) {
+  if (!book.hobby && options.log !== false && state.entries[id] && clamped > before) {
     logSession({ date: now, bookId: id, pages: clamped - before, minutes: 0, mood: options.mood });
   }
   update(id, (entry) => ({
@@ -496,6 +516,48 @@ export function setPage(id: string, page: number, options: { log?: boolean; mood
     startedAt: entry.startedAt ?? (clamped > 0 ? now : undefined),
     touchedAt: now,
   }));
+}
+
+// Puts a book on the hobby shelf as a puzzle book, or changes its details:
+// its kind, how many puzzles it has and how many are solved. A book not yet
+// on the shelf is added, being solved. All solved is finished; fewer again
+// is being solved. Solved puzzles typed here are not given a day.
+export function setHobby(id: string, details: PuzzleDetails) {
+  if (!state.entries[id]) setStatus(id, 'reading');
+  const now = todayIso();
+  const solved = Math.max(0, Math.min(details.puzzles, Math.round(details.solved)));
+  const done = solved >= details.puzzles;
+  update(id, (entry) => {
+    const begun = entry.status === 'read' || entry.status === 'dnf' || (entry.status === 'tbr' && solved > 0);
+    const status: Entry['status'] = done ? 'read' : begun ? 'reading' : entry.status;
+    return {
+      ...entry,
+      hobby: true,
+      puzzleKind: details.kind,
+      puzzles: details.puzzles,
+      page: solved,
+      status,
+      startedAt: entry.startedAt ?? (status === 'reading' || done ? now : undefined),
+      finishedAt: done ? (entry.status === 'read' && entry.finishedAt ? entry.finishedAt : now) : undefined,
+      touchedAt: now,
+    };
+  });
+  // Off the bookcase: the hobby shelf under it shows puzzle books.
+  if (hasBook(id)) toggleBookEntry(id);
+}
+
+// Takes a puzzle book back to the reading shelf. Its puzzle count meant
+// nothing as pages, so the bookmark goes back to the start, or to the end
+// for a book marked read. Its kind and count are kept, should it go back.
+export function unsetHobby(id: string) {
+  const book = baseBook(id) ?? state.custom[id] ?? known[id];
+  update(id, (entry) => ({
+    ...entry,
+    hobby: false,
+    page: entry.status === 'read' && book ? book.pages : 0,
+    touchedAt: todayIso(),
+  }));
+  if (!hasBook(id)) toggleBookEntry(id);
 }
 
 export function touch(id: string) {
@@ -842,6 +904,11 @@ export function myBooks(): Book[] {
     .filter((book): book is Book => !!book);
 }
 
+// The reader's books that count as reading: all but the puzzle books.
+export function readingBooks(): Book[] {
+  return myBooks().filter((book) => !book.hobby);
+}
+
 // --- Loading ---------------------------------------------------------------
 
 // The stored path of a picture shown from a signed or public URL.
@@ -929,6 +996,9 @@ async function fetchLibrary(userId: string): Promise<State> {
           }
         : {}),
       spine: row.cover_spine ?? undefined,
+      ...(row.hobby
+        ? { hobby: true, puzzleKind: isPuzzleKind(row.puzzle_kind) ? row.puzzle_kind : undefined, puzzles: row.puzzles ?? undefined }
+        : {}),
       notes: [],
       quotes: [],
       stickers: [],

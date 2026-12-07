@@ -12,6 +12,7 @@ import { BookOpenHost } from '@/features/book/BookOpenHost';
 import { useServerProfile } from '@/features/profile/profileStore';
 // Registers the reader's library over the catalogue before any screen reads it.
 import { useLibrarySync } from '@/features/library/libraryStore';
+import { usePuzzleDaysSync } from '@/features/hobby/puzzleStore';
 import { useSocialSync } from '@/features/feed/feedStore';
 import { useClubSync } from '@/features/club/clubStore';
 import { useChallengeSync } from '@/features/challenges/challengeStore';
@@ -47,6 +48,7 @@ function RootNavigator() {
   const { session, loading } = useAuth();
   useServerProfile(session?.user.id ?? null);
   useLibrarySync(session?.user.id ?? null);
+  usePuzzleDaysSync(session?.user.id ?? null);
   useSocialSync(session?.user.id ?? null);
   useClubSync(session?.user.id ?? null);
   useChallengeSync(session?.user.id ?? null);

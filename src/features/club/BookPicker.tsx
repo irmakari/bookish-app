@@ -71,7 +71,7 @@ export function BookPicker({
   const searching = trimmed.length >= 2 && online?.query !== trimmed;
   // Before typing, what is waiting on the reader's own shelf.
   const shelf = myBooks()
-    .filter((book) => book.status === 'reading' || book.status === 'tbr')
+    .filter((book) => (book.status === 'reading' || book.status === 'tbr') && !book.hobby)
     .slice(0, 6);
   const list = (trimmed ? [...local, ...fresh.filter((book) => !local.some((own) => sameBook(own, book)))] : shelf).filter(
     (book) => book.id !== exclude,

@@ -22,7 +22,7 @@ const TURNS = 5;
 // waiting on the shelf to be read.
 function candidates(wishlist: string[]): Book[] {
   const wished = wishlist.map((id) => bookById(id)).filter((book): book is Book => !!book && book.status === 'none');
-  const waiting = myBooks().filter((book) => book.status === 'tbr');
+  const waiting = myBooks().filter((book) => book.status === 'tbr' && !book.hobby);
   const all = [...wished, ...waiting.filter((book) => !wished.some((wish) => wish.id === book.id))];
   // A random handful when there are too many to fit.
   return [...all].sort(() => Math.random() - 0.5).slice(0, MAX_SLICES);
