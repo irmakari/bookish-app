@@ -1,5 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -7,8 +8,9 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 import { Button, IconButton, Sheet, showToast, Text, TextField } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
-import { setStatus, useLibrary } from '@/features/library/libraryStore';
-import { findByIsbn, validIsbn } from '@/lib/bookSearch';
+import { myBooks, setStatus, useLibrary } from '@/features/library/libraryStore';
+import { isbnInput, sameBook, toIsbn13 } from '@/lib/bookMatch';
+import { findByIsbn } from '@/lib/bookSearch';
 import { successFeedback } from '@/lib/haptics';
 import { finishFlow, goBack } from '@/lib/navigation';
 import { spacing, themed } from '@/theme';
@@ -46,7 +48,9 @@ export function ScanCamera() {
 
   const lookUp = async (code: string) => {
     if (busy.current) return;
-    if (!validIsbn(code)) {
+    // An older book's 10-digit ISBN is looked up by its 13-digit form.
+    const isbn13 = toIsbn13(code);
+    if (!isbn13) {
       showToast(t().scan.invalidIsbn);
       return;
     }
@@ -54,14 +58,15 @@ export function ScanCamera() {
     setLooking(true);
     setTyping(false);
     try {
-      const book = await findByIsbn(code);
+      const book = await findByIsbn(isbn13);
       if (book) {
         successFeedback();
         setFound(book);
         return;
       }
       showToast(t().scan.notFound);
-      router.replace('/add/manual');
+      // The form keeps the ISBN, so the book added by hand still has it.
+      router.replace({ pathname: '/add/manual', params: { isbn: isbn13 } });
     } catch {
       showToast(t().scan.offline);
     } finally {
@@ -71,11 +76,18 @@ export function ScanCamera() {
     }
   };
 
-  const owned = found ? !!library.entries[found.id] : false;
+  // The copy already on the shelf: this very edition, or another one of the
+  // same book.
+  const owned = found ? (library.entries[found.id] ? found : myBooks().find((mine) => sameBook(mine, found))) : undefined;
+  const ready = !!toIsbn13(isbn);
+  // Thirteen digits, or ten ending in X, that do not check out.
+  const wrong = !ready && (isbn.length === 13 || isbn.endsWith('X'));
   const cameraOn = !!permission?.granted && !found && !opening && !typing;
 
   return (
     <View style={styles.root}>
+      {/* Light on the dark page, whatever the app's theme. */}
+      <StatusBar style="light" />
       {cameraOn ? (
         <CameraView
           style={styles.camera}
@@ -130,14 +142,23 @@ export function ScanCamera() {
       >
         <TextField
           value={isbn}
-          onChangeText={(text) => setIsbn(text.replace(/[^0-9]/g, '').slice(0, 13))}
+          onChangeText={(text) => setIsbn(isbnInput(text))}
           keyboardType="number-pad"
           placeholder="978…"
-          hint={isbn.length === 13 && !validIsbn(isbn) ? t().scan.lastDigit : `${isbn.length}/13`}
-          error={isbn.length === 13 && !validIsbn(isbn)}
+          hint={wrong ? t().scan.lastDigit : ready && isbn.length === 10 ? t().scan.isbn10 : `${isbn.length}/13`}
+          error={wrong}
+          onSubmitEditing={() => ready && lookUp(isbn)}
           autoFocus
         />
-        <Button label={t().scan.find} disabled={isbn.length !== 13} loading={looking} onPress={() => lookUp(isbn)} />
+        {/* The number pad has no X, which ends some 10-digit ISBNs. */}
+        {isbn.length === 9 ? (
+          <Pressable accessibilityRole="button" onPress={() => setIsbn(`${isbn}X`)} hitSlop={8} style={styles.xKey}>
+            <Text variant="label" color="accent">
+              {t().scan.lastIsX}
+            </Text>
+          </Pressable>
+        ) : null}
+        <Button label={t().scan.find} disabled={!ready} loading={looking} onPress={() => lookUp(isbn)} />
       </Sheet>
 
       <Sheet
@@ -177,8 +198,7 @@ export function ScanCamera() {
           <Button
             label={t().scan.alreadyOwned}
             onPress={() => {
-              if (!found) return;
-              setOpening({ id: found.id, added: false });
+              setOpening({ id: owned.id, added: false });
               setFound(null);
             }}
           />
@@ -204,6 +224,9 @@ export function ScanCamera() {
 const CORNER = 28;
 
 const styles = themed(() => ({
+  xKey: {
+    alignSelf: 'flex-start',
+  },
   camera: {
     position: 'absolute',
     top: 0,

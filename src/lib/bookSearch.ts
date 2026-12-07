@@ -1,7 +1,8 @@
 import type { Book, BookFormat, SpineStyle } from '@/data/books';
 import { rememberBooks } from '@/features/library/libraryStore';
+import { currentLanguage } from '@/i18n/language';
 import { supabase } from '@/lib/supabase';
-import { fold } from '@/lib/turkish';
+import { uniqueById } from '@/lib/bookMatch';
 
 // Books found online, through the book-search function on the server
 // (Google Books, then Open Library). Found books are remembered so the rest
@@ -71,8 +72,11 @@ export function toBook(found: Found): Book {
 const answers = new Map<string, Promise<Book[]>>();
 const MAX_ANSWERS = 50;
 
-function ask(body: { q: string } | { isbn: string }): Promise<Book[]> {
-  const key = 'isbn' in body ? `isbn:${body.isbn}` : `q:${body.q.toLocaleLowerCase('tr-TR')}`;
+function ask(query: { q: string } | { isbn: string }): Promise<Book[]> {
+  // Editions in the app's language come first.
+  const lang = currentLanguage();
+  const body = { ...query, lang };
+  const key = 'isbn' in query ? `isbn:${query.isbn}` : `${lang}:q:${query.q.toLocaleLowerCase('tr-TR')}`;
   const known = answers.get(key);
   if (known) {
     if (__DEV__) console.log(`[book-search] from memory ${key}`);
@@ -81,7 +85,9 @@ function ask(body: { q: string } | { isbn: string }): Promise<Book[]> {
   if (__DEV__) console.log(`[book-search] request ${key} at ${new Date().toISOString().slice(11, 23)}`);
   const answer = supabase.functions.invoke<{ results: Found[] }>('book-search', { body }).then(({ data, error }) => {
     if (error) throw error;
-    const found = (data?.results ?? []).map(toBook);
+    // One book per id: two different books sent under the same ISBN would
+    // otherwise show one and shelve the other.
+    const found = uniqueById((data?.results ?? []).map(toBook));
     rememberBooks(found);
     return found;
   });
@@ -96,44 +102,10 @@ export function searchBooks(query: string): Promise<Book[]> {
   return ask({ q: query.trim() });
 }
 
-// The databases match loosely ("calikusu" brings psychology handbooks too).
-// Books that match what was typed come first, by how well; those matching
-// none of its words are dropped. When nothing matches at all (a typo, an
-// ISBN), the databases' own order is kept.
-export function rankByQuery(books: Book[], query: string): Book[] {
-  const whole = fold(query).trim();
-  const words = whole.split(/[^a-z0-9]+/).filter((word) => word.length > 1);
-  if (!words.length) return books;
-  const wordsOf = (text: string) => text.split(/[^a-z0-9]+/).filter(Boolean);
-  const score = (book: Book) => {
-    const title = fold(book.title);
-    const titleWords = wordsOf(title);
-    const authorWords = wordsOf(fold(book.author));
-    let points = title === whole ? 6 : title.startsWith(whole) ? 3 : 0;
-    for (const word of words) {
-      if (titleWords.some((part) => part === word)) points += 4;
-      else if (titleWords.some((part) => part.startsWith(word))) points += 3;
-      else if (title.includes(word)) points += 1;
-      else if (authorWords.some((part) => part.startsWith(word))) points += 2;
-    }
-    return points;
-  };
-  const scored = books.map((book, index) => ({ book, index, points: score(book) }));
-  if (!scored.some((entry) => entry.points > 0)) return books;
-  return scored
-    .filter((entry) => entry.points > 0)
-    .sort((a, b) => b.points - a.points || a.index - b.index)
-    .map((entry) => entry.book);
-}
-
+// The book with this ISBN. The databases may also send books near it; the
+// one carrying the very ISBN asked for wins.
 export async function findByIsbn(isbn: string): Promise<Book | null> {
-  const [first] = await ask({ isbn });
-  return first ?? null;
+  const books = await ask({ isbn });
+  return books.find((book) => book.isbn === isbn) ?? books[0] ?? null;
 }
 
-// A 13-digit ISBN whose last digit checks out.
-export function validIsbn(value: string): boolean {
-  if (!/^97[89]\d{10}$/.test(value)) return false;
-  const sum = [...value.slice(0, 12)].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
-  return (10 - (sum % 10)) % 10 === Number(value[12]);
-}

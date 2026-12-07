@@ -1,7 +1,9 @@
 // Searches for books by title, author or ISBN: Google Books first, Open
 // Library when Google has nothing or is out of quota. Results come back in
-// one shape so the app does not care where they came from. The Google key
-// stays here, as the GOOGLE_BOOKS_KEY secret, never in the app.
+// one shape so the app does not care where they came from. Editions in the
+// reader's language come first ({ lang: 'tr' | 'en' }, Turkish when not
+// sent), then English ones, then the rest: no edition is left out. The
+// Google key stays here, as the GOOGLE_BOOKS_KEY secret, never in the app.
 //
 // It also puts found books in the shared catalogue ({ save: [...] }): the
 // title, author, page count and the rest are read again from the source by
@@ -24,7 +26,15 @@ type Found = {
   // The back-cover text, when the source has one.
   description: string;
   source: 'google' | 'openlibrary';
+  // Languages the edition is in, as two-letter codes; empty when unknown.
+  // Used for the order only, not sent to the app.
+  languages?: string[];
 };
+
+type Lang = 'tr' | 'en';
+
+// Open Library writes languages with three letters.
+const twoLetters: Record<string, string> = { tur: 'tr', eng: 'en' };
 
 // The web app calls this from the browser, which asks first whether it may.
 const cors = {
@@ -49,7 +59,9 @@ function isbn13(ids: string[]): string | null {
 async function google(query: string, key: string): Promise<Found[]> {
   const url = new URL('https://www.googleapis.com/books/v1/volumes');
   url.searchParams.set('q', query);
-  url.searchParams.set('maxResults', '20');
+  // The most Google gives in one call, so editions in the reader's language
+  // are more likely to be among them once they are put first.
+  url.searchParams.set('maxResults', '40');
   url.searchParams.set('printType', 'books');
   url.searchParams.set('country', 'TR');
   url.searchParams.set('key', key);
@@ -71,6 +83,7 @@ async function google(query: string, key: string): Promise<Found[]> {
       cover: thumb ? thumb.replace(/^http:/, 'https:').replace('&edge=curl', '') : null,
       description: plain(info.description, 2000),
       source: 'google',
+      languages: typeof info.language === 'string' ? [info.language.toLowerCase()] : [],
     };
   });
 }
@@ -80,7 +93,7 @@ async function openLibrary(query: { q?: string; isbn?: string }): Promise<Found[
   if (query.isbn) url.searchParams.set('isbn', query.isbn);
   else url.searchParams.set('q', query.q ?? '');
   url.searchParams.set('limit', '20');
-  url.searchParams.set('fields', 'key,title,author_name,number_of_pages_median,first_publish_year,publisher,isbn,cover_i');
+  url.searchParams.set('fields', 'key,title,author_name,number_of_pages_median,first_publish_year,publisher,isbn,cover_i,language');
   const res = await fetch(url, { headers: { 'User-Agent': 'Bookish/1.0' } });
   if (!res.ok) throw new Error(`openlibrary ${res.status}`);
   const data = await res.json();
@@ -97,13 +110,14 @@ async function openLibrary(query: { q?: string; isbn?: string }): Promise<Found[
       cover: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : null,
       description: '',
       source: 'openlibrary',
+      languages: (doc.language ?? []).map((code: string) => twoLetters[code] ?? code),
     };
   });
 }
 
 // One entry per book: the same ISBN, or the same title by the same author,
 // is shown once, keeping the entry with the most filled in.
-function dedupe(list: Found[]): Found[] {
+function dedupe(list: Found[], lang: Lang): Found[] {
   const score = (b: Found) => (b.cover ? 4 : 0) + (b.pages ? 2 : 0) + (b.description ? 2 : 0) + (b.isbn ? 1 : 0);
   const seen = new Map<string, Found>();
   for (const book of list) {
@@ -112,9 +126,18 @@ function dedupe(list: Found[]): Found[] {
     const prev = seen.get(key);
     if (!prev || score(book) > score(prev)) seen.set(key, book);
   }
-  // Google's order is kept, but bare entries (no cover, no page count) sink.
-  const kept = [...seen.values()];
-  return [...kept.filter((b) => b.cover || b.pages), ...kept.filter((b) => !b.cover && !b.pages)];
+  // Editions in the reader's language first, then English, then the rest
+  // (an unknown language counts as English); within each, bare entries (no
+  // cover, no page count) sink. Otherwise the source's order is kept.
+  const rank = (b: Found) => {
+    const spoken = b.languages?.length ? b.languages : ['en'];
+    const language = spoken.includes(lang) ? 0 : spoken.includes('en') ? 1 : 2;
+    return language * 2 + (b.cover || b.pages ? 0 : 1);
+  };
+  return [...seen.values()]
+    .map((book, index) => ({ book, index }))
+    .sort((a, b) => rank(a.book) - rank(b.book) || a.index - b.index)
+    .map(({ book: { languages: _, ...book } }) => book);
 }
 
 // --- Saving to the catalogue ------------------------------------------------
@@ -240,7 +263,7 @@ async function save(req: Request, sent: Sent[]) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
-  let body: { q?: string; isbn?: string; save?: Sent[] };
+  let body: { q?: string; isbn?: string; lang?: string; save?: Sent[] };
   try {
     body = await req.json();
   } catch {
@@ -250,6 +273,7 @@ Deno.serve(async (req) => {
   const q = clean(body.q, 120);
   const isbn = clean(body.isbn, 13).replace(/\D/g, '');
   if (!q && !/^97[89]\d{10}$/.test(isbn)) return json({ error: 'q or isbn needed' }, 400);
+  const lang: Lang = body.lang === 'en' ? 'en' : 'tr';
 
   const key = Deno.env.get('GOOGLE_BOOKS_KEY');
   let results: Found[] = [];
@@ -268,5 +292,5 @@ Deno.serve(async (req) => {
       return json({ error: 'search failed' }, 502);
     }
   }
-  return json({ results: dedupe(results) });
+  return json({ results: dedupe(results, lang) });
 });

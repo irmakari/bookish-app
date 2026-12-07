@@ -10,6 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --import ./scripts/test-hooks.mjs --test 'src/**/*.test.ts'",
     "build:ios": "LC_ALL=en_US.UTF-8 npx eas-cli build --platform ios --profile production --auto-submit",
     "build:dev": "LC_ALL=en_US.UTF-8 npx eas-cli build --platform ios --profile development",
     "update": "LC_ALL=en_US.UTF-8 npx eas-cli update --channel production --environment production --message"

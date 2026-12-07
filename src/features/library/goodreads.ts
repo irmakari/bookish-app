@@ -1,5 +1,6 @@
 import { type Book, bookById, catalogue } from '@/data/books';
-import { findByIsbn, toBook, validIsbn } from '@/lib/bookSearch';
+import { validIsbn } from '@/lib/bookMatch';
+import { findByIsbn, toBook } from '@/lib/bookSearch';
 
 import { type Entry, type ImportItem, importBooks, libraryState } from './libraryStore';
 

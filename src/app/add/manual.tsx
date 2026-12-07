@@ -8,8 +8,10 @@ import { type Book, type BookFormat, catalogue, statusLabel } from '@/data/books
 import { BookCover } from '@/features/book/BookCover';
 import { cropCoverPhoto } from '@/features/book/coverCrop';
 import { dayLabel, FinishDateChoice } from '@/features/library/DayPicker';
-import { addCustomBook, type Entry, newId, setStatus, useLibrary } from '@/features/library/libraryStore';
+import { addCustomBook, type Entry, myBooks, newId, setOwnCover, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { BookSpine } from '@/features/shelf/BookSpine';
+import { bookProblems } from '@/lib/bookForm';
+import { findTwin } from '@/lib/bookMatch';
 import { todayIso } from '@/lib/dates';
 import { successFeedback } from '@/lib/haptics';
 import { finishFlow, useConfirmLeave } from '@/lib/navigation';
@@ -21,7 +23,8 @@ const formats: BookFormat[] = ['pocket', 'standard', 'tall'];
 const statuses: Entry['status'][] = ['tbr', 'reading', 'read', 'dnf'];
 
 export default function ManualAddScreen() {
-  const params = useLocalSearchParams<{ coverUri?: string; spine?: string; title?: string }>();
+  // From the scanner when the ISBN found nothing: kept with the book.
+  const params = useLocalSearchParams<{ coverUri?: string; spine?: string; title?: string; isbn?: string }>();
   const library = useLibrary();
   const [title, setTitle] = useState(params.title ?? '');
   const [author, setAuthor] = useState('');
@@ -42,19 +45,19 @@ export default function ManualAddScreen() {
 
   const pageCount = Number(pages);
   const yearNumber = Number(year);
+  const found = bookProblems({ title, author, pages, year });
   const problems = {
-    title: !title.trim() ? t().manual.titleMissing : null,
-    author: !author.trim() ? t().manual.authorMissing : null,
-    pages: !pages ? t().manual.pagesMissing : pageCount < 1 || pageCount > 5000 ? t().manual.pagesRange : null,
-    // Next year's books are often printed this year.
-    year: year && (yearNumber < 1000 || yearNumber > new Date().getFullYear() + 1) ? t().manual.yearInvalid : null,
+    title: found.title ? t().manual.titleMissing : null,
+    author: found.author ? t().manual.authorMissing : null,
+    pages: found.pages === 'missing' ? t().manual.pagesMissing : found.pages ? t().manual.pagesRange : null,
+    year: found.year ? t().manual.yearInvalid : null,
   };
   const valid = !Object.values(problems).some(Boolean);
 
-  // The same book may already be in the catalogue under that title.
-  const twin = title.trim().length > 2
-    ? catalogue.find((book) => book.title.toLocaleLowerCase('tr-TR') === title.trim().toLocaleLowerCase('tr-TR'))
-    : undefined;
+  // The same book may already be on the shelf, or in the catalogue, under
+  // that title (and author, once one is typed): the shelf is looked at first.
+  const twin = findTwin([...myBooks(), ...catalogue], title, author);
+  const twinOwned = !!twin && !!library.entries[twin.id];
 
   const draft: Book = {
     id: 'draft',
@@ -69,6 +72,7 @@ export default function ManualAddScreen() {
     idleDays: 0,
     year: yearNumber || 0,
     publisher: publisher.trim(),
+    isbn: params.isbn,
     coverUri: cover,
   };
 
@@ -108,6 +112,11 @@ export default function ManualAddScreen() {
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
       <PageHeader style={styles.header} eyebrow={t().add.manual} title={t().manual.title} />
+      {params.isbn ? (
+        <Text variant="caption" color="textMuted">
+          ISBN {params.isbn}
+        </Text>
+      ) : null}
 
       <View style={styles.preview}>
         <Pressable accessibilityRole="button" accessibilityLabel={t().manual.pickCover} onPress={pick}>
@@ -124,26 +133,6 @@ export default function ManualAddScreen() {
         </Text>
       </View>
 
-      {twin ? (
-        <View style={styles.twin}>
-          <Text variant="bodyStrong">{t().manual.inCatalog}</Text>
-          <Text variant="small" color="textSecondary">
-            {t().manual.inCatalogBody(twin.title, twin.author)}
-          </Text>
-          <Button
-            variant="secondary"
-            label={library.entries[twin.id] ? t().manual.onShelfOpen : t().manual.addCatalog}
-            onPress={() => {
-              if (!library.entries[twin.id]) {
-                setStatus(twin.id, status, finish);
-                showToast(t().book.added);
-              }
-              allowLeave();
-              finishFlow({ pathname: '/book/[id]', params: { id: twin.id } });
-            }}
-          />
-        </View>
-      ) : null}
 
       <TextField
         label={t().manual.bookTitle}
@@ -154,6 +143,28 @@ export default function ManualAddScreen() {
         hint={tried ? (problems.title ?? undefined) : undefined}
         maxLength={120}
       />
+      {twin ? (
+        <View style={styles.twin}>
+          <Text variant="bodyStrong">{twinOwned ? t().manual.onShelf : t().manual.inCatalog}</Text>
+          <Text variant="small" color="textSecondary">
+            {twinOwned ? t().manual.onShelfBody(twin.title, twin.author) : t().manual.inCatalogBody(twin.title, twin.author)}
+          </Text>
+          <Button
+            variant="secondary"
+            label={twinOwned ? t().manual.onShelfOpen : t().manual.addCatalog}
+            onPress={() => {
+              if (!twinOwned) {
+                setStatus(twin.id, status, finish);
+                // The reader's own photo of their copy goes with it.
+                if (cover && cover !== twin.coverUri) setOwnCover(twin.id, { uri: cover, spine });
+                showToast(t().book.added);
+              }
+              allowLeave();
+              finishFlow({ pathname: '/book/[id]', params: { id: twin.id } });
+            }}
+          />
+        </View>
+      ) : null}
       <TextField
         label={t().manual.author}
         value={author}
@@ -171,7 +182,7 @@ export default function ManualAddScreen() {
             onChangeText={(text) => setPages(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
             placeholder="320"
-            error={(tried || !!pages) && !!problems.pages && !!pages ? true : tried && !!problems.pages}
+            error={!!problems.pages && (tried || !!pages)}
             hint={tried || pages ? (problems.pages ?? undefined) : undefined}
             maxLength={4}
           />

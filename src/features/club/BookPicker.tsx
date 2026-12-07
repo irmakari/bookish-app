@@ -6,14 +6,11 @@ import type { Book } from '@/data/books';
 import { search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
 import { myBooks, useLibrary } from '@/features/library/libraryStore';
+import { sameBook } from '@/lib/bookMatch';
 import { searchBooks } from '@/lib/bookSearch';
 import { localIso } from '@/lib/dates';
 import { colors, spacing, themed } from '@/theme';
 import { type Strings, t } from '@/i18n';
-
-const sameBook = (a: Book, b: Book) =>
-  a.title.toLocaleLowerCase('tr-TR') === b.title.toLocaleLowerCase('tr-TR') &&
-  a.author.split(',')[0].trim().toLocaleLowerCase('tr-TR') === b.author.split(',')[0].trim().toLocaleLowerCase('tr-TR');
 
 // Picks the book a club reads: one from the reader's own shelf, or any book
 // found by searching. `exclude` is the book the club is already on.
