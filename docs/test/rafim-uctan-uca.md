@@ -10,7 +10,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 
 ## 0. Kodsal kontroller
 - [x] K0.1 TypeScript (`npm run typecheck`) hatasız
-- [!] K0.2 Lint (`npm run lint`) hatasız → **2 hata, Rafım dışı:** `tr.ts:1246` ve `en.ts:1251`'de `challenges.finished` iki kez tanımlı; ikincisi ("Biten meydan okumalar") birincisini ("Bitenler") eziyor. Commit'lenmemiş meydan okuma değişikliğinden geliyor (B10).
+- [x] K0.2 Lint (`npm run lint`) hatasız → **2 hata, Rafım dışı:** `tr.ts:1246` ve `en.ts:1251`'de `challenges.finished` iki kez tanımlı; ikincisi ("Biten meydan okumalar") birincisini ("Bitenler") eziyor. Commit'lenmemiş meydan okuma değişikliğinden geliyor (B10). **2026-12-07:** `npm run lint` hatasız (B10 kapandı).
 - [x] K0.3 Veritabanı testleri (`supabase/tests/run.sh`) yeşil (failures: 0)
 - [x] K0.4 Sayfa / yüzde ayrıştırma (`parsePage`, yüzde ↔ sayfa) sınır değerleri: boş, 0, son sayfa, son sayfa+1, negatif yok, %0, %100, %101
 - [x] K0.5 Rafım ekranındaki her `router.push` hedefinin route dosyası var (`/exhibit`, `/book/[id]`, `/session/[id]`, `/journal/[id]`, `/painting`, `/compose`, `/share/card`, `/add`)
@@ -142,7 +142,9 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Düzeltme:** `session/[id].tsx` `save`: dakika okuma odasındaki gibi tam dakika (`Math.floor(elapsed / 60)`). Ne dakika ne sayfa varsa okuma günü yazılmıyor. Toast: sayfa + dakika → eski metin; yalnız sayfa → "5 sayfa. Mum yanmaya devam ediyor"; yalnız dakika → "1 dk okudun"; hiçbiri yoksa ayraç değiştiyse ayraç metni, değişmediyse "Bir dakikadan kısa sürdü, takvimine eklenmedi" (TR/EN yeni iki metin).
   - **Simülatörde doğrulandı:** "Semaver" (katalog) Okuyorum. 14 sn seans, sayfa değişmeden Kaydet → "Bir dakikadan kısa sürdü, takvimine eklenmedi"; okuma geçmişinde okuma satırı yok. 10 sn seans, sayfa 5 → "5 sayfa. Mum yanmaya devam ediyor"; geçmiş "5 sayfa okudun, s. 5'e geldin" (dakika yok). 1 dk 13 sn seans, sayfa değişmeden → "1 dk okudun"; geçmişte bugün "5 sayfa okudun, s. 5'e geldin · 1 dk". Kitap sonra kaldırıldı (B8 ile okuma günleri de silindi).
   - **Kalan:** önceden kaydedilmiş "1 dk"lık kısa seanslar olduğu gibi kalıyor. Okuma odasıyla aynı kural (aşağı yuvarlama): 1 dk 50 sn "1 dk" sayılıyor.
-- **B10** `challenges.finished` TR/EN'de çift tanım (lint hatası, Rafım dışı).
+- **B10** ~~`challenges.finished` TR/EN'de çift tanım (lint hatası, Rafım dışı).~~ **Kendiliğinden kapandı (2026-12-07), kod değişikliği yok.**
+  - **Neden:** çift tanım, test sırasında commit'lenmemiş meydan okuma çalışmasındaydı ("Bitenler" hiçbir commit'te yok). O çalışma commit'lenirken (`b795595` "Translate challenges into English") tek tanım kaldı: `challenge.finished` = "Biten meydan okumalar" / "Finished challenges".
+  - **Doğrulandı:** `npm run lint` ve `npx eslint src/i18n/tr.ts src/i18n/en.ts` hatasız; `challenge` bloğunda başka yinelenen anahtar yok.
 
 ### Düşük
 - **B11** Yayınevi ("HarperCollins") kelime ortasından kırılıyor.
