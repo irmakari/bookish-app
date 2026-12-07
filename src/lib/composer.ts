@@ -1,6 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 
+import { showToast } from '@/components/ui';
+import { t } from '@/i18n';
+import { hasBlockedWord } from '@/lib/contentFilter';
+
 // State for a message field that empties after each send (club chat, notes, comments).
 //
 // On iOS with autocorrect on, the keyboard applies its pending correction just after the send ("Nasilsin" comes back
@@ -71,9 +75,14 @@ export function useComposer() {
     [update],
   );
 
-  // The trimmed text to send, or null when there is nothing (new) to send. Empties the field either way.
+  // The trimmed text to send, or null when there is nothing (new) to send. Empties the field, unless the text holds a
+  // word that may not be shared: then it stays for the reader to change, and a toast says why.
   const take = useCallback((): string | null => {
     const clean = current.current.trim();
+    if (hasBlockedWord(clean)) {
+      showToast(t().common.notAllowed);
+      return null;
+    }
     const last = sent.current;
     const now = Date.now();
     update('');

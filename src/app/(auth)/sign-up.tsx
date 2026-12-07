@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TextInput } from 'react-native';
+import { StyleSheet, type TextInput } from 'react-native';
 
 import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from '@/features/auth/AuthScreen';
@@ -8,6 +8,7 @@ import { HANDLE, handleFrom, isValidEmail, MIN_PASSWORD_LENGTH } from '@/feature
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
 import { PasswordField } from '@/features/auth/PasswordField';
 import { t } from '@/i18n';
+import { openLegalPage } from '@/lib/legalLinks';
 
 type Availability = 'unknown' | 'checking' | 'free' | 'taken';
 
@@ -171,6 +172,25 @@ export default function SignUpScreen() {
         </Text>
       ) : null}
       <Button label={s.createAccount} loading={submitting} onPress={submit} />
+      {/* Creating the account is agreeing to the terms (App Store 1.2: readers
+          share content, so the rules must be agreed to). */}
+      <Text variant="small" color="textSecondary" align="center">
+        {s.agree.before}
+        <Text variant="small" accessibilityRole="link" onPress={() => openLegalPage('terms')} style={styles.link}>
+          {s.agree.terms}
+        </Text>
+        {s.agree.middle}
+        <Text variant="small" accessibilityRole="link" onPress={() => openLegalPage('privacy')} style={styles.link}>
+          {s.agree.privacy}
+        </Text>
+        {s.agree.after}
+      </Text>
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  link: {
+    textDecorationLine: 'underline',
+  },
+});

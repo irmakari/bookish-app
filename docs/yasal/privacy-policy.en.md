@@ -112,7 +112,11 @@ We use the following services to run Bookish. They process your information only
 | **Google Books** and **Open Library** | Book search results and book covers | The search text, sent from our server and not linked to your account. Cover images may load directly on your phone, so these services can see your IP address. |
 | **Cloudflare** | This website and the domain | Standard connection information when you visit the site |
 
+These providers may use your information only to provide their service to us, and they are bound to protect it to the same or an equal standard as described in this policy. They may not use it for their own purposes, sell it, or use it for advertising.
+
 Some of these providers have servers outside Turkey and outside the EU. Such transfers are made in line with KVKK article 9 and, for EU readers, chapter V of the GDPR.
+
+**This website** uses no cookies, analytics or advertising tools.
 
 We do not share your information with anyone else. The only exception is a lawful request from a competent authority, and then only as much as the law requires.
 
@@ -125,9 +129,12 @@ We do not share your information with anyone else. The only exception is a lawfu
 - **Shared book catalogue:** Book information you added stays in the catalogue after your account is deleted, but it is no longer linked to you. A cover photo you uploaded stays if other readers use it. If nobody uses it, it is deleted.
 - **Backups:** Deleted data is removed for good from server backups once their retention period ends.
 
-## 7. Deleting your account
+## 7. Withdrawing permissions and deleting your account
 
-In the app, go to **Settings > Delete account**. This cannot be undone. If you cannot reach the app, write to destek@bookishapp.online from your account's email address.
+- **Notifications:** Turn off any kind of notification in **Settings > Notifications** in the app, or withdraw the permission entirely in your phone's settings. Turning notifications off does not block any other feature.
+- **Camera and photos:** Withdraw the permission at any time in your phone's **Settings > Bookish**.
+- **What you share:** Make your shelf, lists and notes visible only to you at any time, and delete your posts, comments and photos.
+- **Your account:** In the app, go to **Settings > Delete account**. Your information is deleted right away, as described in section 6. This cannot be undone. If you cannot reach the app, write to destek@bookishapp.online from your account's email address and we will delete it for you.
 
 ## 8. Your rights
 

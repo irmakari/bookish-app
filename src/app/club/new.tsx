@@ -6,6 +6,7 @@ import { BackButton, Button, PageHeader, Screen, showToast, Text, TextField } fr
 import type { Book } from '@/data/books';
 import { BookPicker, deadlineFrom, DeadlinePicker } from '@/features/club/BookPicker';
 import { createClub } from '@/features/club/clubStore';
+import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback } from '@/lib/haptics';
 import { useConfirmLeave } from '@/lib/navigation';
 import { spacing, themed } from '@/theme';
@@ -27,6 +28,7 @@ export default function NewClubScreen() {
 
   const save = async () => {
     if (!book || !ready) return;
+    if (hasBlockedWord(name, about)) return showToast(t().common.notAllowed);
     setSaving(true);
     try {
       const id = await createClub({ name, about, book, endsOn: deadlineFrom(days) });

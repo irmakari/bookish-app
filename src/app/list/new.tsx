@@ -6,6 +6,7 @@ import { BackButton, Button, confirm, ListGroup, ListRow, PageHeader, Screen, sh
 import { glass, visibilityIcon } from '@/features/lists/ListLedge';
 import { createList, deleteList, type ListColor, listById, listColorLabel, listColors, updateList, useLists } from '@/features/lists/listStore';
 import type { LibraryVisibility } from '@/features/profile/profileStore';
+import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -38,6 +39,7 @@ export default function ListFormScreen() {
 
   const save = async () => {
     if (!title.trim()) return;
+    if (hasBlockedWord(title, about)) return showToast(t().common.notAllowed);
     setSaving(true);
     try {
       if (existing) {

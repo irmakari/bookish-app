@@ -13,6 +13,7 @@ const ordinal = (n: number) => {
 
 export const en: Strings = {
   common: {
+    notAllowed: 'This text has language that can’t be shared on Bookish. Change it and try again.',
     back: 'Back',
     close: 'Close',
     cancel: 'Cancel',
@@ -327,6 +328,13 @@ export const en: Strings = {
     tagline: 'Every book you read, on your shelf',
     pitch: 'Build your shelf, take notes as you read, and read together with friends.',
     createAccount: 'Create account',
+    agree: {
+      before: 'By creating an account, you agree to the ',
+      terms: 'Terms of Use',
+      middle: ' and the ',
+      privacy: 'Privacy Policy',
+      after: '.',
+    },
     haveAccount: 'I already have an account',
     welcomeBack: 'Welcome back',
     shelfWaiting: 'Your shelf is waiting.',
@@ -1819,6 +1827,10 @@ export const en: Strings = {
     notesDetail: 'When they leave you a post-it or a note on a book on your shelf',
     data: 'Data',
     goodreads: 'Import from Goodreads',
+    helpAndLegal: 'Help and legal',
+    support: 'Support',
+    privacyPolicy: 'Privacy Policy',
+    terms: 'Terms of Use',
     version: 'Version',
     signOut: 'Sign out',
     signingOut: 'Signing out…',

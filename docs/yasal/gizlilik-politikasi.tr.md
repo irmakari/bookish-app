@@ -103,7 +103,11 @@ Bookish'i çalıştırmak için aşağıdaki hizmetlerden yararlanıyoruz. Bilgi
 | **Google Books** ve **Open Library** | Kitap arama sonuçları ve kitap kapakları | Arama metni (hesabınla ilişkilendirilmeden, sunucumuzdan). Kapak resimleri doğrudan telefonundan yüklenebilir, bu sırada IP adresini görebilirler. |
 | **Cloudflare** | Bu web sitesi ve alan adı | Siteyi ziyaret ettiğinde standart bağlantı bilgileri |
 
+Bu hizmet sağlayıcılar bilgilerini yalnızca bize hizmet vermek için kullanabilir ve bu politikada anlatılanla aynı ya da eşdeğer düzeyde korumakla yükümlüdür. Bilgilerini kendi amaçları için kullanamaz, satamaz ya da reklam için işleyemezler.
+
 Bu hizmetlerin bazılarının sunucuları Türkiye dışındadır. Kişisel verilerin yurt dışına aktarımı KVKK'nın 9. maddesine uygun şekilde yapılır.
+
+**Bu web sitesi** çerez, analiz ya da reklam aracı kullanmaz.
 
 Bilgilerini bunların dışında kimseyle paylaşmayız. Ancak yetkili bir makamın hukuka uygun talebi olursa zorunlu olan kadarını paylaşabiliriz.
 
@@ -116,9 +120,12 @@ Bilgilerini bunların dışında kimseyle paylaşmayız. Ancak yetkili bir makam
 - **Ortak kitap kataloğu:** Kataloğa eklediğin kitap bilgileri, hesabın silinse de katalogda kalır, ama artık seninle ilişkili değildir. Yüklediğin bir kapak fotoğrafını başka okurlar da kullanıyorsa o kapak kalır, kimse kullanmıyorsa silinir.
 - Silinen veriler sunucu yedeklerinden, yedeklerin saklama süresi dolunca kalıcı olarak silinir.
 
-## 7. Hesabını silmek
+## 7. İzinlerini geri almak ve hesabını silmek
 
-Uygulamada **Ayarlar > Hesabı sil**. İşlem geri alınamaz. Uygulamaya erişemiyorsan destek@bookishapp.online adresine, hesabının e-postasından yaz.
+- **Bildirimler:** Uygulamada **Ayarlar > Bildirimler**'den istediğin bildirimi kapatabilir, telefonunun ayarlarından bildirim iznini tamamen geri alabilirsin. Bildirimleri kapatmak uygulamanın başka hiçbir özelliğini engellemez.
+- **Kamera ve fotoğraflar:** İznini telefonunun **Ayarlar > Bookish** bölümünden istediğin zaman geri alabilirsin.
+- **Paylaştıkların:** Rafının görünürlüğünü, listelerini ve notlarını istediğin an yalnızca sana açık hâle getirebilir; gönderilerini, yorumlarını ve fotoğraflarını silebilirsin.
+- **Hesabın:** Uygulamada **Ayarlar > Hesabı sil**. Bilgilerin 6. bölümde anlatıldığı gibi hemen silinir. İşlem geri alınamaz. Uygulamaya erişemiyorsan hesabının e-postasından destek@bookishapp.online adresine yaz, hesabını senin için silelim.
 
 ## 8. Hakların
 

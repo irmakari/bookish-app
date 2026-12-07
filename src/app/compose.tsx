@@ -23,6 +23,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { FeedCard } from '@/features/feed/FeedCard';
 import { editPost, me, postById, publish } from '@/features/feed/feedStore';
 import { myBooks, setPage, setRating, useLibrary } from '@/features/library/libraryStore';
+import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { fold } from '@/lib/turkish';
@@ -94,6 +95,7 @@ export default function ComposeScreen() {
 
   const share = () => {
     if (!book || problem) return;
+    if (hasBlockedWord(text)) return showToast(t().common.notAllowed);
     allowLeave();
     if (editing) {
       editPost(editing.id, { text: text.trim(), page: kind === 'review' ? undefined : pageNumber, rating });

@@ -4,7 +4,13 @@ Bir sorun mu var, bir önerin mi? Bize yaz: **destek@bookishapp.online**
 
 Genelde 1–2 iş günü içinde yanıt veririz. Yazarken şunları eklersen daha hızlı yardımcı olabiliriz: kullanıcı adın, telefonunun modeli ve sorunun ne zaman, hangi ekranda olduğu. Bir ekran görüntüsü de çok işe yarar.
 
-Uygunsuz bir içerik ya da kişi görürsen en hızlı yol, uygulamadaki **Şikâyet et** düğmesi.
+Uygunsuz bir içerik ya da kişi görürsen en hızlı yol, uygulamadaki **Şikâyet et** düğmesi. Şikâyetleri 24 saat içinde inceleriz.
+
+## İletişim
+
+- **Geliştirici:** Irmak Arı
+- **E-posta:** destek@bookishapp.online
+- **Adres:** İstanbul, Türkiye
 
 ## Sık sorulanlar
 
@@ -35,7 +41,7 @@ Notların, sen paylaşmadıkça yalnızca sende kalır. Bir notu paylaşırsan a
 
 **Birini nasıl engellerim ya da şikâyet ederim?**
 - **Şikâyet et** her gönderinin, yorumun, post-it'in, kulüp mesajının ve profilin menüsünde var. Şikâyet ederken o kişiyi de engelleyebilirsin.
-- **Engelle** kişinin profilinde, ayrıca post-it ve kulüp mesajı menüsünde.
+- **Engelle** kişinin profilinde, ayrıca yorum, post-it ve kulüp mesajı menüsünde.
 - Engellediğin kişiyle birbirinizin paylaştıklarını görmezsiniz ve takip iki taraftan da kalkar. Engellendiğini ona söylemeyiz.
 - Engeli **Ayarlar > Engellediklerin**'den kaldırabilirsin.
 

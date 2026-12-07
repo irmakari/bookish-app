@@ -21,6 +21,7 @@ import {
 } from '@/features/reminders/reminders';
 import { setTheme, useTheme } from '@/features/theme';
 import { tapFeedback } from '@/lib/haptics';
+import { openLegalPage } from '@/lib/legalLinks';
 import { colors, radii, spacing, themed, themeLabel, themeNames, themes } from '@/theme';
 import { languageName, languages, setLanguage, t, useLanguage } from '@/i18n';
 
@@ -258,6 +259,13 @@ export default function SettingsScreen() {
 
       <ListGroup title={s.data}>
         <Row icon="share" label={s.goodreads} onPress={() => setImporting(true)} />
+      </ListGroup>
+
+      {/* The website's pages, opened in the browser. */}
+      <ListGroup title={s.helpAndLegal}>
+        <Row icon="comment" label={s.support} onPress={() => openLegalPage('support')} />
+        <Row icon="lock" label={s.privacyPolicy} onPress={() => openLegalPage('privacy')} />
+        <Row icon="bookmark" label={s.terms} onPress={() => openLegalPage('terms')} />
       </ListGroup>
 
       <ListGroup title="Bookish">

@@ -8,6 +8,8 @@ import { genitive, inWord, toNumber } from '@/lib/turkish';
 
 export const tr = {
   common: {
+    // When a shared text holds a word the content filter keeps out (lib/contentFilter).
+    notAllowed: 'Bu metinde Bookish’te paylaşılamayacak bir ifade var. Değiştirip tekrar dene.',
     back: 'Geri',
     close: 'Kapat',
     cancel: 'Vazgeç',
@@ -322,6 +324,14 @@ export const tr = {
     tagline: 'Okuduğun her kitap rafında',
     pitch: 'Rafını kur, okurken not al, arkadaşlarınla birlikte oku.',
     createAccount: 'Hesap oluştur',
+    // Under the sign-up button; the two names open the pages on the website.
+    agree: {
+      before: 'Hesap oluşturarak ',
+      terms: 'Kullanım Koşulları',
+      middle: '’nı ve ',
+      privacy: 'Gizlilik Politikası',
+      after: '’nı kabul etmiş olursun.',
+    },
     haveAccount: 'Zaten hesabım var',
     welcomeBack: 'Tekrar hoş geldin',
     shelfWaiting: 'Rafın seni bekliyor.',
@@ -1774,6 +1784,10 @@ export const tr = {
     notesDetail: 'Sana post-it bıraktıklarında ya da rafındaki bir kitaba not düştüklerinde',
     data: 'Veriler',
     goodreads: 'Goodreads’ten içe aktar',
+    helpAndLegal: 'Yardım ve yasal',
+    support: 'Destek',
+    privacyPolicy: 'Gizlilik Politikası',
+    terms: 'Kullanım Koşulları',
     version: 'Sürüm',
     signOut: 'Çıkış yap',
     signingOut: 'Çıkış yapılıyor…',
