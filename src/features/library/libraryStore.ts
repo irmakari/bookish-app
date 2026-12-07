@@ -209,6 +209,21 @@ export function entryOf(id: string): Entry | undefined {
   return state.entries[id];
 }
 
+// The last day the reader read this book since starting it this time, so a
+// finish day is never put before reading that came after it. An earlier
+// read's days, before the start, do not count.
+export function lastReadingDay(id: string, current: State = state): string | undefined {
+  const started = current.entries[id]?.startedAt?.slice(0, 10);
+  let last: string | undefined;
+  for (const session of current.sessions) {
+    if (session.bookId !== id || (!session.pages && !session.minutes)) continue;
+    const date = session.date.slice(0, 10);
+    if (started && date < started) continue;
+    if (!last || date > last) last = date;
+  }
+  return last;
+}
+
 // --- Rows ------------------------------------------------------------------
 
 function entryRow(userId: string, bookId: string, entry: Entry) {

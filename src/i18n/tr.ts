@@ -503,6 +503,7 @@ export const tr = {
     otherDay: 'Başka bir gün',
     forgot: 'Hatırlamıyorum',
     undatedNote: 'Tarihsiz kitaplar rafında durur ama yıllık sayılarına ve yıl özetine girmez.',
+    finishNotBefore: (day: string) => `Bu kitabı en son okuduğun gün: ${day}. Bitirdiğin gün bundan önce olamaz.`,
     removeDate: 'Tarihi kaldır',
     pagesThatDayBody: (day: string) =>
       `İstersen ${day} kaç sayfa okuduğunu yaz. O günün okuması sayılır; mumun ve tablon ona göre yanar. Boş bırakırsan yalnızca bitirdiğin gün kaydedilir.`,

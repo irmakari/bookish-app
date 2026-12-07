@@ -7,7 +7,7 @@ import { tapFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { FinishDateChoice } from './DayPicker';
-import { type Entry, libraryState, setStatus } from './libraryStore';
+import { type Entry, lastReadingDay, libraryState, setStatus } from './libraryStore';
 import { PagesThatDayForm } from './PagesThatDay';
 import { t } from '@/i18n';
 
@@ -104,7 +104,7 @@ export function StatusSheet({ book, onClose, onPicked }: StatusSheetProps) {
           onDone={close}
         />
       ) : askingDate ? (
-        <FinishDateChoice onPick={finish} />
+        <FinishDateChoice onPick={finish} min={book && current ? lastReadingDay(book.id) : undefined} />
       ) : (
         <View style={styles.list}>
           {options.map((option) => {

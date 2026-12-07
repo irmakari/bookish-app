@@ -508,6 +508,7 @@ export const en: Strings = {
     otherDay: 'Another day',
     forgot: 'I don’t remember',
     undatedNote: 'Books without a date stay on your shelf but don’t count in your yearly numbers or your year in review.',
+    finishNotBefore: (day) => `Last read: ${day}. The day you finished can’t be earlier.`,
     removeDate: 'Remove the date',
     pagesThatDayBody: (day) =>
       `If you like, say how many pages you read on ${day}. It counts as a reading day, so your candle and painting light up for it. Leave it blank and only the day you finished is saved.`,

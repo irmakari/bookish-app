@@ -46,7 +46,7 @@ import { DateSheet } from '@/features/library/DayPicker';
 import { FinishSheet, PageSheet } from '@/features/library/editors';
 import { usePercentMode } from '@/features/library/percentMode';
 import { PostItDeck } from '@/features/feed/PostItNote';
-import { type Entry, removeFromLibrary, setDates, setOwnCover, setRating, setRibbon, touch, useEntry } from '@/features/library/libraryStore';
+import { type Entry, lastReadingDay, removeFromLibrary, setDates, setOwnCover, setRating, setRibbon, touch, useEntry } from '@/features/library/libraryStore';
 import { Ribbon, ribbonColour, ribbonColours } from '@/features/shelf/Ribbon';
 import { StatusSheet } from '@/features/library/StatusSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
@@ -471,7 +471,7 @@ export default function BookScreen() {
           onClose={() => setEditingDate(null)}
           title={t().book.whenFinished}
           value={entry?.finishedAt ?? null}
-          min={entry?.startedAt}
+          min={latest(entry?.startedAt, lastReadingDay(book.id))}
           onSave={(date) => {
             setDates(book.id, { finishedAt: date });
             setEditingDate(null);
@@ -532,6 +532,13 @@ export default function BookScreen() {
       </View>
     </GestureDetector>
   );
+}
+
+// The later of two days, either of which may be missing: the first day a
+// finish can be put on is after both the start and the last day read.
+function latest(a: string | undefined, b: string | undefined): string | undefined {
+  if (!a || !b) return a ?? b;
+  return a.slice(0, 10) > b ? a : b;
 }
 
 function journalSummary(entry: Entry | undefined): string {
