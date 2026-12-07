@@ -27,10 +27,16 @@ import {
 export const ROOM_IMAGE: ImageSourcePropType = require('../../../assets/cafe/cafe-room.jpg');
 // A tiny blurred copy that shows at once while the big picture loads.
 export const ROOM_PREVIEW: ImageSourcePropType = require('../../../assets/cafe/cafe-room-preview.jpg');
-export const WORLD_WIDTH = 2000;
-export const WORLD_HEIGHT = 1116;
-// The dark ground around the café in the picture, for the space past it.
-export const GROUND = '#4f3527';
+// The picture is docs/kafe/kafe-masali-v3.webp (1774 x 887), the café made
+// wider for a full club of 30, measured in its own pixels and scaled by 1.4
+// so its tables are as big as the old café's and the readers keep their size.
+// The asset is 2 pixels per point, upscaled and lightly sharpened.
+export const WORLD_WIDTH = 2484;
+export const WORLD_HEIGHT = 1242;
+// The dark ground around the café in the picture, for the space past it:
+// the middle of the picture's bottom edge, whose last 17 points fade into it
+// so no line shows where the room slides up from under the buttons.
+export const GROUND = '#51321d';
 
 // A picture placed in the world by one of its own points (its "foot"): the
 // spot on the floor it stands on, as a share of the picture's width and
@@ -154,27 +160,34 @@ export type Seat = {
 // The round café tables in the picture: the middle of each table top and
 // which of its seats are used. A top is an ellipse TOP_RADIUS wide either
 // way and half that up and down; the table's foot is TABLE_HEIGHT below it.
-// The table right behind the long one has no seats: sitters there would end
-// up on the long table.
+// A side that would put its reader on the long table or in an armchair has
+// no seat.
 const TOP_RADIUS = 55;
-const TABLE_HEIGHT = 98;
+const TABLE_HEIGHT = 85;
 type RoundTable = { id: string; x: number; y: number; left?: boolean; right?: boolean; back?: boolean; rightDepth?: number };
 const ROUND_TABLES: RoundTable[] = [
-  { id: 'a', x: 1017, y: 652, left: true, right: true },
-  { id: 'c', x: 1177, y: 725, left: true, right: true, back: true },
-  // Its right side is taken by the cream armchair: the second reader sits behind it.
-  { id: 'd', x: 1337, y: 655, left: true, back: true },
-  // Its right chair stands behind the long table's corner, which is drawn over it.
-  { id: 'e', x: 702, y: 798, left: true, right: true, rightDepth: 830 },
-  { id: 'f', x: 1336, y: 800, left: true, right: true },
-  { id: 'g', x: 1177.5, y: 875, left: true, right: true, back: true },
-  { id: 'h', x: 1018, y: 950, left: true, right: true },
+  { id: 'a', x: 968.8, y: 631.4, left: true, right: true },
+  // Its left side is the long table's right end.
+  { id: 'b', x: 1134, y: 704.2, right: true, back: true },
+  // Behind the long table: its right side is on it.
+  { id: 'c', x: 812, y: 707, left: true, back: true },
+  { id: 'd', x: 1292.2, y: 637, left: true, right: true },
+  // By the fire, between the armchairs and the long table's left end.
+  { id: 'e', x: 652.4, y: 781.2, left: true },
+  { id: 'f', x: 1290.8, y: 786.8, left: true, right: true },
+  { id: 'g', x: 1132.6, y: 852.6, left: true, right: true },
+  { id: 'h', x: 1510.6, y: 837.2, left: true, right: true, back: true },
+  { id: 'i', x: 1834, y: 788.2, left: true, right: true, back: true },
+  { id: 'j', x: 968.8, y: 929.6, left: true, right: true },
+  { id: 'k', x: 1324.4, y: 970.2, left: true, right: true },
+  { id: 'l', x: 1682.8, y: 950.6, left: true, right: true, back: true },
+  { id: 'm', x: 2058, y: 882, left: true, right: true, back: true },
 ];
 
 // The long communal table: its far edge runs up to the right from its left
 // corner, and three readers sit side by side behind it at these places.
-const longTableFarEdge = (x: number) => 875 - 0.4708 * (x - 780);
-const LONG_TABLE_PLACES = [845, 915, 985];
+const longTableFarEdge = (x: number) => 858.2 - 0.4486 * (x - 731.5);
+const LONG_TABLE_PLACES = [797, 867, 937];
 
 // The tops of the tables that readers sit behind, cut from the picture, to
 // be drawn again over those readers, and likewise other things in the
@@ -190,16 +203,17 @@ export type TableTop = {
 };
 export const TABLE_TOPS: TableTop[] = [
   // Late enough that whoever sits at the table's right end is behind its corner.
-  { key: 'top-long', source: require('../../../assets/cafe/top-long.png'), left: 779, top: 761, width: 317, height: 159, depth: 840 },
-  { key: 'top-c', source: require('../../../assets/cafe/top-c.png'), left: 1121, top: 696, width: 113, height: 58, depth: 725 },
-  { key: 'top-g', source: require('../../../assets/cafe/top-g.png'), left: 1121, top: 846, width: 113, height: 58, depth: 875 },
-  { key: 'top-d', source: require('../../../assets/cafe/top-d.png'), left: 1281, top: 626, width: 113, height: 58, depth: 655 },
+  { key: 'top-long', source: require('../../../assets/cafe/top-long.png'), left: 725, top: 742, width: 329, height: 161, depth: 840 },
+  // The round tables with a seat behind them, each at its table's depth.
+  { key: 'top-b', source: require('../../../assets/cafe/top-b.png'), left: 1076, top: 672.7, width: 116, height: 67, depth: 704.2 },
+  { key: 'top-c', source: require('../../../assets/cafe/top-c.png'), left: 754, top: 675.5, width: 116, height: 67, depth: 707 },
+  { key: 'top-h', source: require('../../../assets/cafe/top-h.png'), left: 1452.6, top: 805.7, width: 116, height: 67, depth: 837.2 },
+  { key: 'top-i', source: require('../../../assets/cafe/top-i.png'), left: 1776, top: 756.7, width: 116, height: 67, depth: 788.2 },
+  { key: 'top-l', source: require('../../../assets/cafe/top-l.png'), left: 1624.8, top: 919.1, width: 116, height: 67, depth: 950.6 },
+  { key: 'top-m', source: require('../../../assets/cafe/top-m.png'), left: 2000, top: 850.5, width: 116, height: 67, depth: 882 },
   // The coffee table by the fire, with its plant and cups, in front of whoever
   // sits in the armchair behind it.
-  { key: 'top-coffee', source: require('../../../assets/cafe/top-coffee.png'), left: 536, top: 676, width: 108, height: 76, depth: 760 },
-  // The side table with a plant between the cream armchairs, in front of the
-  // feet of whoever sits on the stool behind it.
-  { key: 'top-plant', source: require('../../../assets/cafe/top-plant.png'), left: 1476, top: 622, width: 66, height: 62, depth: 700 },
+  { key: 'top-coffee', source: require('../../../assets/cafe/top-coffee.png'), left: 493.3, top: 650, width: 97, height: 87.2, depth: 760 },
 ];
 
 function buildSeats(): Seat[] {
@@ -252,8 +266,8 @@ function buildSeats(): Seat[] {
   // spot under the reader's feet.
   seats.push({
     id: 'armchair-back',
-    x: 603,
-    y: 746,
+    x: 555,
+    y: 729,
     mirrored: false,
     nameSide: 'right',
     armchair: true,
@@ -261,28 +275,13 @@ function buildSeats(): Seat[] {
   });
   // The two armchairs either side of it, turned toward the table: the spot
   // under each one.
-  seats.push({ id: 'armchair-left', x: 443, y: 793, mirrored: false, nameSide: 'left', armchair: true });
-  seats.push({ id: 'armchair-right', x: 742, y: 793, mirrored: true, nameSide: 'right', armchair: true });
-  // The cream armchair by the window that faces us: the spot under it.
-  seats.push({ id: 'armchair-window', x: 1424, y: 712, mirrored: false, nameSide: 'left', armchair: true, cream: true });
-  // Two stools at the window bar, the third and the fifth: the middle of
-  // each stool's top. Their sitters have their back to the bar and face the
-  // room; on the other stools their legs would end up on the armchairs in
-  // front. A stool stands 80 tall, which places it among the others.
-  [
-    { x: 1582, y: 607 },
-    { x: 1702, y: 660 },
-  ].forEach((stool, index) => {
-    seats.push({
-      id: `stool-${index}`,
-      x: stool.x,
-      y: stool.y,
-      mirrored: true,
-      nameSide: 'right',
-      stool: true,
-      depth: stool.y + 80,
-    });
-  });
+  seats.push({ id: 'armchair-left', x: 396, y: 776, mirrored: false, nameSide: 'left', armchair: true });
+  seats.push({ id: 'armchair-right', x: 695, y: 776, mirrored: true, nameSide: 'right', armchair: true });
+  // The two cream armchairs by the window that face us: the spot under each.
+  // This café has no bar stools; a stool seat is still drawn if a picture
+  // brings them back.
+  seats.push({ id: 'armchair-window', x: 1595, y: 670, mirrored: false, nameSide: 'left', armchair: true, cream: true });
+  seats.push({ id: 'armchair-window-2', x: 1758, y: 710, mirrored: false, nameSide: 'right', armchair: true, cream: true });
   return seats;
 }
 
@@ -309,7 +308,7 @@ export function readerPicture(seat: Seat, body: Body): { sprite: ReaderSprite; s
 
 // The heart of the room, where readers start filling seats from: the long
 // table, so its three places fill together.
-const HEART = { x: 915, y: 830 };
+const HEART = { x: 867, y: 815 };
 
 // Seats from nearest the heart outwards, so readers sit close together.
 export const SEATS_BY_NEARNESS = [...SEATS].sort(
