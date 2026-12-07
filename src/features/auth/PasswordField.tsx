@@ -7,6 +7,9 @@ import { t } from '@/i18n';
 
 type Props = Omit<ComponentProps<typeof TextField>, 'secureTextEntry'>;
 
+// Room for the widest of "Göster", "Gizle", "Show", "Hide" and its margin.
+const TOGGLE_ROOM = 84;
+
 // A password field that can be read back, so a typo does not end in a reset.
 // Empty, it shows a row of dots, the way a typed password looks.
 export const PasswordField = forwardRef<TextInput, Props>(function PasswordField(props, ref) {
@@ -20,6 +23,11 @@ export const PasswordField = forwardRef<TextInput, Props>(function PasswordField
         placeholder="••••••••"
         {...props}
         secureTextEntry={!visible}
+        // The show / hide button sits at the right edge: the text stops
+        // before it, and the system's clear button, which would sit on it,
+        // is left out.
+        clearButtonMode="never"
+        style={[{ paddingRight: TOGGLE_ROOM }, props.style]}
       />
       <Pressable
         accessibilityRole="button"

@@ -1,30 +1,13 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 
 import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from '@/features/auth/AuthScreen';
-import { isUsernameAvailable, isValidEmail, MIN_PASSWORD_LENGTH, signUp } from '@/features/auth/authApi';
+import { isUsernameAvailable, signUp } from '@/features/auth/authApi';
+import { HANDLE, handleFrom, isValidEmail, MIN_PASSWORD_LENGTH } from '@/features/auth/rules';
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
 import { PasswordField } from '@/features/auth/PasswordField';
 import { t } from '@/i18n';
-
-const HANDLE = /^[a-z0-9._]{3,20}$/;
-
-// A handle made from a name: "İrmak Arı" is "irmakari".
-function handleFrom(name: string) {
-  return name
-    .toLocaleLowerCase('tr-TR')
-    .replace(/ı/g, 'i')
-    .replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u')
-    .replace(/ş/g, 's')
-    .replace(/ö/g, 'o')
-    .replace(/ç/g, 'c')
-    .normalize('NFD')
-    .replace(/[^a-z0-9._]/g, '')
-    .slice(0, 20);
-}
 
 type Availability = 'unknown' | 'checking' | 'free' | 'taken';
 
@@ -104,7 +87,16 @@ export default function SignUpScreen() {
     // Otherwise the reader is signed in and the root layout takes over.
   };
 
-  if (awaitingConfirmation) return <ConfirmEmail email={email} onBack={() => router.replace('/sign-in')} />;
+  // Back to the form as it was filled, so a mistyped address can be fixed.
+  if (awaitingConfirmation) {
+    return <ConfirmEmail email={email} backLabel={s.changeEmail} onBack={() => setAwaitingConfirmation(false)} />;
+  }
+
+  // A message about the last try stops applying once any field changes.
+  const typed = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setFailure(null);
+  };
 
   return (
     <AuthScreen
@@ -114,9 +106,9 @@ export default function SignUpScreen() {
     >
       <TextField
         label={s.yourName}
-        placeholder="user"
+        placeholder={s.namePlaceholder}
         value={name}
-        onChangeText={setName}
+        onChangeText={typed(setName)}
         error={showErrors && !!nameError}
         hint={showErrors ? nameError : undefined}
         autoComplete="name"
@@ -129,9 +121,9 @@ export default function SignUpScreen() {
       <TextField
         ref={handleField}
         label={s.handle}
-        placeholder="user"
+        placeholder={handleFrom(s.namePlaceholder)}
         value={handle}
-        onChangeText={(text) => setTypedHandle(text.toLocaleLowerCase('tr-TR').replace(/\s/g, ''))}
+        onChangeText={typed((text) => setTypedHandle(handleFrom(text)))}
         error={!!handleError && (showErrors || availability === 'taken')}
         hint={handleNote}
         autoCapitalize="none"
@@ -146,7 +138,7 @@ export default function SignUpScreen() {
         label={s.email}
         placeholder="user@example.com"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={typed(setEmail)}
         error={showErrors && !!emailError}
         hint={showErrors ? emailError : undefined}
         autoCapitalize="none"
@@ -162,10 +154,13 @@ export default function SignUpScreen() {
         ref={passwordField}
         label={s.password}
         value={password}
-        onChangeText={setPassword}
+        onChangeText={typed(setPassword)}
         error={showErrors && !!passwordError}
         hint={showErrors ? passwordError : s.passwordHint(MIN_PASSWORD_LENGTH)}
-        textContentType="newPassword"
+        // Not newPassword: without an associated domain iOS offers a strong
+        // password it cannot keep with the site, and on some setups the field
+        // locks behind its yellow cover. Back to newPassword with webcredentials.
+        textContentType="password"
         autoComplete="new-password"
         returnKeyType="go"
         onSubmitEditing={submit}

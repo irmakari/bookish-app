@@ -1,30 +1,34 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from '@/features/auth/AuthScreen';
 import {
   cancelPasswordReset,
-  isValidEmail,
-  MIN_PASSWORD_LENGTH,
   requestPasswordReset,
   saveNewPassword,
   verifyResetCode,
 } from '@/features/auth/authApi';
 import { PasswordField } from '@/features/auth/PasswordField';
+import { isEmailCode, isValidEmail, MIN_PASSWORD_LENGTH } from '@/features/auth/rules';
+import { useCooldown } from '@/features/auth/useCooldown';
 import { t } from '@/i18n';
 
 type Step = 'email' | 'code' | 'password';
 
 // Three steps: the email to send a code to, the code, then a new password.
+// An email typed on the sign-in form comes along, so it is not asked twice.
 export default function ForgotPasswordScreen() {
+  const params = useLocalSearchParams<{ email?: string }>();
   const [step, setStep] = useState<Step>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const cooldown = useCooldown(60);
   // Once a code is accepted there is a half-open recovery session. However
   // the screen is left before the new password is saved (the button, the
   // edge swipe, Android's back), it is dropped, so nobody is signed in by it.
@@ -42,12 +46,13 @@ export default function ForgotPasswordScreen() {
 
   const s = t().auth;
   const emailError = isValidEmail(email) ? undefined : s.emailInvalid;
-  const codeError = /^\d{6,10}$/.test(code.trim()) ? undefined : s.codeMissing;
+  const codeError = isEmailCode(code) ? undefined : s.codeMissing;
   const passwordError = password.length >= MIN_PASSWORD_LENGTH ? undefined : s.passwordTooShort(MIN_PASSWORD_LENGTH);
 
   const run = async (check: string | undefined, action: () => Promise<{ ok: boolean; message?: string }>, next?: Step) => {
     setShowErrors(true);
     setFailure(null);
+    setNotice(null);
     if (check) return;
     setSubmitting(true);
     const result = await action();
@@ -59,6 +64,60 @@ export default function ForgotPasswordScreen() {
     setShowErrors(false);
     if (next) setStep(next);
   };
+
+  // A message about the last try stops applying once the field changes.
+  const typed = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setFailure(null);
+  };
+
+  const sendCode = () =>
+    run(
+      emailError,
+      async () => {
+        const result = await requestPasswordReset(email);
+        if (result.ok) cooldown.start();
+        return result;
+      },
+      'code',
+    );
+
+  const sendAgain = async () => {
+    setFailure(null);
+    setNotice(null);
+    setSubmitting(true);
+    const result = await requestPasswordReset(email);
+    setSubmitting(false);
+    if (!result.ok) {
+      setFailure(result.message);
+      return;
+    }
+    cooldown.start();
+    setCode('');
+    setShowErrors(false);
+    setNotice(s.newCodeSent);
+  };
+
+  // Back to the first step to fix a mistyped address.
+  const changeEmail = () => {
+    setStep('email');
+    setCode('');
+    setFailure(null);
+    setNotice(null);
+    setShowErrors(false);
+  };
+
+  const checkCode = () => run(codeError, () => verifyResetCode(email, code), 'password');
+
+  // Once saved, the reader is signed in and the root layout takes over.
+  const savePassword = () =>
+    run(passwordError, async () => {
+      // Saving signs the reader in and closes this screen: not a cancel.
+      saving.current = true;
+      const result = await saveNewPassword(password);
+      if (!result.ok) saving.current = false;
+      return result;
+    });
 
   const back = () => {
     if (router.canGoBack()) router.back();
@@ -76,37 +135,47 @@ export default function ForgotPasswordScreen() {
           label={s.email}
           placeholder="user@example.com"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={typed(setEmail)}
           error={showErrors && !!emailError}
           hint={showErrors ? emailError : undefined}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
+          textContentType="emailAddress"
           autoComplete="email"
+          returnKeyType="send"
+          onSubmitEditing={sendCode}
         />
       ) : null}
       {step === 'code' ? (
         <TextField
           label={s.code}
           value={code}
-          onChangeText={(text) => setCode(text.replace(/[^0-9]/g, ''))}
+          onChangeText={typed((text) => setCode(text.replace(/[^0-9]/g, '')))}
           error={showErrors && !!codeError}
           hint={showErrors ? codeError : undefined}
           keyboardType="number-pad"
           textContentType="oneTimeCode"
           autoComplete="one-time-code"
           maxLength={10}
+          returnKeyType="go"
+          onSubmitEditing={checkCode}
         />
       ) : null}
       {step === 'password' ? (
         <PasswordField
           label={s.newPassword}
           value={password}
-          onChangeText={setPassword}
+          onChangeText={typed(setPassword)}
           error={showErrors && !!passwordError}
           hint={showErrors ? passwordError : s.passwordHint(MIN_PASSWORD_LENGTH)}
-          textContentType="newPassword"
+          // Not newPassword: without an associated domain iOS offers a strong
+          // password it cannot keep with the site, and on some setups the field
+          // locks behind its yellow cover. Back to newPassword with webcredentials.
+          textContentType="password"
           autoComplete="new-password"
+          returnKeyType="go"
+          onSubmitEditing={savePassword}
         />
       ) : null}
       {failure ? (
@@ -114,25 +183,25 @@ export default function ForgotPasswordScreen() {
           {failure}
         </Text>
       ) : null}
-      {step === 'email' ? (
-        <Button label={s.sendCode} loading={submitting} onPress={() => run(emailError, () => requestPasswordReset(email), 'code')} />
+      {notice ? (
+        <Text variant="small" color="textSecondary" accessibilityLiveRegion="polite">
+          {notice}
+        </Text>
       ) : null}
+      {step === 'email' ? <Button label={s.sendCode} loading={submitting} onPress={sendCode} /> : null}
       {step === 'code' ? (
-        <Button label={s.continue} loading={submitting} onPress={() => run(codeError, () => verifyResetCode(email, code), 'password')} />
+        <>
+          <Button label={s.continue} loading={submitting} onPress={checkCode} />
+          <Button
+            variant="quiet"
+            label={cooldown.left ? s.resendIn(cooldown.left) : s.resend}
+            disabled={submitting || cooldown.left > 0}
+            onPress={sendAgain}
+          />
+          <Button variant="quiet" label={s.changeEmail} disabled={submitting} onPress={changeEmail} />
+        </>
       ) : null}
-      {step === 'password' ? (
-        // Once saved, the reader is signed in and the root layout takes over.
-        <Button label={s.savePassword} loading={submitting} onPress={() =>
-            run(passwordError, async () => {
-              // Saving signs the reader in and closes this screen: not a cancel.
-              saving.current = true;
-              const result = await saveNewPassword(password);
-              if (!result.ok) saving.current = false;
-              return result;
-            })
-          }
-        />
-      ) : null}
+      {step === 'password' ? <Button label={s.savePassword} loading={submitting} onPress={savePassword} /> : null}
       <Button variant="quiet" label={t().common.cancel} disabled={submitting} onPress={back} />
     </AuthScreen>
   );
