@@ -137,28 +137,79 @@ function hex(value: number): string {
   return Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0');
 }
 
-// The cover's main colour: the one most of it is painted in, which is the
-// colour the real spine usually carries too. Small type and pictures lose
-// to the background they sit on.
+type Tally = { count: number; r: number; g: number; b: number };
+
+const tally = (): Tally => ({ count: 0, r: 0, g: 0, b: 0 });
+
+function add(into: Tally, r: number, g: number, b: number) {
+  into.count += 1;
+  into.r += r;
+  into.g += g;
+  into.b += b;
+}
+
+// Hue in steps of 15 degrees; a cover's colour is judged three steps at a
+// time, so a red either side of 0 degrees still counts as one red.
+const HUE_BINS = 24;
+// Below this a pixel is a grey, and below DARK it is too dark to tell its
+// colour at all (shadow, black print).
+const SATURATED = 0.25;
+const DARK = 0.2;
+const LIGHT = 0.8;
+// A colour wins over a grey a little short of a majority: a shadow or a
+// dark picture on the cover is grey too, and should not decide the spine.
+const COLOUR_WEIGHT = 1.35;
+
+// The cover's main colour, for the spine on the shelf. Pixels are sorted by
+// hue, not by exact colour: light falls unevenly on a photographed cover,
+// which spreads one paint over many shades, while its shadows all fall
+// into one near-black. Counting shades made the shadows win; counting hues
+// keeps the paint together, whatever the light. A cover that is mostly
+// black, white or grey still gets that.
 export function mainColour(pixels: Pixels, box: Box): string {
   // Stay off the edges, where a sliver of the table may still show.
   const insetX = Math.round(box.width * 0.08);
   const insetY = Math.round(box.height * 0.08);
-  const buckets = new Map<number, { count: number; r: number; g: number; b: number }>();
+  const hues = Array.from({ length: HUE_BINS }, tally);
+  const greys = { dark: tally(), mid: tally(), light: tally() };
   for (let y = box.y + insetY; y < box.y + box.height - insetY; y++) {
     for (let x = box.x + insetX; x < box.x + box.width - insetX; x++) {
       const [r, g, b] = at(pixels, x, y);
-      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-      const bucket = buckets.get(key) ?? { count: 0, r: 0, g: 0, b: 0 };
-      bucket.count += 1;
-      bucket.r += r;
-      bucket.g += g;
-      bucket.b += b;
-      buckets.set(key, bucket);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const value = max / 255;
+      const saturation = max ? (max - min) / max : 0;
+      if (saturation >= SATURATED && value >= DARK) {
+        add(hues[Math.floor(hue(r, g, b, max, min) / (360 / HUE_BINS)) % HUE_BINS], r, g, b);
+      } else {
+        add(value < DARK ? greys.dark : value > LIGHT ? greys.light : greys.mid, r, g, b);
+      }
     }
   }
-  let best: { count: number; r: number; g: number; b: number } | undefined;
-  for (const bucket of buckets.values()) if (!best || bucket.count > best.count) best = bucket;
-  if (!best) return '#7D5A3C';
+
+  let colour: Tally | undefined;
+  for (let i = 0; i < HUE_BINS; i++) {
+    const window = tally();
+    for (const j of [i - 1, i, i + 1]) {
+      const bin = hues[(j + HUE_BINS) % HUE_BINS];
+      window.count += bin.count;
+      window.r += bin.r;
+      window.g += bin.g;
+      window.b += bin.b;
+    }
+    if (!colour || window.count > colour.count) colour = window;
+  }
+  let grey: Tally | undefined;
+  for (const band of [greys.dark, greys.mid, greys.light]) if (!grey || band.count > grey.count) grey = band;
+
+  const best = colour && grey && colour.count * COLOUR_WEIGHT >= grey.count ? colour : grey;
+  if (!best?.count) return '#7D5A3C';
   return `#${hex(best.r / best.count)}${hex(best.g / best.count)}${hex(best.b / best.count)}`.toUpperCase();
+}
+
+function hue(r: number, g: number, b: number, max: number, min: number): number {
+  const d = max - min;
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
 }
