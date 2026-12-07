@@ -152,11 +152,12 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Düzeltme:** `book/[id].tsx`: `Fact`'e `wide` eklendi; yayınevi sütunu diğerlerinin iki katı yer alıyor (`factWide: { flex: 2 }`).
   - **Simülatörde doğrulandı:** 1984 sayfası: "HarperCollins" tek satırda, sayfa ve yıl yerinde.
   - **Kalan:** bundan da uzun bir ad iki satıra iner ama kelime arasından kırılır.
-- **B12** ~~Katalog başlıklarında Türkçe harf yok ("Gece Yarisi", "Hayvan Ciftligi").~~ **Düzeltildi (2026-12-07), canlıya çıkması kullanıcıda.**
+- **B12** ~~Katalog başlıklarında Türkçe harf yok ("Gece Yarisi", "Hayvan Ciftligi").~~ **Düzeltildi (2026-12-07), canlıda.**
   - **Neden:** Google Books aynı kitabı bazen Türkçe harfsiz gönderiyor; `book-search` ilk geleni alıp kataloğa öyle yazıyordu.
   - **Düzeltme:** `supabase/functions/book-search/index.ts`: sonuçlar Türkçe harfler katlanmış başlık + yazarla eşleniyor (`fold`); aynı kitabın iki yazımından Türkçe harfli olan tutuluyor (`betterSpelling`), kataloğa da o yazılıyor. Kataloğa önceden yazılmış iki başlık için `docs/taslak/katalog_turkce_harfler.sql` (önce select, sonra iki update).
-  - **Simülatörde doğrulandı:** rafta sırt "Hayvan Çiftliği" görünüyor; listede "Gece Yarisi Kütüphanesi" hâlâ harfsiz.
-  - **Kalan:** fonksiyon deploy'u (`supabase functions deploy book-search`) ve SQL'in SQL editöründe çalıştırılması kullanıcıda; ikisi yapılmadan arama yeni sonuçlarda düzelmez. Katalogda başka harfsiz başlık olabilir; SQL yalnızca bu ikisini düzeltiyor.
+  - **Doğrulandı:** SQL canlıda çalıştırıldı; `books` tablosunda iki başlık "Hayvan Çiftliği" ve "Gece Yarısı Kütüphanesi". Uygulama yeniden açılınca rafta ve "Şu an okuyorsun" listesinde ikisi de Türkçe harfli.
+  - **Deploy sonrası:** `book-search` canlıya alındı (2026-12-07). Harfsiz "sabahattin ali icimizdeki" araması: "İçimizdeki Şeytan" ve ötekiler Türkçe harfli geldi, aynı kitabın harfsiz kopyası listede yok. Rafa bir şey eklenmedi.
+  - **Kalan:** kaynağın yalnızca harfsiz gönderdiği bir başlık ("Sabahattin Ali Üc Roman") öyle kalıyor; seçilecek başka yazım yok. Katalogda başka harfsiz başlık olabilir; SQL yalnızca bu ikisini düzeltti.
 - **B13** ~~Günlükte silmeden sonra başlık "Sayfa 2 / 1".~~ **Düzeltildi (2026-12-07).**
   - **Neden:** son sayfadaki tek şey silinince sayfa kapanıyordu ama açık sayfa numarası olduğu gibi kalıyordu.
   - **Düzeltme:** `journal/[id].tsx`: açık sayfa, sayfa sayısını aşarsa çizim sırasında son sayfaya çekiliyor.
