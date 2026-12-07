@@ -6,6 +6,9 @@ import { Avatar, confirm, Icon, ListGroup, ListRow, Sheet, showToast, Text } fro
 import type { Book } from '@/data/books';
 import type { FeedItem, Friend } from '@/data/feed';
 import { BookCover } from '@/features/book/BookCover';
+import type { Planner } from '@/data/planner';
+import { PlannerSpread } from '@/features/planner/PlannerViews';
+import { usePlanner } from '@/features/planner/plannerStore';
 import { canEdit, hidePost, deletePost, isMe, isMine, isReading, toggleLike, useFeedState } from '@/features/feed/feedStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
@@ -126,6 +129,14 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
       return (
         <Shell item={item} action={said.addedBooks(item.books.length)} detail={detail}>
           <MiniShelf books={item.books} />
+          <Actions item={item} detail={detail} />
+        </Shell>
+      );
+
+    case 'planner':
+      return (
+        <Shell item={item} action={said.sharedPlanner} detail={detail}>
+          <PlannerBody planner={item.planner} meta={size.meta} onPress={detail ? undefined : () => openPost(item)} />
           <Actions item={item} detail={detail} />
         </Shell>
       );
@@ -521,6 +532,32 @@ function Actions({ item, book, detail }: { item: FeedItem; book?: Book; detail: 
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+// A planner's intro page, open across the width of the post, and its name.
+// Read from the planners as they are now, so a new intro page or name shows
+// in a post written before it.
+function PlannerBody({
+  planner: posted,
+  meta,
+  onPress,
+}: {
+  planner: Planner;
+  meta: 'body' | 'small';
+  onPress?: () => void;
+}) {
+  const planner = usePlanner(posted.id) ?? posted;
+  const [width, setWidth] = useState(0);
+  return (
+    <>
+      <View onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
+        {width ? <PlannerSpread planner={planner} pageWidth={Math.floor(width / 2)} onPress={onPress} /> : null}
+      </View>
+      <Text variant={meta} color="textSecondary">
+        {planner.year ? `${planner.title} · ${planner.year}` : planner.title}
+      </Text>
+    </>
   );
 }
 

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Button, Screen, showToast, Text, TopBar } from '@/components/ui';
-import { finishCoverCrop } from '@/features/book/coverCrop';
+import { type CropPurpose, finishCoverCrop } from '@/features/book/coverCrop';
 import { type Box, type CoverDraft, cropCover, draftCover, spineColour } from '@/lib/bookPhoto';
 import { colors, spacing, themed, withAlpha } from '@/theme';
 import { t } from '@/i18n';
@@ -39,7 +39,14 @@ function fitPhoto(area: { width: number; height: number }, photo: { width: numbe
 // Sets the frame for a book cover on a picked photo. The frame starts on the
 // book, found by its edges, and the reader nudges it until it sits right.
 export default function CoverCropScreen() {
-  const { uri } = useLocalSearchParams<{ uri: string }>();
+  const { uri, purpose = 'cover' } = useLocalSearchParams<{ uri: string; purpose?: CropPurpose }>();
+  // A planner's open first spread rather than a cover.
+  const spread = purpose === 'spread';
+  const heading = {
+    cover: { title: t().crop.title, subtitle: t().crop.subtitle },
+    planner: { title: t().planner.coverCropTitle, subtitle: t().planner.coverCropSubtitle },
+    spread: { title: t().planner.cropTitle, subtitle: t().planner.cropSubtitle },
+  }[purpose];
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const [draft, setDraft] = useState<CoverDraft | null>(null);
@@ -86,14 +93,17 @@ export default function CoverCropScreen() {
 
   const fit = draft && area ? fitPhoto(area, draft) : null;
 
-  // Puts the frame on the suggested book once the photo has a place.
+  // Puts the frame on the suggested book once the photo has a place. An open
+  // spread is wider than any cover the finder looks for, and is often the
+  // whole picture (a screenshot of a design): the frame starts on all of it.
   useEffect(() => {
     if (!draft || !fit) return;
     bounds.set({ width: fit.width, height: fit.height });
-    left.set(draft.suggested.x * fit.scale);
-    top.set(draft.suggested.y * fit.scale);
-    width.set(draft.suggested.width * fit.scale);
-    height.set(draft.suggested.height * fit.scale);
+    const start = spread ? { x: 0, y: 0, width: draft.width, height: draft.height } : draft.suggested;
+    left.set(start.x * fit.scale);
+    top.set(start.y * fit.scale);
+    width.set(start.width * fit.scale);
+    height.set(start.height * fit.scale);
     // Only when the photo or its room changes, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, fit?.width, fit?.height]);
@@ -207,7 +217,7 @@ export default function CoverCropScreen() {
   return (
     <Screen padded={false} edges={['top']}>
       <View style={styles.bar}>
-        <TopBar title={t().crop.title} subtitle={t().crop.subtitle} />
+        <TopBar title={heading.title} subtitle={heading.subtitle} />
       </View>
 
       <View style={styles.area} onLayout={onArea}>
@@ -241,12 +251,14 @@ export default function CoverCropScreen() {
       </View>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-        <View style={styles.spineRow}>
-          <View style={[styles.spine, { backgroundColor: spine ?? colors.border }]} />
-          <Text variant="small" color="textSecondary" style={styles.spineNote}>
-            {t().crop.spineNote}
-          </Text>
-        </View>
+        {purpose !== 'cover' ? null : (
+          <View style={styles.spineRow}>
+            <View style={[styles.spine, { backgroundColor: spine ?? colors.border }]} />
+            <Text variant="small" color="textSecondary" style={styles.spineNote}>
+              {t().crop.spineNote}
+            </Text>
+          </View>
+        )}
         <View style={styles.buttons}>
           <Button label={t().common.cancel} variant="secondary" onPress={close} style={styles.button} />
           <Button label={t().crop.use} onPress={use} loading={saving} disabled={!fit || saving} style={styles.button} />

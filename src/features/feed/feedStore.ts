@@ -4,6 +4,7 @@ import { showToast } from '@/components/ui';
 import { type Book, bookById } from '@/data/books';
 import type { Comment, FeedItem, Friend, PageNote } from '@/data/feed';
 import { entryOf, fetchUnknownBooks, newId } from '@/features/library/libraryStore';
+import { fetchPlanners, noteUnshared, plannerById } from '@/features/planner/plannerStore';
 import { everyRow } from '@/lib/everyRow';
 import { currentProfile, type LibraryVisibility } from '@/features/profile/profileStore';
 import type { ShelfEntry } from '@/features/shelf/layout';
@@ -298,12 +299,21 @@ type PostRow = {
   created_at: string;
   // Missing until the editing migration is in (docs/taslak/gonderi_duzenleme.sql).
   edited_at?: string | null;
+  // Set on a shared planner's post (20261207020000_ajanda.sql).
+  planner_id?: string | null;
 };
 
+// The planners behind shared intro page posts, to fetch with them.
+const plannerIds = (rows: PostRow[]) => rows.flatMap((row) => (row.planner_id ? [row.planner_id] : []));
+
 function postFromRow(row: PostRow, friend: Friend, likes: number, comments: number): FeedItem | null {
+  const base = { id: row.id, friend, when: timeAgo(row.created_at), likes, comments, edited: !!row.edited_at };
+  if (row.kind === 'planner') {
+    const planner = row.planner_id ? plannerById(row.planner_id) : undefined;
+    return planner?.spreadUri ? { ...base, kind: 'planner', planner } : null;
+  }
   const book = row.book_id ? bookById(row.book_id) : undefined;
   if (!book) return null;
-  const base = { id: row.id, friend, when: timeAgo(row.created_at), likes, comments, edited: !!row.edited_at };
   switch (row.kind) {
     case 'quote':
       return { ...base, kind: 'quote', book, page: row.page ?? 0, quote: row.body };
@@ -469,12 +479,22 @@ export function publish(draft: Draft): string {
 }
 
 export function deletePost(id: string) {
+  // Deleting a planner's post unshares the planner (the server does the same).
+  const item = findPost(state, id);
+  if (item?.kind === 'planner') noteUnshared(item.planner.id);
   commit({
     ...state,
     posts: state.posts.filter((item) => item.id !== id),
     elsewhere: state.elsewhere.filter((item) => item.id !== id),
   });
   write('delete post', supabase.from('posts').delete().eq('id', id));
+}
+
+// Takes a planner's post out of the feed here once its owner unshares it;
+// the server has already removed it.
+export function forgetPlannerPost(plannerId: string) {
+  const keep = (item: FeedItem) => item.kind !== 'planner' || item.planner.id !== plannerId;
+  commit({ ...state, posts: state.posts.filter(keep), elsewhere: state.elsewhere.filter(keep) });
 }
 
 // Hides a friend's post from this reader's feed.
@@ -883,6 +903,7 @@ async function fetchSocial(userId: string): Promise<State> {
     ...postits.map((p) => p.bookId),
     ...reading.map((r) => r.bookId),
   ]);
+  await fetchPlanners(plannerIds(posts));
 
   const self = me();
   const who = (id: string): Friend => (id === userId ? self : people[id] ?? { id, name: t().common.someone, handle: '' });
@@ -979,6 +1000,7 @@ export async function loadOlderPosts(scope: FeedScope): Promise<number> {
     ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', missing)
     : { data: [] };
   await fetchUnknownBooks(rows.map((row) => row.book_id ?? ''));
+  await fetchPlanners(plannerIds(rows));
   if (state.userId !== owner) return 0;
 
   const people = { ...state.people };
@@ -1047,6 +1069,7 @@ export async function fetchPostsBy(
     ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', missing)
     : { data: [] };
   await fetchUnknownBooks(rows.map((row) => row.book_id ?? ''));
+  await fetchPlanners(plannerIds(rows));
   if (state.userId !== owner) return { ids: [], more: false };
 
   const people = { ...state.people };

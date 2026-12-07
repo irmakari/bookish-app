@@ -9,13 +9,17 @@ import { t } from '@/i18n';
 // so it is opened through this and the answer comes back as a promise.
 let waiting: ((cover: CoverPhoto | null) => void) | null = null;
 
+// What is being framed: a book's cover (the default), a planner's cover, or
+// a planner's open first spread, two pages side by side.
+export type CropPurpose = 'cover' | 'planner' | 'spread';
+
 // Opens the crop page on a picked photo. Resolves with the cut cover and
 // its spine colour, or null when the reader backs out.
-export function cropCoverPhoto(uri: string): Promise<CoverPhoto | null> {
+export function cropCoverPhoto(uri: string, purpose: CropPurpose = 'cover'): Promise<CoverPhoto | null> {
   waiting?.(null);
   return new Promise((resolve) => {
     waiting = resolve;
-    router.push({ pathname: '/add/crop', params: { uri } });
+    router.push({ pathname: '/add/crop', params: { uri, purpose } });
   });
 }
 
@@ -28,7 +32,7 @@ export function finishCoverCrop(cover: CoverPhoto | null) {
 
 // A photo of a cover, taken with the camera or picked from the library, then
 // framed on the crop page. Null when the reader backs out at any step.
-export async function pickCoverPhoto(camera: boolean): Promise<CoverPhoto | null> {
+export async function pickCoverPhoto(camera: boolean, purpose: CropPurpose = 'cover'): Promise<CoverPhoto | null> {
   // The system photo picker needs no permission; only the camera does.
   if (camera) {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -48,5 +52,5 @@ export async function pickCoverPhoto(camera: boolean): Promise<CoverPhoto | null
     return null;
   }
   if (result.canceled || !result.assets[0]) return null;
-  return cropCoverPhoto(result.assets[0].uri);
+  return cropCoverPhoto(result.assets[0].uri, purpose);
 }
