@@ -13,6 +13,8 @@ import {
   challengeById,
   daysLeft,
   deleteChallenge,
+  challengePerson,
+  inviteById,
   isChallengeOwner,
   kindLabel,
   leaveChallenge,
@@ -25,6 +27,8 @@ import {
   unitOf,
   useChallenges,
 } from '@/features/challenges/challengeStore';
+import { InvitePreview } from '@/features/challenges/InvitePreview';
+import { Standings } from '@/features/challenges/Standings';
 import { dayLabel } from '@/features/library/DayPicker';
 import { useLibrary } from '@/features/library/libraryStore';
 import { tapFeedback } from '@/lib/haptics';
@@ -67,6 +71,9 @@ export default function ChallengeScreen() {
   );
 
   if (!challenge) {
+    // Asked in but not joined yet: the invite, with who is in so far.
+    const invite = inviteById(id, state);
+    if (invite) return <InvitePreview invite={invite} />;
     return (
       <Screen>
         <BackButton />
@@ -147,25 +154,37 @@ export default function ChallengeScreen() {
 
       {rows.length > 1 ? (
         <Section title={words.standings} note={words.onlyNumbersShown}>
-          <View style={styles.list}>
-            {rows.map((row, index) => (
-              <View key={row.friend.id} style={styles.member}>
-                <Text variant="label" color="textSecondary" style={styles.rank}>
-                  {index + 1}
-                </Text>
-                <Avatar uri={row.friend.avatarUri} name={row.friend.name} size={32} />
-                <View style={styles.memberText}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {row.me ? t().common.you : row.friend.name}
-                  </Text>
-                  <View style={styles.thinTrack}>
-                    <View style={[styles.fill, { width: `${Math.min(1, row.value / challenge.target) * 100}%` }]} />
+          <Card>
+            <Standings rows={rows} kind={challenge.kind} target={challenge.target} />
+          </Card>
+        </Section>
+      ) : null}
+
+      {phase !== 'over' && challenge.pending.length ? (
+        <Section title={words.pendingTitle} note={words.people(challenge.pending.length)}>
+          <Card style={styles.list}>
+            {challenge.pending.map((asked) => {
+              const friend = challengePerson(asked.invitee, state);
+              return (
+                <View key={asked.invitee} style={styles.member}>
+                  <Avatar uri={friend.avatarUri} name={friend.name} size={32} />
+                  <View style={styles.memberText}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {friend.name}
+                    </Text>
+                    <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                      {asked.inviter === state.userId
+                        ? words.askedByYou
+                        : words.askedBy(challengePerson(asked.inviter, state).name)}
+                    </Text>
                   </View>
+                  <Text variant="caption" color="textMuted">
+                    {words.invited}
+                  </Text>
                 </View>
-                <Text variant="label">{amountOf(challenge.kind, row.value)}</Text>
-              </View>
-            ))}
-          </View>
+              );
+            })}
+          </Card>
         </Section>
       ) : null}
 
@@ -266,12 +285,6 @@ const styles = themed(() => ({
     backgroundColor: colors.highlight,
     overflow: 'hidden',
   },
-  thinTrack: {
-    height: 4,
-    borderRadius: radii.pill,
-    backgroundColor: colors.highlight,
-    overflow: 'hidden',
-  },
   fill: {
     height: '100%',
     borderRadius: radii.pill,
@@ -284,10 +297,6 @@ const styles = themed(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  rank: {
-    width: 16,
-    textAlign: 'center',
   },
   memberText: {
     flex: 1,

@@ -27,6 +27,8 @@ export type Challenge = {
   owner: string;
   inviteCode: string;
   members: string[];
+  // Friends asked in who have not answered yet, and who asked them.
+  pending: { invitee: string; inviter: string }[];
 };
 
 type State = {
@@ -110,6 +112,19 @@ export function challengePerson(id: string, current: State = state): Friend {
   return current.people[id] ?? { id, name: t().common.someone, handle: '' };
 }
 
+export function inviteById(challengeId: string, current: State = state): ChallengeInvite | undefined {
+  return current.invites.find((invite) => invite.challengeId === challengeId);
+}
+
+// Who is in a challenge the reader was asked into, by how far each has got:
+// the members' numbers as members see them (challenge_progress), shown to
+// an invitee before saying yes. Empty until the server shares them.
+export function inviteStandings(invite: ChallengeInvite, current: State = state): { friend: Friend; value: number }[] {
+  return Object.entries(current.progress[invite.challengeId] ?? {})
+    .map(([id, value]) => ({ friend: challengePerson(id, current), value }))
+    .sort((a, b) => b.value - a.value);
+}
+
 export function pickedIn(challengeId: string, current: State = state): string[] {
   return current.picked[challengeId] ?? [];
 }
@@ -176,6 +191,7 @@ type ChallengeRow = {
   owner: string;
   invite_code: string;
   challenge_members: { user_id: string }[];
+  challenge_invites: { invitee: string; inviter: string }[] | null;
 };
 
 function fromRow(row: ChallengeRow): Challenge {
@@ -189,44 +205,57 @@ function fromRow(row: ChallengeRow): Challenge {
     owner: row.owner,
     inviteCode: row.invite_code,
     members: row.challenge_members.map((member) => member.user_id),
+    pending: row.challenge_invites ?? [],
   };
 }
 
 async function fetchChallenges(userId: string): Promise<State> {
-  const [challengesRes, pickedRes] = await Promise.all([
+  const [challengesRes, pickedRes, invites] = await Promise.all([
     supabase
       .from('challenges')
-      .select('id, title, kind, target, starts_on, ends_on, owner, invite_code, challenge_members(user_id)')
+      .select('id, title, kind, target, starts_on, ends_on, owner, invite_code, challenge_members(user_id), challenge_invites(invitee, inviter)')
       .order('ends_on', { ascending: false }),
     supabase.from('challenge_books').select('challenge_id, book_id').eq('user_id', userId),
+    fetchInvites(),
   ]);
   if (challengesRes.error) throw challengesRes.error;
   if (pickedRes.error) throw pickedRes.error;
   const challenges = ((challengesRes.data ?? []) as ChallengeRow[]).map(fromRow);
 
-  const others = [...new Set(challenges.flatMap((c) => c.members))].filter((id) => id !== userId);
-  const shared = challenges.filter((c) => c.members.length > 1);
-  const [peopleRes, progressRes] = await Promise.all([
-    others.length
-      ? supabase.from('profiles').select('id, name, handle, avatar_path').in('id', others)
-      : Promise.resolve({ data: [], error: null }),
-    Promise.all(shared.map((c) => supabase.rpc('challenge_progress', { challenge: c.id }))),
-  ]);
-  if (peopleRes.error) throw peopleRes.error;
-
-  const people: Record<string, Friend> = {};
-  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+  // Numbers for challenges shared with others, and for the ones the reader
+  // was asked into (who is in them, before saying yes).
+  const shared = challenges.filter((c) => c.members.length > 1).map((c) => c.id);
+  const counted = [...shared, ...invites.map((invite) => invite.challengeId)];
+  const progressRes = await Promise.all(counted.map((id) => supabase.rpc('challenge_progress', { challenge: id })));
   const progress: State['progress'] = {};
-  shared.forEach((challenge, index) => {
+  counted.forEach((id, index) => {
     const res = progressRes[index];
-    if (res.error) throw res.error;
-    progress[challenge.id] = Object.fromEntries(
+    // An invite's numbers are a preview: without them it still shows.
+    if (res.error) {
+      if (index < shared.length) throw res.error;
+      return;
+    }
+    progress[id] = Object.fromEntries(
       ((res.data ?? []) as { user_id: string; value: number }[]).map((row) => [row.user_id, row.value]),
     );
   });
+
+  const others = [
+    ...new Set([
+      ...challenges.flatMap((c) => [...c.members, ...c.pending.map((p) => p.invitee)]),
+      ...Object.values(progress).flatMap((values) => Object.keys(values)),
+    ]),
+  ].filter((id) => id !== userId);
+  const peopleRes = others.length
+    ? await supabase.from('profiles').select('id, name, handle, avatar_path').in('id', others)
+    : { data: [], error: null };
+  if (peopleRes.error) throw peopleRes.error;
+  const people: Record<string, Friend> = {};
+  for (const row of peopleRes.data ?? []) people[row.id] = personFromRow(row);
+
   const picked: State['picked'] = {};
   for (const row of pickedRes.data ?? []) (picked[row.challenge_id] ??= []).push(row.book_id);
-  return { userId, loaded: true, challenges, people, progress, picked, invites: await fetchInvites() };
+  return { userId, loaded: true, challenges, people, progress, picked, invites };
 }
 
 type InviteRow = {
@@ -292,7 +321,10 @@ export function useChallengeSync(userId: string | null) {
     }
     try {
       const cached = localStorage.getItem(cacheKey(userId));
-      commit(cached ? { ...empty, ...(JSON.parse(cached) as State), userId, loaded: false } : { ...empty, userId });
+      const saved = cached ? (JSON.parse(cached) as State) : null;
+      // A copy kept before pending invites were loaded has none.
+      const challenges = (saved?.challenges ?? []).map((challenge) => ({ ...challenge, pending: challenge.pending ?? [] }));
+      commit(saved ? { ...empty, ...saved, challenges, userId, loaded: false } : { ...empty, userId });
     } catch {
       commit({ ...empty, userId });
     }
@@ -347,7 +379,10 @@ export async function acceptInvite(challengeId: string): Promise<string> {
   const { data, error } = await supabase.rpc('accept_challenge_invite', { challenge: challengeId });
   if (error) throw error;
   flushPush();
-  commit({ ...state, invites: state.invites.filter((invite) => invite.challengeId !== challengeId) });
+  // The invite goes and the challenge comes in with one fresh load, so a
+  // page showing the invite turns into the challenge without a gap. A load
+  // already under way began before the join; wait it out and load again.
+  await loading?.catch(() => undefined);
   await refreshChallenges();
   return data as string;
 }

@@ -6,6 +6,8 @@ import { AppState, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
+import { openPathFor } from './openPath';
+
 // Push notifications from friends: invites, joins, club chat, post-its and
 // shared notes. The database decides who gets what and writes it to an
 // outbox; the send-push function delivers it (see the push_bildirimleri
@@ -116,8 +118,9 @@ export function flushPush() {
 // --- Tapping a notification -----------------------------------------------
 
 function open(response: Notifications.NotificationResponse | null) {
-  const path = response?.notification.request.content.data?.path;
-  if (typeof path === 'string' && path.startsWith('/')) router.push(path as Href);
+  const data = response?.notification.request.content.data;
+  const path = openPathFor(data?.kind, data?.path);
+  if (path) router.push(path as Href);
 }
 
 // Opens the page a tapped notification is about, also when the tap is what

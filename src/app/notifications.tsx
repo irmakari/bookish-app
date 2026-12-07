@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { BackButton, EmptyState, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Text } from '@/components/ui';
 import { type InboxItem, markInboxRead, type NotificationKind, refreshInbox, useInbox } from '@/features/notifications/inboxStore';
+import { openPathFor } from '@/features/notifications/openPath';
 import { t } from '@/i18n';
 import { timeAgo } from '@/lib/dates';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
@@ -34,6 +35,11 @@ export default function NotificationsScreen() {
   const recent = items.filter(isNew);
   const earlier = items.filter((item) => !isNew(item));
 
+  const open = (item: InboxItem) => {
+    const path = openPathFor(item.kind, item.path);
+    if (path) router.push(path as Href);
+  };
+
   const row = (item: InboxItem) => (
     <ListRow
       key={item.id}
@@ -49,7 +55,7 @@ export default function NotificationsScreen() {
           {timeAgo(item.createdAt)}
         </Text>
       }
-      onPress={item.path ? () => router.push(item.path as Href) : undefined}
+      onPress={openPathFor(item.kind, item.path) ? () => open(item) : undefined}
     />
   );
 
