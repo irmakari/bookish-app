@@ -451,6 +451,25 @@ export async function refreshMessages(clubId: string) {
   commit({ ...state, messages: { ...state.messages, [clubId]: mergeMessages(fresh, pending) } });
 }
 
+// Keeps the clubs list's unread counts live while it is open: a line written
+// in any of the reader's clubs arrives as it is sent. The database sends only
+// lines the reader may read, so only their own clubs'. Returns the function
+// that stops listening.
+export function listenToClubChats(): () => void {
+  const channel = supabase
+    .channel(`club-chats-${newId()}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'club_messages' }, (payload) => {
+      const message = messageFromRow(payload.new as MessageRow);
+      if (!state.clubs.some((club) => club.id === message.clubId)) return;
+      const lines = state.messages[message.clubId] ?? [];
+      commit({ ...state, messages: { ...state.messages, [message.clubId]: mergeMessages(lines, [message]) } });
+    })
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
 // Keeps the chat live while it is open: lines others write arrive as they
 // are sent. Returns the function that stops listening.
 export function listenToChat(clubId: string): () => void {

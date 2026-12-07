@@ -21,6 +21,7 @@ import {
 } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
+import { clubLineAhead } from '@/features/club/clubSpoiler';
 import {
   clubById,
   deleteClubMessage,
@@ -35,7 +36,7 @@ import {
 import { isBlocked, useFeedState } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
-import { isAhead as aheadOfReader, sealedLine } from '@/features/spoiler/spoiler';
+import { sealedLine } from '@/features/spoiler/spoiler';
 import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
@@ -144,12 +145,10 @@ export default function ClubChatScreen() {
   const replying = replyTo ? byId.get(replyTo) : undefined;
   const menuMessage = menuFor ? byId.get(menuFor) : undefined;
   // From someone further on in the book, and not opened yet.
+  // A line about a book the club has finished stays sealed too, for whoever
+  // has not got that far in it.
   const isAhead = (message: (typeof messages)[number]) =>
-    message.userId !== state.userId &&
-    !!clubBook &&
-    message.clubBookId === clubBook.id &&
-    aheadOfReader(message.page, library.entries[clubBook.bookId], { notShelved: 'start' }) &&
-    !shown.has(message.id);
+    !shown.has(message.id) && !!club && clubLineAhead(message, [club.current, ...club.past], state.userId, library.entries);
   const startReply = (messageId: string) => {
     setReplyTo(messageId);
     inputRef.current?.focus();
@@ -306,8 +305,18 @@ export default function ClubChatScreen() {
                       ) : null}
                       <Text color={mine ? 'textOnAccent' : 'text'}>
                         {message.text}
-                        {/* Room at the end of the last line for the time. */}
-                        <Text variant="caption">{'\u2002'.repeat(11)}</Text>
+                        {/* Room at the end of the last line for the time: an
+                            unseen copy of it. Spaces would not do; a line
+                            lets them hang past its edge, and a last line
+                            that fills the bubble ran under the time. */}
+                        <Text
+                          variant="caption"
+                          style={styles.timeRoom}
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                        >
+                          {' \u00a0\u00a0' + clock(message.createdAt)}
+                        </Text>
                       </Text>
                       <Text variant="caption" style={[styles.time, mine ? styles.timeMine : styles.timeTheirs]}>
                         {clock(message.createdAt)}
@@ -508,6 +517,10 @@ const styles = themed(() => ({
     right: spacing.md - 2,
     bottom: 5,
     fontSize: 11,
+  },
+  timeRoom: {
+    fontSize: 11,
+    color: 'transparent',
   },
   timeMine: {
     color: colors.textOnAccent,

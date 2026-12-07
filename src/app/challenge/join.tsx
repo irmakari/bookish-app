@@ -7,6 +7,7 @@ import { amountOf, type ChallengePreview, joinChallenge, kindLabel, previewChall
 import { dayLabel } from '@/features/library/DayPicker';
 import { todayIso } from '@/lib/dates';
 import { successFeedback } from '@/lib/haptics';
+import { inviteCodeFrom } from '@/lib/inviteCode';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -14,7 +15,7 @@ import { t } from '@/i18n';
 // profile, where the code is typed in.
 export default function JoinChallengeScreen() {
   const params = useLocalSearchParams<{ code?: string }>();
-  const [code, setCode] = useState((params.code ?? '').toUpperCase());
+  const [code, setCode] = useState(inviteCodeFrom(params.code ?? ''));
   const clean = code.trim().toUpperCase();
   const [preview, setPreview] = useState<{ code: string; challenge: ChallengePreview | null } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -75,7 +76,10 @@ export default function JoinChallengeScreen() {
       <TextField
         label={words.inviteCode}
         value={code}
-        onChangeText={(value) => setCode(value.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}
+        onChangeText={(value) => {
+          setCode(inviteCodeFrom(value));
+          setFailed(false);
+        }}
         placeholder={words.codePlaceholder}
         autoCapitalize="characters"
         autoCorrect={false}

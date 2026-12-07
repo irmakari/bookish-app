@@ -10,6 +10,13 @@ const src = path.resolve(import.meta.dirname, '..', 'src');
 
 const stubs = {
   '@/i18n/language': "export const currentLanguage = () => 'tr';",
+  // The strings in Turkish, without the language picker behind them.
+  '@/i18n': [
+    `import { tr } from '${pathToFileURL(path.join(src, 'i18n', 'tr.ts')).href}';`,
+    'export const t = () => tr;',
+    "export const locale = () => 'tr-TR';",
+    "export const currentLanguage = () => 'tr';",
+  ].join('\n'),
 };
 
 registerHooks({

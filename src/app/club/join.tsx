@@ -7,6 +7,7 @@ import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { type ClubPreview, joinClub, previewClub } from '@/features/club/clubStore';
 import { successFeedback } from '@/lib/haptics';
+import { inviteCodeFrom } from '@/lib/inviteCode';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -14,7 +15,7 @@ import { t } from '@/i18n';
 // clubs list, where the code is typed in.
 export default function JoinClubScreen() {
   const params = useLocalSearchParams<{ code?: string }>();
-  const [code, setCode] = useState((params.code ?? '').toUpperCase());
+  const [code, setCode] = useState(inviteCodeFrom(params.code ?? ''));
   const clean = code.trim().toUpperCase();
   const [preview, setPreview] = useState<{ code: string; club: ClubPreview | null } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -68,7 +69,10 @@ export default function JoinClubScreen() {
       <TextField
         label={t().club.code}
         value={code}
-        onChangeText={(value) => setCode(value.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8).toUpperCase())}
+        onChangeText={(value) => {
+          setCode(inviteCodeFrom(value));
+          setFailed(false);
+        }}
         placeholder={t().club.codePlaceholder}
         autoCapitalize="characters"
         autoCorrect={false}

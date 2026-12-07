@@ -1,10 +1,11 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BackButton, confirm, EmptyState, Icon, PageHeader, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
+import { clubLineAhead } from '@/features/club/clubSpoiler';
 import {
   addClubNote,
   clubById,
@@ -22,16 +23,18 @@ import { colors, radii, spacing, themed, typography } from '@/theme';
 import { t } from '@/i18n';
 
 // The club's talk about its book, page by page. A note written further on
-// than the reader is stays sealed until they reach that page.
+// than the reader is stays sealed until they reach that page. With `book`, a
+// book the club has finished: its notes to read back, nothing more to add.
 export default function ClubNotesScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, book: pastId } = useLocalSearchParams<{ id: string; book?: string }>();
   const state = useClubs();
-  useLibrary();
+  const library = useLibrary();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
   const list = useRef<ScrollView>(null);
   const club = clubById(id, state);
-  const clubBook = club?.current;
+  const clubBook = pastId ? club?.past.find((past) => past.id === pastId) : club?.current;
+  const finished = clubBook?.status === 'done';
   const book = clubBook ? bookById(clubBook.bookId) : undefined;
   const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
   const { inputRef, text, onChangeText, take } = useComposer();
@@ -40,9 +43,10 @@ export default function ClubNotesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      const current = clubById(id)?.current;
-      if (current) refreshNotes(current.id);
-    }, [id]),
+      const shown = clubById(id);
+      const target = pastId ? shown?.past.find((past) => past.id === pastId) : shown?.current;
+      if (target) refreshNotes(target.id);
+    }, [id, pastId]),
   );
 
   if (!club || !clubBook || !book) {
@@ -74,15 +78,32 @@ export default function ClubNotesScreen() {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <BackButton />
-        <PageHeader style={styles.header} eyebrow={t().club.youAt(club.name, myPage)} title={book.title} />
+        <PageHeader
+          style={styles.header}
+          eyebrow={finished ? t().club.readTogetherIn(club.name) : t().club.youAt(club.name, myPage)}
+          title={book.title}
+        />
+        {finished ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
+            hitSlop={6}
+            style={styles.bookLink}
+          >
+            <Text variant="small" color="accent">
+              {t().club.openBookPage}
+            </Text>
+          </Pressable>
+        ) : null}
 
-        {notes.length === 0 ? (
-          <Text color="textSecondary">{t().club.firstNote}</Text>
+        {/* Only once the notes are in: "no notes yet" must not flash past. */}
+        {notes.length === 0 && state.notes[clubBook.id] ? (
+          <Text color="textSecondary">{finished ? t().club.noPastNotes : t().club.firstNote}</Text>
         ) : null}
 
         {notes.map((note) => {
           const mine = note.userId === state.userId;
-          if (!mine && note.page > myPage) {
+          if (clubLineAhead(note, [clubBook], state.userId, library.entries)) {
             return (
               <View key={note.id} style={[styles.note, styles.sealed]} accessibilityLabel={t().club.sealedNote(note.page)}>
                 <Avatar uri={note.friend.avatarUri} name={note.friend.name} size={32} />
@@ -96,7 +117,7 @@ export default function ClubNotesScreen() {
                   <View style={styles.lockLine}>
                     <Icon name="lock" size={14} color="textMuted" />
                     <Text variant="small" color="textMuted">
-                      {t().club.opensIn(note.page - myPage)}
+                      {finished ? t().club.sealedPast : t().club.opensIn(note.page - myPage)}
                     </Text>
                   </View>
                 </View>
@@ -140,48 +161,57 @@ export default function ClubNotesScreen() {
         })}
       </ScrollView>
 
-      <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
-        <View style={styles.pageField}>
-          <Text variant="caption" color="textMuted">
-            {t().club.pageShort}
-          </Text>
+      {finished ? (
+        <View style={{ height: Math.max(insets.bottom, spacing.md) }} />
+      ) : (
+        <View style={[styles.composer, { paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md) }]}>
+          <View style={styles.pageField}>
+            <Text variant="caption" color="textMuted">
+              {t().club.pageShort}
+            </Text>
+            <TextInput
+              value={page ?? String(myPage)}
+              onChangeText={(value) => setPage(value.replace(/\D/g, '').slice(0, 5))}
+              keyboardType="number-pad"
+              accessibilityLabel={t().club.notePage}
+              style={styles.pageInput}
+            />
+          </View>
           <TextInput
-            value={page ?? String(myPage)}
-            onChangeText={(value) => setPage(value.replace(/\D/g, '').slice(0, 5))}
-            keyboardType="number-pad"
-            accessibilityLabel={t().club.notePage}
-            style={styles.pageInput}
+            ref={inputRef}
+            value={text}
+            onChangeText={onChangeText}
+            placeholder={t().club.notePlaceholder}
+            placeholderTextColor={colors.placeholder}
+            style={styles.input}
+            multiline
+            maxLength={1000}
+            onSubmitEditing={send}
+            onKeyPress={(event) => sendOnEnter(event, send)}
+            submitBehavior="submit"
+            returnKeyType="send"
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t().club.send}
+            disabled={!text.trim()}
+            onPress={send}
+            style={[styles.send, !text.trim() && styles.sendOff]}
+          >
+            <Icon name="chevronRight" size={20} color="textOnAccent" strokeWidth={2.25} />
+          </Pressable>
         </View>
-        <TextInput
-          ref={inputRef}
-          value={text}
-          onChangeText={onChangeText}
-          placeholder={t().club.notePlaceholder}
-          placeholderTextColor={colors.placeholder}
-          style={styles.input}
-          multiline
-          maxLength={1000}
-          onSubmitEditing={send}
-          onKeyPress={(event) => sendOnEnter(event, send)}
-          submitBehavior="submit"
-          returnKeyType="send"
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t().club.send}
-          disabled={!text.trim()}
-          onPress={send}
-          style={[styles.send, !text.trim() && styles.sendOff]}
-        >
-          <Icon name="chevronRight" size={20} color="textOnAccent" strokeWidth={2.25} />
-        </Pressable>
-      </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = themed(() => ({
+  bookLink: {
+    alignSelf: 'flex-start',
+    marginTop: -spacing.md,
+    marginBottom: spacing.sm,
+  },
   root: {
     flex: 1,
     backgroundColor: colors.background,

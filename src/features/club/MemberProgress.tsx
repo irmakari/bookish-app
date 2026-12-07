@@ -4,30 +4,22 @@ import { Pressable, View } from 'react-native';
 import { Avatar, Icon, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { useLibrary } from '@/features/library/libraryStore';
-import { daysBetween, todayIso } from '@/lib/dates';
 import { colors, radii, spacing, themed } from '@/theme';
 
+import { pageDueToday } from './clubDates';
 import { type Club, type ClubBook, clubPerson, pageOf, useClubs } from './clubStore';
 import { t } from '@/i18n';
-
-// The page the club should be on today, if it read evenly to its end date.
-export function pageDueToday(clubBook: ClubBook, book: Book): number | null {
-  if (!clubBook.endsOn) return null;
-  const span = daysBetween(clubBook.startsOn, clubBook.endsOn);
-  if (span <= 0) return book.pages;
-  const gone = Math.min(span, Math.max(0, daysBetween(clubBook.startsOn, todayIso())));
-  return Math.round((book.pages * gone) / span);
-}
 
 // Everyone in the club with a bookmark at the page they are on, furthest
 // first. A faint line marks where the club should be by today.
 export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook: ClubBook; book: Book }) {
   const state = useClubs();
   useLibrary();
-  const due = pageDueToday(clubBook, book);
+  const due = pageDueToday(clubBook, book.pages);
   const rows = club.members
     .map((member) => ({ ...member, friend: clubPerson(member.userId, state), page: pageOf(member.userId, book.id, state) }))
     .sort((a, b) => b.page - a.page);
+  const myPage = rows.find((row) => row.userId === state.userId)?.page ?? 0;
 
   return (
     <View style={styles.root}>
@@ -74,7 +66,7 @@ export function MemberProgress({ club, clubBook, book }: { club: Club; clubBook:
         <View style={styles.legend}>
           <View style={styles.legendMark} />
           <Text variant="caption" color="textMuted">
-            {t().club.due(due)}
+            {myPage >= due ? t().club.dueAhead(due) : t().club.due(due)}
           </Text>
         </View>
       ) : null}
