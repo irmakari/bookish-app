@@ -6,7 +6,7 @@ import { BackButton, Button, Chip, Icon, PageHeader, Screen, showToast, Text, Te
 import type { Planner } from '@/data/planner';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { PlannerCover, PlannerSpread } from '@/features/planner/PlannerViews';
-import { refreshSocial } from '@/features/feed/feedStore';
+import { forgetPlannerPost, refreshSocial } from '@/features/feed/feedStore';
 import { addPlanner, editPlanner, setShared, setSpread, usePlanner } from '@/features/planner/plannerStore';
 import { ShareRow } from '@/features/planner/ShareRow';
 import { successFeedback } from '@/lib/haptics';
@@ -23,8 +23,7 @@ function likelyYear(now = new Date()): number {
 
 // Adding a planner: the photo of its cover, a name, the year it is for and,
 // if it is ready, the intro page. Sharing is the reader's choice, off at first.
-// With an editId, the same form changes a planner's cover, name and year; its
-// intro page and sharing stay on the planner's own page.
+// With an editId, the same form changes all of it on a planner already added.
 export default function AddPlannerScreen() {
   const s = t().planner;
   const { editId } = useLocalSearchParams<{ editId?: string }>();
@@ -37,7 +36,7 @@ export default function AddPlannerScreen() {
   const years = [...new Set([...(editing?.year ? [editing.year] : []), thisYear, thisYear + 1])].sort();
   const [cover, setCover] = useState<Photo | null>(null);
   const [spread, setSpreadPhoto] = useState<Photo | null>(null);
-  const [share, setShare] = useState(false);
+  const [share, setShare] = useState(editing?.shared ?? false);
   const [tried, setTried] = useState(false);
 
   const placeholder = s.namePlaceholder(year ?? thisYear);
@@ -48,14 +47,14 @@ export default function AddPlannerScreen() {
     year,
     spine: cover?.spine ?? editing?.spine ?? colors.border,
     coverUri: cover?.uri ?? editing?.coverUri,
-    spreadUri: spread?.uri,
+    spreadUri: spread?.uri ?? editing?.spreadUri,
     shared: share,
     createdAt: '',
   };
   const pageWidth = Math.floor((Math.min(screenWidth, 640) - spacing.screen * 2) / 2);
 
   const changed = editing
-    ? !!cover || title.trim() !== editing.title || year !== editing.year
+    ? !!cover || !!spread || share !== editing.shared || title.trim() !== editing.title || year !== editing.year
     : !!cover || !!spread || !!title.trim();
   const allowLeave = useConfirmLeave(changed, {
     title: editing ? s.editLeaveTitle : s.leaveTitle,
@@ -80,6 +79,14 @@ export default function AddPlannerScreen() {
         year,
         cover: cover ?? undefined,
       });
+      if (spread) setSpread(editing.id, spread.uri);
+      // The post is written on the server: the feed is read again once it is.
+      if (share !== editing.shared) {
+        if (!share) forgetPlannerPost(editing.id);
+        setShared(editing.id, share).then((ok) => {
+          if (ok && share) refreshSocial();
+        });
+      }
       showToast(s.edited);
       allowLeave();
       router.back();
@@ -139,47 +146,43 @@ export default function AddPlannerScreen() {
         </View>
       </View>
 
-      {editing ? null : (
-        <>
-          <View style={styles.group}>
-            <Text variant="label" color="textSecondary">
-              {s.intro}
-            </Text>
-            <Text variant="small" color="textSecondary">
-              {s.introBody}
-            </Text>
-          </View>
-          <PlannerSpread
-            planner={draft}
-            pageWidth={pageWidth}
-            onAdd={() => pickSpread(false)}
-            onPress={() => pickSpread(false)}
-          />
-          <View style={styles.buttons}>
-            <Button
-              size="sm"
-              variant="secondary"
-              label={s.takePhoto}
-              onPress={() => pickSpread(true)}
-              style={styles.button}
-            />
-            <Button
-              size="sm"
-              variant="secondary"
-              label={s.fromGallery}
-              onPress={() => pickSpread(false)}
-              style={styles.button}
-            />
-          </View>
-          {spread ? null : (
-            <Text variant="caption" color="textMuted">
-              {s.introLater}
-            </Text>
-          )}
-
-          <ShareRow value={share} canShare={!!spread} onChange={setShare} />
-        </>
+      <View style={styles.group}>
+        <Text variant="label" color="textSecondary">
+          {s.intro}
+        </Text>
+        <Text variant="small" color="textSecondary">
+          {s.introBody}
+        </Text>
+      </View>
+      <PlannerSpread
+        planner={draft}
+        pageWidth={pageWidth}
+        onAdd={() => pickSpread(false)}
+        onPress={() => pickSpread(false)}
+      />
+      <View style={styles.buttons}>
+        <Button
+          size="sm"
+          variant="secondary"
+          label={s.takePhoto}
+          onPress={() => pickSpread(true)}
+          style={styles.button}
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          label={s.fromGallery}
+          onPress={() => pickSpread(false)}
+          style={styles.button}
+        />
+      </View>
+      {draft.spreadUri ? null : (
+        <Text variant="caption" color="textMuted">
+          {s.introLater}
+        </Text>
       )}
+
+      <ShareRow value={share} canShare={!!draft.spreadUri} onChange={setShare} />
 
       <Button label={editing ? s.saveChanges : s.save} onPress={save} />
     </Screen>

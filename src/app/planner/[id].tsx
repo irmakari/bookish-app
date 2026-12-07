@@ -11,14 +11,12 @@ import {
   PageHeader,
   Screen,
   showToast,
-  Text,
 } from '@/components/ui';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
-import { forgetPlannerPost, refreshSocial } from '@/features/feed/feedStore';
+import { forgetPlannerPost } from '@/features/feed/feedStore';
 import { useLibrary } from '@/features/library/libraryStore';
 import { PlannerFlip, PlannerSpread } from '@/features/planner/PlannerViews';
-import { removePlanner, setShared, setSpread, usePlanner } from '@/features/planner/plannerStore';
-import { ShareRow } from '@/features/planner/ShareRow';
+import { removePlanner, setSpread, usePlanner } from '@/features/planner/plannerStore';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -27,8 +25,9 @@ const OPEN_AFTER = 700;
 
 // A planner, as a book is on its page: it comes in shut, cover up, then opens
 // at its intro page; a tap on the pages shuts it again, one on the cover opens
-// it. The owner changes the intro page and chooses whether it is in the feed;
-// anyone else who was shown it only looks.
+// it. The owner changes everything about it, intro page and sharing too, from
+// "Düzenle" (an empty intro page can also be filled with a tap here); anyone
+// else who was shown it only looks.
 export default function PlannerScreen() {
   const s = t().planner;
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -66,13 +65,6 @@ export default function PlannerScreen() {
   const pickSpread = async (camera: boolean) => {
     const photo = await pickCoverPhoto(camera, 'spread');
     if (photo) setSpread(planner.id, photo.uri);
-  };
-
-  // The post is written on the server: the feed is read again once it is.
-  const share = async (value: boolean) => {
-    if (!value) forgetPlannerPost(planner.id);
-    showToast(value ? s.shared : s.unshared);
-    if ((await setShared(planner.id, value)) && value) refreshSocial();
   };
 
   const remove = async () => {
@@ -126,36 +118,14 @@ export default function PlannerScreen() {
       )}
 
       {mine ? (
-        <>
-          <View style={styles.group}>
-            <Text variant="label" color="textSecondary">
-              {planner.spreadUri ? s.changeIntro : s.addIntro}
-            </Text>
-            <View style={styles.buttons}>
-              <Button
-                size="sm"
-                variant="secondary"
-                label={s.takePhoto}
-                onPress={() => pickSpread(true)}
-                style={styles.button}
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                label={s.fromGallery}
-                onPress={() => pickSpread(false)}
-                style={styles.button}
-              />
-            </View>
-            {planner.spreadUri ? null : (
-              <Text variant="caption" color="textMuted">
-                {s.introLater}
-              </Text>
-            )}
-          </View>
-          <ShareRow value={planner.shared} canShare={!!planner.spreadUri} onChange={share} />
+        <View style={styles.group}>
+          <Button
+            variant="secondary"
+            label={s.edit}
+            onPress={() => router.push({ pathname: '/add/planner', params: { editId: planner.id } })}
+          />
           <Button variant="quiet" label={s.remove} onPress={remove} />
-        </>
+        </View>
       ) : planner.spreadUri ? null : (
         <EmptyState title={s.emptyIntro} />
       )}
@@ -177,12 +147,5 @@ const styles = themed(() => ({
   },
   group: {
     gap: spacing.sm,
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  button: {
-    flex: 1,
   },
 }));

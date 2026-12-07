@@ -406,14 +406,19 @@ function Shell({
         title={t().post.menuTitle}
       >
         <ListGroup>
-          {mine && canEdit(item) ? (
+          {mine && (canEdit(item) || item.kind === 'planner') ? (
             <ListRow
               leading="edit"
               title={t().post.edit}
               chevron={false}
               onPress={() => {
                 setMenu(false);
-                router.push({ pathname: '/compose', params: { editId: item.id } });
+                // A planner's post shows the planner: it is the planner that changes.
+                if (item.kind === 'planner') {
+                  router.push({ pathname: '/add/planner', params: { editId: item.planner.id } });
+                } else {
+                  router.push({ pathname: '/compose', params: { editId: item.id } });
+                }
               }}
             />
           ) : null}
