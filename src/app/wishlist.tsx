@@ -19,14 +19,8 @@ import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { removeFromWishlist, useWishlist } from '@/features/wishlist/wishlistStore';
 import { spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+import { fold } from '@/lib/turkish';
 
-// Folds Turkish letters and case so "cicek" finds "Çiçek".
-const fold = (text: string) =>
-  text
-    .toLocaleLowerCase('tr-TR')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ı/g, 'i');
 
 // Every book the reader wants to read one day, newest first, with a search
 // over titles and authors.

@@ -24,6 +24,7 @@ import { me, publish } from '@/features/feed/feedStore';
 import { myBooks, setPage, setRating, useLibrary } from '@/features/library/libraryStore';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
+import { fold } from '@/lib/turkish';
 import { colors, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -171,19 +172,20 @@ export default function ComposeScreen() {
           />
         ) : null}
 
+        {/* Sharing comes before the preview, so it is in reach without scrolling past a large card. */}
+        <Button label={t().compose.share} disabled={!!problem} onPress={share} />
+        {problem ? (
+          <Text variant="caption" color="textMuted" align="center">
+            {problem}
+          </Text>
+        ) : null}
+
         {preview ? (
           <Section title={t().compose.preview}>
             <View pointerEvents="none">
               <FeedCard item={preview} detail />
             </View>
           </Section>
-        ) : null}
-
-        <Button label={t().compose.share} disabled={!!problem} onPress={share} />
-        {problem ? (
-          <Text variant="caption" color="textMuted" align="center">
-            {problem}
-          </Text>
         ) : null}
       </Screen>
 
@@ -204,10 +206,10 @@ export default function ComposeScreen() {
 function BookPicker({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (book: Book) => void }) {
   useLibrary();
   const [query, setQuery] = useState('');
-  const needle = query.trim().toLocaleLowerCase('tr-TR');
+  const needle = fold(query.trim());
   const order = { reading: 0, read: 1, tbr: 2, dnf: 3, none: 4 };
   const books = myBooks()
-    .filter((b) => !needle || b.title.toLocaleLowerCase('tr-TR').includes(needle) || b.author.toLocaleLowerCase('tr-TR').includes(needle))
+    .filter((b) => !needle || fold(b.title).includes(needle) || fold(b.author).includes(needle))
     .sort((a, b) => order[a.status] - order[b.status]);
 
   return (

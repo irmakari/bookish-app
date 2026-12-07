@@ -14,6 +14,9 @@ import { tapFeedback } from '@/lib/haptics';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
+// Spoiler seals the reader has opened this session, by post id.
+const openedSeals = new Set<string>();
+
 const openBook = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 const openPost = (item: FeedItem) => router.push({ pathname: '/post/[id]', params: { id: item.id } });
 const visit = (friend: Friend) =>
@@ -30,17 +33,26 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
   const library = useLibrary();
   // A quote or a note from further on in a book the reader is reading stays
   // closed until they open it (the same rule as the club chat).
-  const [opened, setOpened] = useState(false);
+  // Once opened it stays open, in the feed and on the post's own page.
+  const [opened, setOpened] = useState(() => openedSeals.has(item.id));
   const sealed =
     !opened &&
     !isMine(item) &&
     (item.kind === 'quote' || item.kind === 'update') &&
     isAhead(item.page, library.entries[item.book.id]);
-  const seal = sealed && 'page' in item ? <Sealed page={item.page} onOpen={() => setOpened(true)} /> : null;
+  const seal = sealed && 'page' in item ? <Sealed
+        page={item.page}
+        onOpen={() => {
+          openedSeals.add(item.id);
+          setOpened(true);
+        }}
+      /> : null;
+  // The reader's own posts are told to them: "Sen · bir alıntı paylaştın".
+  const said = isMine(item) ? t().post.mine : t().post;
   switch (item.kind) {
     case 'finished':
       return (
-        <Shell item={item} action={isMine(item) ? t().post.sharedReview : t().post.finished} detail={detail}>
+        <Shell item={item} action={isMine(item) ? t().post.mine.sharedReview : t().post.finished} detail={detail}>
           <Pressable accessibilityRole="button" onPress={() => openBook(item.book)} style={styles.bookRow}>
             <BookCover book={item.book} width={size.cover} />
             <View style={styles.bookText}>
@@ -60,7 +72,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'quote':
       return (
-        <Shell item={item} action={t().post.sharedQuote} detail={detail}>
+        <Shell item={item} action={said.sharedQuote} detail={detail}>
           {seal ?? (
             <Pressable
               accessibilityRole="button"
@@ -74,7 +86,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
               <View style={styles.quoteFoot}>
                 <View style={[styles.quoteRule, { backgroundColor: item.book.ink }]} />
                 <Text variant={detail ? 'small' : 'label'} style={{ color: item.book.ink, opacity: 0.9 }}>
-                  {item.book.title} · {t().common.page(item.page)}
+                  {item.page ? `${item.book.title} · ${t().common.page(item.page)}` : item.book.title}
                 </Text>
               </View>
             </Pressable>
@@ -85,7 +97,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'update':
       return (
-        <Shell item={item} action={t().post.update} detail={detail}>
+        <Shell item={item} action={said.update} detail={detail}>
           <Pressable accessibilityRole="button" onPress={() => openBook(item.book)} style={styles.bookRow}>
             <BookCover book={item.book} width={size.coverSmall} />
             <View style={styles.bookText}>
@@ -112,7 +124,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'shelf':
       return (
-        <Shell item={item} action={t().post.addedBooks(item.books.length)} detail={detail}>
+        <Shell item={item} action={said.addedBooks(item.books.length)} detail={detail}>
           <MiniShelf books={item.books} />
           <Actions item={item} detail={detail} />
         </Shell>
@@ -120,7 +132,7 @@ export function FeedCard({ item, detail = false }: { item: FeedItem; detail?: bo
 
     case 'started':
       return (
-        <Shell item={item} action={t().post.started} detail={detail}>
+        <Shell item={item} action={said.started} detail={detail}>
           <View style={styles.bookRow}>
             <Pressable accessibilityRole="button" onPress={() => openBook(item.book)}>
               <BookCover book={item.book} width={size.cover} />
@@ -374,6 +386,8 @@ function Shell({
                   setMenu(false);
                   hidePost(item.id);
                   showToast(t().post.hidden);
+                  // On the post's own page there is nothing left to show.
+                  if (detail && router.canGoBack()) router.back();
                 }}
               />
               <ListRow

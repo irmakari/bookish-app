@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 
 import { Button, EmptyState, IconButton, PageHeader, Screen, Section, Tabs, Text } from '@/components/ui';
 import type { FeedItem } from '@/data/feed';
@@ -32,6 +33,17 @@ export default function FeedScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   // Draws a hairline under the pinned bar once the page has moved under it.
   const [scrolled, setScrolled] = useState(false);
+  // Another filter or side starts at its top, not where the last one was left.
+  const scrollRef = useRef<GestureScrollView>(null);
+  const toTop = () => scrollRef.current?.scrollTo({ y: 0, animated: false });
+  const showFilter = (next: Filter) => {
+    setFilter(next);
+    toTop();
+  };
+  const showSide = (next: 'feed' | 'discover') => {
+    setSide(next);
+    toTop();
+  };
   const state = useFeedState();
   const library = useLibrary();
   const s = t().feed;
@@ -61,6 +73,7 @@ export default function FeedScreen() {
   return (
     <Screen
       scroll
+      scrollRef={scrollRef}
       contentStyle={styles.content}
       stickyHeaderIndices={[0]}
       // Pulling the page down reads the feed again.
@@ -70,8 +83,8 @@ export default function FeedScreen() {
       <PageHeader
         style={[styles.bar, scrolled && styles.barScrolled]}
         tabs={[
-          { label: s.feed, selected: side === 'feed', onPress: () => setSide('feed') },
-          { label: s.discover, selected: side === 'discover', onPress: () => setSide('discover') },
+          { label: s.feed, selected: side === 'feed', onPress: () => showSide('feed') },
+          { label: s.discover, selected: side === 'discover', onPress: () => showSide('discover') },
         ]}
         actions={
           <>
@@ -80,7 +93,7 @@ export default function FeedScreen() {
           </>
         }
       >
-        {side === 'feed' ? <Tabs options={filters.map((option) => ({ value: option.value, label: option.label() }))} value={filter} onChange={setFilter} /> : null}
+        {side === 'feed' ? <Tabs options={filters.map((option) => ({ value: option.value, label: option.label() }))} value={filter} onChange={showFilter} /> : null}
       </PageHeader>
 
       {side === 'discover' ? (
@@ -97,7 +110,14 @@ export default function FeedScreen() {
             {items.map((item) => (
               <FeedCard key={item.id} item={item} />
             ))}
-            {items.length === 0 ? <FeedEmpty filter={filter} followsNobody={state.following.length === 0} /> : null}
+            {items.length === 0 ? (
+              // Until the first read comes back, nothing is known to be empty.
+              state.loaded ? (
+                <FeedEmpty filter={filter} followsNobody={state.following.length === 0} />
+              ) : (
+                <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
+              )
+            ) : null}
             {items.length >= 10 ? (
               older.done[filter] ? (
                 <Text variant="small" color="textMuted" align="center">
@@ -167,5 +187,8 @@ const styles = themed(() => ({
   },
   posts: {
     marginTop: -spacing.md,
+  },
+  loading: {
+    paddingVertical: spacing.xxl,
   },
 }));

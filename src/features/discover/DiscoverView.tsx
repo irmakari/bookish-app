@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { ListRow, SearchField, Section, SectionHeader, Text } from '@/components/ui';
+import { Button, ListRow, SearchField, Section, SectionHeader, Text } from '@/components/ui';
 import type { Book } from '@/data/books';
 import { classics, forYou, search } from '@/data/discover';
 import { BookCover } from '@/features/book/BookCover';
@@ -32,9 +32,13 @@ export function DiscoverView() {
           {results.map((book) => (
             <BookRow key={book.id} book={book} detail={book.author} />
           ))}
-          {results.length === 0 ? (
-            <Text color="textSecondary">{t().discover.notFound}</Text>
-          ) : null}
+          {results.length === 0 ? <Text color="textSecondary">{t().discover.notFound}</Text> : null}
+          {/* Keşfet knows a chosen few; every other book is a search away. */}
+          <Button
+            variant={results.length ? 'quiet' : 'secondary'}
+            label={t().discover.searchAll}
+            onPress={() => router.push({ pathname: '/add/search', params: { q: query.trim() } })}
+          />
         </Section>
       ) : (
         <>
@@ -62,6 +66,9 @@ export function DiscoverView() {
                   </Text>
                   <Text variant="small" color="textSecondary" numberOfLines={1}>
                     {pick.book.author}
+                  </Text>
+                  <Text variant="caption" color="textMuted" numberOfLines={3}>
+                    {pick.reason}
                   </Text>
                 </Pressable>
               ))}

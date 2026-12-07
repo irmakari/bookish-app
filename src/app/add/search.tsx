@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -20,7 +20,9 @@ const sameBook = (a: Book, b: Book) =>
 
 export default function AddSearchScreen() {
   const library = useLibrary();
-  const [query, setQuery] = useState('');
+  // Keşfet sends what the reader typed when it found nothing.
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(params.q ?? '');
   const [adding, setAdding] = useState<Book | null>(null);
   const trimmed = query.trim();
   const [online, setOnline] = useState<{ query: string; books: Book[] } | null>(null);

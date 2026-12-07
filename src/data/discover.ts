@@ -2,6 +2,7 @@ import { libraryState, myBooks } from '@/features/library/libraryStore';
 
 import { type Book, bookById, catalogue, discoverBooks } from './books';
 import { t } from '@/i18n';
+import { fold } from '@/lib/turkish';
 
 // Every suggestion says why, from a fixed template filled with the reader's
 // own data. Book titles are followed by "kitabı" so no suffix ever has to be
@@ -47,11 +48,7 @@ export const classics: Book[] = [
 ];
 
 export function search(query: string): Book[] {
-  const needle = query.trim().toLocaleLowerCase('tr-TR');
+  const needle = fold(query.trim());
   if (!needle) return [];
-  return catalogue.filter(
-    (entry) =>
-      entry.title.toLocaleLowerCase('tr-TR').includes(needle) ||
-      entry.author.toLocaleLowerCase('tr-TR').includes(needle),
-  );
+  return catalogue.filter((entry) => fold(entry.title).includes(needle) || fold(entry.author).includes(needle));
 }

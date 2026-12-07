@@ -85,7 +85,7 @@ export default function FriendShelfScreen() {
   }
 
   const friend = social.people[id] ?? shelf.friend;
-  const followers = shelf.followers + (following ? 1 : 0) - (shelf.followed ? 1 : 0);
+  const followers = shelf.otherFollowers + (following ? 1 : 0);
 
   const notes = Object.fromEntries(left.map((note) => [note.bookId, [note.color]]));
 

@@ -187,7 +187,8 @@ export async function searchPeople(query: string): Promise<Friend[]> {
   else request = request.order('created_at', { ascending: false });
   const { data, error } = await request.limit(30);
   if (error) throw error;
-  return (data ?? []).filter((row) => row.id !== state.userId).map(personFromRow);
+  // Not the reader, nor anyone they blocked.
+  return (data ?? []).filter((row) => row.id !== state.userId && !isBlocked(row.id, state)).map(personFromRow);
 }
 
 // Fetches readers not yet known, for the follower and following lists.
@@ -553,14 +554,14 @@ export function readingWithFriends(current: State = state): { book: Book; reader
 
 // --- A friend's shelf --------------------------------------------------------
 
-// `followed` says whether the reader was among the followers when counted.
+// `otherFollowers` leaves the reader out: whether they follow is known here
+// at once, while a count read just after a follow may not include it yet.
 export type FriendShelf = {
   friend: Friend;
   bio: string;
   entries: ShelfEntry[];
   books: number;
-  followers: number;
-  followed: boolean;
+  otherFollowers: number;
   // The books they are reading now.
   reading: Book[];
   // Whether the reader may see the shelf, as its owner chose. When not,
@@ -580,7 +581,9 @@ export function canSeeShelf(ownerId: string, visibility: LibraryVisibility, curr
 export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> {
   const [profileRes, followersRes] = await Promise.all([
     supabase.from('profiles').select('id, name, handle, avatar_path, bio, library_visibility').eq('id', id).maybeSingle(),
-    supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id),
+    state.userId
+      ? supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id).neq('follower', state.userId)
+      : supabase.from('follows').select('follower', { count: 'exact', head: true }).eq('followee', id),
   ]);
   if (profileRes.error) throw profileRes.error;
   if (!profileRes.data) return null;
@@ -593,8 +596,7 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
       bio: profileRes.data.bio ?? '',
       entries: [],
       books: 0,
-      followers: followersRes.count ?? 0,
-      followed: state.following.includes(id),
+      otherFollowers: followersRes.count ?? 0,
       reading: [],
       visibility,
       visible: false,
@@ -622,8 +624,7 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
     bio: profileRes.data.bio ?? '',
     entries,
     books: booksRes.count ?? 0,
-    followers: followersRes.count ?? 0,
-    followed: state.following.includes(id),
+    otherFollowers: followersRes.count ?? 0,
     reading: readingIds.map((bookId) => bookById(bookId)).filter((book): book is Book => !!book),
     visibility,
     visible: true,
