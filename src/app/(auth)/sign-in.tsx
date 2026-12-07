@@ -19,6 +19,8 @@ export default function SignInScreen() {
   // Set when the account exists but its email was never confirmed.
   // Holds the address the code goes to.
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Why the code could not be sent on the way to the confirm screen.
+  const [codeFailure, setCodeFailure] = useState<string | undefined>();
   const passwordField = useRef<TextInput>(null);
   const s = t().auth;
 
@@ -33,8 +35,9 @@ export default function SignInScreen() {
     const result = await signIn(login, password);
     // On success the root layout swaps to the signed-in screens by itself.
     if (!result.ok && result.unconfirmed && result.email) {
-      await resendSignUpCode(result.email);
+      const sent = await resendSignUpCode(result.email);
       setSubmitting(false);
+      setCodeFailure(sent.ok ? undefined : sent.message);
       setConfirming(result.email);
     } else if (!result.ok) {
       setFailure(result.message);
@@ -42,7 +45,15 @@ export default function SignInScreen() {
     }
   };
 
-  if (confirming) return <ConfirmEmail email={confirming} onBack={() => setConfirming(null)} />;
+  if (confirming) {
+    return <ConfirmEmail email={confirming} initialFailure={codeFailure} onBack={() => setConfirming(null)} />;
+  }
+
+  // A message about the last try stops applying once either field changes.
+  const typed = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setFailure(null);
+  };
 
   return (
     <AuthScreen
@@ -54,7 +65,7 @@ export default function SignInScreen() {
         label={s.login}
         placeholder="user@example.com"
         value={login}
-        onChangeText={setLogin}
+        onChangeText={typed(setLogin)}
         error={showErrors && !!loginError}
         hint={showErrors ? loginError : undefined}
         autoCapitalize="none"
@@ -70,7 +81,7 @@ export default function SignInScreen() {
         ref={passwordField}
         label={s.password}
         value={password}
-        onChangeText={setPassword}
+        onChangeText={typed(setPassword)}
         error={showErrors && !!passwordError}
         hint={showErrors ? passwordError : undefined}
         textContentType="password"
@@ -84,7 +95,11 @@ export default function SignInScreen() {
         </Text>
       ) : null}
       <Button label={s.signIn} loading={submitting} onPress={submit} />
-      <Link href="/forgot-password" style={styles.forgot}>
+      {/* An email already typed here is carried over, not asked twice. */}
+      <Link
+        href={{ pathname: '/forgot-password', params: isValidEmail(login) ? { email: login.trim() } : {} }}
+        style={styles.forgot}
+      >
         <Text variant="small" color="textSecondary">
           {s.forgot}
         </Text>

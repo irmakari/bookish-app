@@ -340,7 +340,7 @@ export const isLocal = (uri: string) =>
 
 // Copies a picture from the phone into a storage bucket under the reader's
 // folder and returns where it went, made no larger than it needs to be.
-export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars', userId: string, name: string, uri: string) {
+export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars' | 'planners', userId: string, name: string, uri: string) {
   const response = await fetch(await shrinkPhoto(uri));
   const body = await response.arrayBuffer();
   const path = `${userId}/${name}.jpg`;

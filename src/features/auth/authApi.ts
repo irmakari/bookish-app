@@ -4,9 +4,10 @@ import { forgetPushToken } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 import { holdSignIn, releaseSignIn } from './AuthProvider';
+import { isEmailLogin } from './rules';
 import { t } from '@/i18n';
 
-export const MIN_PASSWORD_LENGTH = 8;
+export { isValidEmail, isValidUsername, MIN_PASSWORD_LENGTH } from './rules';
 
 type AuthResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -21,15 +22,6 @@ function describe(error: AuthError): string {
   return messageFor(error.code) ?? t().auth.errors.unknown;
 }
 
-export function isValidEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-}
-
-// A username as it is kept on profiles, with or without a leading @.
-export function isValidUsername(value: string) {
-  return /^@?[a-z0-9._]{3,20}$/i.test(value.trim());
-}
-
 // Signs in with an email or a username. A username is turned into the
 // account's email by the sign-in function on the server, which keeps the
 // email to itself. `email` comes back when the account's email still needs
@@ -37,7 +29,7 @@ export function isValidUsername(value: string) {
 // `unconfirmed` says the account exists but its email was never confirmed.
 export async function signIn(login: string, password: string): Promise<AuthResult & { email?: string; unconfirmed?: boolean }> {
   const value = login.trim();
-  if (value.includes('@') && !value.startsWith('@')) {
+  if (isEmailLogin(value)) {
     const { error } = await supabase.auth.signInWithPassword({ email: value, password });
     return error
       ? { ok: false, message: describe(error), email: value, unconfirmed: error.code === 'email_not_confirmed' }
@@ -78,6 +70,11 @@ export async function signUp(
     options: { data: { display_name: displayName.trim(), username } },
   });
   if (error) return { ok: false, message: describe(error) };
+  // With email confirmation on, an address that already has an account gets
+  // no error, so as not to tell strangers who is signed up: the user comes
+  // back without identities and no email is sent. Waiting for a code that
+  // never comes is worse than saying so here.
+  if (data.user && data.user.identities?.length === 0) return { ok: false, message: t().auth.errors.user_already_exists };
   return { ok: true, value: { needsEmailConfirmation: data.session === null } };
 }
 

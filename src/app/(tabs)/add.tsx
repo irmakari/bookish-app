@@ -50,6 +50,12 @@ export default function AddScreen() {
       detail: s.manualDetail,
       onPress: () => router.push('/add/manual'),
     },
+    {
+      icon: 'calendar',
+      title: s.planner,
+      detail: s.plannerDetail,
+      onPress: () => router.push('/add/planner'),
+    },
   ];
 
   const more: Way[] = [

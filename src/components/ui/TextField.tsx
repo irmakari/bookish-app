@@ -38,6 +38,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         // A one-line field gets the system's clear button while typing.
         clearButtonMode={multiline || rest.keyboardType === 'number-pad' ? 'never' : 'while-editing'}
         inputAccessoryViewID={needsDone ? accessoryId : undefined}
+        accessibilityLabel={label}
         {...rest}
         style={[styles.input, multiline && styles.multiline, error && styles.error, style]}
       />

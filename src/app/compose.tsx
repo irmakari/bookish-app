@@ -234,7 +234,7 @@ export default function ComposeScreen() {
 // What a post said when the reader opened it to edit, in the form's terms.
 function original(id: string) {
   const item = postById(id);
-  if (!item || item.kind === 'shelf' || item.kind === 'postit' || item.kind === 'started') return undefined;
+  if (!item || item.kind === 'shelf' || item.kind === 'postit' || item.kind === 'started' || item.kind === 'planner') return undefined;
   const common = { id, book: item.book, when: item.when, edited: !!item.edited };
   switch (item.kind) {
     case 'quote':

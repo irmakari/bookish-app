@@ -192,6 +192,49 @@ const inkNight: Theme['colors'] = {
   brandMuted: '#7B8BB3',
 };
 
+// Black: the dark mode people know from their phone's own apps. A pure
+// black screen, neutral grey cards with no tint, white lettering and white
+// buttons with black text; colour is left to the covers.
+const black: Theme['colors'] = {
+  background: '#000000',
+  surface: '#1C1C1E',
+  highlight: '#2C2C2E',
+  surfacePressed: '#2C2C2E',
+  border: '#38383A',
+  borderStrong: '#545458',
+
+  text: '#F5F5F7',
+  textSecondary: '#AEAEB2',
+  textMuted: '#8E8E93',
+  textOnAccent: '#000000',
+
+  accent: '#F5F5F7',
+  accentPressed: '#D1D1D6',
+  placeholder: '#636366',
+
+  danger: '#FF453A',
+  shadow: '#000000',
+
+  hero: '#1C1C1E',
+  heroText: '#F5F5F7',
+  heroTextSecondary: '#AEAEB2',
+  heroAction: '#F5F5F7',
+  heroActionText: '#000000',
+
+  caseFrame: '#2E2B29',
+  caseFrameLight: '#3A3633',
+  caseFrameDark: '#211F1D',
+  caseBack: '#0B0B0B',
+  caseBackDeep: '#050505',
+  caseShelf: '#2A2725',
+  bulb: '#FFD488',
+  dust: '#48484A',
+
+  brand: '#2C2C2E',
+  brandSoft: '#E5E5EA',
+  brandMuted: '#8E8E93',
+};
+
 // Burgundy: leather-bound classics. Oxblood, with dusty rose.
 const burgundy: Theme['colors'] = {
   background: '#F6EFEB',
@@ -239,6 +282,7 @@ export const themes = {
   burgundy: { dark: false, colors: burgundy },
   night: { dark: true, colors: night },
   inkNight: { dark: true, colors: inkNight },
+  black: { dark: true, colors: black },
 } satisfies Record<string, Theme>;
 
 export const themeLabel: Record<keyof typeof themes, string> = localized((strings) => strings.themes);

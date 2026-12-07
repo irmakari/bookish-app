@@ -12,6 +12,8 @@ import { BookCover } from '@/features/book/BookCover';
 import { postitColoursByBook, useFeedState } from '@/features/feed/feedStore';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { DecorTray } from '@/features/shelf/DecorTray';
+import { PlannerCover } from '@/features/planner/PlannerViews';
+import { usePlanners } from '@/features/planner/plannerStore';
 import { arrangeShelf, removeEntry, useArrangement } from '@/features/shelf/shelfStore';
 import { useDustyCount } from '@/features/shelf/dustStore';
 import { PaintingNudge } from '@/features/year/PaintingNudge';
@@ -38,6 +40,7 @@ export default function ShelfScreen() {
     .filter((book) => book.status === 'reading')
     .sort((a, b) => a.idleDays - b.idleDays);
   const current = reading[0];
+  const planners = usePlanners();
   const s = t().shelf;
 
   return (
@@ -162,6 +165,28 @@ export default function ShelfScreen() {
         </Section>
       ) : null}
 
+      {/* Planners sit beside the books but are not read: their own row. */}
+      {planners.length && !editing ? (
+        <Section title={t().planner.mine}>
+          <View style={styles.planners}>
+            {planners.map((planner) => (
+              <Pressable
+                key={planner.id}
+                accessibilityRole="button"
+                accessibilityLabel={t().planner.open(planner.title)}
+                onPress={() => router.push({ pathname: '/planner/[id]', params: { id: planner.id } })}
+                style={({ pressed }) => [styles.planner, pressed && styles.plannerPressed]}
+              >
+                <PlannerCover planner={planner} width={76} />
+                <Text variant="caption" color="textSecondary" numberOfLines={2} style={styles.plannerTitle}>
+                  {planner.title}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Section>
+      ) : null}
+
       {editing ? null : <PaintingNudge />}
 
       {editing ? <DecorTray /> : null}
@@ -231,5 +256,20 @@ const styles = themed(() => ({
   },
   nudgePressed: {
     backgroundColor: colors.surfacePressed,
+  },
+  planners: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.lg,
+  },
+  planner: {
+    width: 76,
+    gap: spacing.xs,
+  },
+  plannerPressed: {
+    opacity: 0.7,
+  },
+  plannerTitle: {
+    width: 76,
   },
 }));
