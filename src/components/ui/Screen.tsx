@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -12,8 +12,47 @@ import {
 // the shelf) can take over from scrolling.
 import { ScrollView } from 'react-native-gesture-handler';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { useRoute } from 'expo-router';
 
 import { colors, contentColumn, spacing, themed } from '@/theme';
+
+// Where each open page was scrolled to, by its place in the navigation. A new
+// theme or language redraws every screen from scratch (the root keys the
+// tree on them); the page then comes back where the reader left it rather
+// than at its top. A page that is really closed forgets its place.
+const scrolledTo = new Map<string, { y: number; owner: object }>();
+
+function useKeptScroll(scrollRef: RefObject<ScrollView | null>) {
+  const place = useRoute().key;
+  const [me] = useState(() => ({}));
+  // Read as the page first draws: the page being drawn again finds the
+  // place its earlier self left.
+  const [startAt] = useState(() => scrolledTo.get(place)?.y ?? 0);
+  const restored = useRef(startAt === 0);
+
+  useEffect(() => {
+    const kept = scrolledTo.get(place);
+    if (kept) kept.owner = me;
+    return () => {
+      // Drawn again at once on a redraw, which takes the place over first;
+      // closed, nobody does.
+      setTimeout(() => {
+        if (scrolledTo.get(place)?.owner === me) scrolledTo.delete(place);
+      }, 0);
+    };
+  }, [place, me]);
+
+  const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrolledTo.set(place, { y: event.nativeEvent.contentOffset.y, owner: me });
+  };
+  // Once the page is tall enough to be there again.
+  const onContentSizeChange = (_width: number, height: number) => {
+    if (restored.current || height < startAt) return;
+    restored.current = true;
+    scrollRef.current?.scrollTo({ y: startAt, animated: false });
+  };
+  return { keep, onContentSizeChange };
+}
 
 type ScreenProps = {
   children: ReactNode;
@@ -48,6 +87,9 @@ export function Screen({
 }: ScreenProps) {
   const padding = padded && styles.padded;
   const [refreshing, setRefreshing] = useState(false);
+  const ownRef = useRef<ScrollView | null>(null);
+  const ref = scrollRef ?? ownRef;
+  const kept = useKeptScroll(ref);
 
   const refresh = async () => {
     if (!onRefresh) return;
@@ -63,7 +105,7 @@ export function Screen({
     <SafeAreaView style={styles.root} edges={edges}>
       {scroll ? (
         <ScrollView
-          ref={scrollRef}
+          ref={ref}
           contentContainerStyle={[contentColumn, padding, styles.scrollContent, contentStyle]}
           keyboardShouldPersistTaps="handled"
           // The keyboard never covers the field being typed in: the page
@@ -75,6 +117,9 @@ export function Screen({
           stickyHeaderIndices={stickyHeaderIndices}
           onScroll={onScroll}
           scrollEventThrottle={onScroll ? 16 : undefined}
+          onScrollEndDrag={kept.keep}
+          onMomentumScrollEnd={kept.keep}
+          onContentSizeChange={kept.onContentSizeChange}
           showsVerticalScrollIndicator={false}
           refreshControl={
             onRefresh ? (

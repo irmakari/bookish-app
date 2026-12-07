@@ -4,6 +4,7 @@ import { showToast } from '@/components/ui';
 
 import { type Bookplate, bookplateFrom, DEFAULT_BOOKPLATE } from '@/features/bookplate/bookplate';
 import { isLocal, uploadPicture } from '@/features/library/libraryStore';
+import { refreshInbox } from '@/features/notifications/inboxStore';
 import { supabase } from '@/lib/supabase';
 import { currentLanguage, t, useLanguage } from '@/i18n';
 
@@ -209,6 +210,8 @@ function sendLanguage(userId: string) {
     .eq('id', userId)
     .then(({ error }) => {
       if (error) serverLanguage = null;
+      // The database has just written the inbox again in this language.
+      else void refreshInbox();
     });
 }
 
