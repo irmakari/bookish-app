@@ -1,8 +1,9 @@
 import type { Book, BookFormat, SpineStyle } from '@/data/books';
-import { rememberBooks } from '@/features/library/libraryStore';
+import { bookFromRow, rememberBooks } from '@/features/library/libraryStore';
 import { currentLanguage } from '@/i18n/language';
 import { supabase } from '@/lib/supabase';
-import { uniqueById } from '@/lib/bookMatch';
+import { sameBook, uniqueById } from '@/lib/bookMatch';
+import { fold } from '@/lib/turkish';
 
 // Books found online, through the book-search function on the server
 // (Google Books, then Open Library). Found books are remembered so the rest
@@ -98,14 +99,71 @@ function ask(query: { q: string } | { isbn: string }): Promise<Book[]> {
   return answer;
 }
 
-export function searchBooks(query: string): Promise<Book[]> {
-  return ask({ q: query.trim() });
+// The databases, and the app's own catalogue: books readers added by hand,
+// which the databases do not have. A catalogue book comes first, so a
+// reader finds the copy others already shelve.
+export async function searchBooks(query: string): Promise<Book[]> {
+  const q = query.trim();
+  const [shared, online] = await Promise.all([searchCatalogue(q).catch(() => [] as Book[]), ask({ q })]);
+  return [...shared, ...online.filter((book) => !shared.some((mine) => mine.id === book.id || sameBook(mine, book)))];
+}
+
+// Letters a reader may type either way: "bicagi" for "bıçağı". The database
+// is asked loosely, with any letter in their place; the words are then
+// checked here the way the app compares, Turkish letters and case aside.
+const EITHER_WAY = /[cçgğiıİIoösşuü]/gi;
+
+async function searchCatalogue(query: string): Promise<Book[]> {
+  const words = fold(query)
+    .split(/[^a-z0-9çğıöşü]+/)
+    .filter((word) => word.length > 1);
+  if (!words.length) return [];
+  // The longest word narrows the rows the most.
+  const longest = words.reduce((a, b) => (b.length > a.length ? b : a));
+  const pattern = `%${longest.replace(EITHER_WAY, '_')}%`;
+  const { data, error } = await supabase
+    .from('books')
+    .select('*')
+    .or(`title.ilike.${pattern},author.ilike.${pattern}`)
+    .limit(40);
+  if (error) throw error;
+  const books = (data ?? [])
+    .map(bookFromRow)
+    .filter((book) => {
+      const text = fold(`${book.title} ${book.author}`);
+      return words.every((word) => text.includes(word));
+    });
+  rememberBooks(books);
+  return books;
 }
 
 // The book with this ISBN. The databases may also send books near it; the
 // one carrying the very ISBN asked for wins.
-export async function findByIsbn(isbn: string): Promise<Book | null> {
+// `spelling`: also look the title up, as the sources often drop the
+// letters only Turkish has ("Ates ve Kan"); another edition of the same
+// book may have them. Left out for an import, where it would double the
+// calls for every row.
+export async function findByIsbn(isbn: string, options: { spelling?: boolean } = {}): Promise<Book | null> {
   const books = await ask({ isbn });
-  return books.find((book) => book.isbn === isbn) ?? books[0] ?? null;
+  const book = books.find((each) => each.isbn === isbn) ?? books[0] ?? null;
+  return book && options.spelling ? withTurkishLetters(book) : book;
+}
+
+const turkishLetters = (text: string) => (text.match(/[çğıöşüÇĞİÖŞÜ]/g) ?? []).length;
+
+// The same words with more Turkish letters, else the text as it is.
+const betterSpelling = (kept: string, other: string) =>
+  fold(kept) === fold(other) && turkishLetters(other) > turkishLetters(kept) ? other : kept;
+
+async function withTurkishLetters(book: Book): Promise<Book> {
+  const others = await searchBooks(`${book.title} ${book.author.split(',')[0]}`).catch(() => [] as Book[]);
+  const twins = others.filter((other) => other.id !== book.id && sameBook(other, book));
+  if (!twins.length) return book;
+  const title = twins.reduce((best, other) => betterSpelling(best, other.title), book.title);
+  const author = twins.reduce((best, other) => betterSpelling(best, other.author), book.author);
+  if (title === book.title && author === book.author) return book;
+  const better = { ...book, title, author };
+  rememberBooks([better]);
+  return better;
 }
 

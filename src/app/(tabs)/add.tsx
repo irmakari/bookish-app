@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { type IconName, ListRow, PageHeader, Screen, SectionHeader } from '@/components/ui';
+import { Button, type IconName, ListRow, PageHeader, Screen, SectionHeader, Sheet, useAfterSheet } from '@/components/ui';
 import { pickCoverPhoto } from '@/features/book/coverCrop';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
@@ -19,6 +20,14 @@ async function coverPhoto(camera: boolean) {
 // going back from it returns here.
 export default function AddScreen() {
   const s = t().add;
+  // A cover photo, taken now or picked from the library: asked once the row
+  // is tapped, and the camera or picker opens after the sheet has gone.
+  const [choosing, setChoosing] = useState(false);
+  const { after, run } = useAfterSheet();
+  const choose = (camera: boolean) => {
+    after(() => coverPhoto(camera));
+    setChoosing(false);
+  };
   const books: Way[] = [
     {
       icon: 'search',
@@ -36,13 +45,7 @@ export default function AddScreen() {
       icon: 'camera',
       title: s.photo,
       detail: s.photoDetail,
-      onPress: () => coverPhoto(true),
-    },
-    {
-      icon: 'photo',
-      title: s.gallery,
-      detail: s.galleryDetail,
-      onPress: () => coverPhoto(false),
+      onPress: () => setChoosing(true),
     },
     {
       icon: 'edit',
@@ -60,16 +63,16 @@ export default function AddScreen() {
 
   const more: Way[] = [
     {
-      icon: 'quote',
-      title: s.quote,
-      detail: s.quoteDetail,
-      onPress: () => router.push('/add/quote'),
-    },
-    {
       icon: 'feed',
       title: s.post,
       detail: s.postDetail,
       onPress: () => router.push('/compose'),
+    },
+    {
+      icon: 'quote',
+      title: s.quote,
+      detail: s.quoteDetail,
+      onPress: () => router.push('/add/quote'),
     },
   ];
 
@@ -79,6 +82,12 @@ export default function AddScreen() {
       <List ways={books} />
       <SectionHeader title={s.or} />
       <List ways={more} />
+      <Sheet visible={choosing} onClose={() => setChoosing(false)} onHidden={run} title={s.photo}>
+        <View style={styles.choices}>
+          <Button label={s.takePhoto} onPress={() => choose(true)} />
+          <Button label={s.fromGallery} variant="secondary" onPress={() => choose(false)} />
+        </View>
+      </Sheet>
     </Screen>
   );
 }
@@ -101,5 +110,8 @@ const styles = themed(() => ({
   list: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  choices: {
+    gap: spacing.sm,
   },
 }));

@@ -830,7 +830,7 @@ async function signed(paths: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-function bookFromRow(row: Record<string, unknown>): Book {
+export function bookFromRow(row: Record<string, unknown>): Book {
   const cover = row.cover_path
     ? supabase.storage.from('covers').getPublicUrl(row.cover_path as string).data.publicUrl
     : ((row.cover_url as string | null) ?? undefined);

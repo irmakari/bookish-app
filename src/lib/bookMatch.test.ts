@@ -107,6 +107,10 @@ describe('rankByQuery', () => {
   it('matches by author', () => {
     assert.deepEqual(rankByQuery(books, 'sabahattin').map((b) => b.id), ['2']);
   });
+  it('does not count a linking word as a match', () => {
+    const more = [...books, book('4', 'Portakal ve Ekmek Bıçağı', 'Cheong Ye'), book('5', 'Para Teorisi Ve Politikası', 'Biri')];
+    assert.deepEqual(rankByQuery(more, 'portakal ve ekmek').map((b) => b.id), ['4']);
+  });
   it('keeps the databases’ order when nothing matches', () => {
     assert.deepEqual(rankByQuery(books, 'zzzz').map((b) => b.id), ['1', '2', '3']);
   });

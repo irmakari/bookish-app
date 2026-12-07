@@ -128,9 +128,28 @@ export default function ManualAddScreen() {
         <View style={styles.spinePreview}>
           <BookSpine book={draft} height={draft.format === 'pocket' ? 110 : draft.format === 'tall' ? 144 : 128} borrowed inert />
         </View>
-        <Text variant="caption" color="textMuted" style={styles.previewNote}>
-          {cover ? t().manual.coverIsYours : t().manual.coverTap} {t().manual.spineNote}
-        </Text>
+        {/* The spine's colour beside the spine, so a pick shows at once. */}
+        <View style={styles.previewSide}>
+          <Text variant="label" color="textSecondary">
+            {t().manual.spine}
+          </Text>
+          <View style={styles.swatches}>
+            {(photoSpine ? [photoSpine, ...spines.filter((color) => color !== photoSpine)] : spines).map((color) => (
+              <Pressable
+                key={color}
+                accessibilityRole="button"
+                accessibilityLabel={color === photoSpine ? t().manual.spineFromCover : t().manual.spine}
+                accessibilityState={{ selected: spine === color }}
+                onPress={() => setSpine(color)}
+                hitSlop={4}
+                style={[styles.swatch, { backgroundColor: color }, spine === color && styles.swatchOn]}
+              />
+            ))}
+          </View>
+          <Text variant="caption" color="textMuted">
+            {cover ? t().manual.coverIsYours : t().manual.coverTap}
+          </Text>
+        </View>
       </View>
 
 
@@ -221,24 +240,6 @@ export default function ManualAddScreen() {
 
       <View style={styles.group}>
         <Text variant="label" color="textSecondary">
-          {t().manual.spine}
-        </Text>
-        <View style={styles.swatches}>
-          {(photoSpine ? [photoSpine, ...spines.filter((color) => color !== photoSpine)] : spines).map((color) => (
-            <Pressable
-              key={color}
-              accessibilityRole="button"
-              accessibilityLabel={color === photoSpine ? t().manual.spineFromCover : t().manual.spine}
-              accessibilityState={{ selected: spine === color }}
-              onPress={() => setSpine(color)}
-              style={[styles.swatch, { backgroundColor: color }, spine === color && styles.swatchOn]}
-            />
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.group}>
-        <Text variant="label" color="textSecondary">
           {t().manual.where}
         </Text>
         <View style={styles.chips}>
@@ -306,8 +307,10 @@ const styles = themed(() => ({
   spinePreview: {
     justifyContent: 'flex-end',
   },
-  previewNote: {
+  previewSide: {
     flex: 1,
+    alignSelf: 'stretch',
+    gap: spacing.sm,
   },
   twin: {
     gap: spacing.sm,
@@ -333,17 +336,17 @@ const styles = themed(() => ({
   swatches: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   swatch: {
-    width: 36,
-    height: 36,
+    width: 26,
+    height: 26,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
   },
   swatchOn: {
-    borderWidth: 3,
+    borderWidth: 2.5,
     borderColor: colors.text,
   },
 }));

@@ -58,7 +58,7 @@ export function ScanCamera() {
     setLooking(true);
     setTyping(false);
     try {
-      const book = await findByIsbn(isbn13);
+      const book = await findByIsbn(isbn13, { spelling: true });
       if (book) {
         successFeedback();
         setFound(book);

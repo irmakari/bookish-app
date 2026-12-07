@@ -83,9 +83,15 @@ export function isbnInput(text: string): string {
 // Books that match what was typed come first, by how well; those matching
 // none of its words are dropped. When nothing matches at all (a typo, an
 // ISBN), the databases' own order is kept.
+// Words in many titles that say nothing about which book is meant: a
+// book matching only "ve" is not a match for "Portakal ve Ekmek".
+const LINKING = new Set(['ve', 'ile', 'bir', 'de', 'da', 'and', 'the', 'of', 'a', 'an']);
+
 export function rankByQuery<T extends Titled>(books: T[], query: string): T[] {
   const whole = fold(query).trim();
-  const words = whole.split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+  const typed = whole.split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+  // Only the linking words typed ("the"): they are all there is to go by.
+  const words = typed.some((word) => !LINKING.has(word)) ? typed.filter((word) => !LINKING.has(word)) : typed;
   if (!words.length) return books;
   const wordsOf = (text: string) => text.split(/[^a-z0-9]+/).filter(Boolean);
   const score = (book: T) => {

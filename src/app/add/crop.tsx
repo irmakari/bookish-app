@@ -17,6 +17,10 @@ import { t } from '@/i18n';
 const MIN_SIDE = 56;
 // How far outside the frame's corner a finger still catches it.
 const HANDLE = 44;
+// Under the photo; the frame and its corners are white on it.
+const CROP_TABLE = '#1A1714';
+const FRAME = '#FFFFFF';
+const INSET = HANDLE / 2;
 
 type Corner = { left: boolean; top: boolean };
 const corners: Corner[] = [
@@ -211,7 +215,8 @@ export default function CoverCropScreen() {
 
   const onArea = (event: LayoutChangeEvent) => {
     const { width: w, height: h } = event.nativeEvent.layout;
-    setArea({ width: w, height: h });
+    // Room kept round the photo for the corners that stand outside it.
+    setArea({ width: w - INSET * 2, height: h - INSET * 2 });
   };
 
   return (
@@ -222,7 +227,7 @@ export default function CoverCropScreen() {
 
       <View style={styles.area} onLayout={onArea}>
         {fit && draft ? (
-          <View style={[styles.photo, { left: fit.x, top: fit.y, width: fit.width, height: fit.height }]}>
+          <View style={[styles.photo, { left: fit.x + INSET, top: fit.y + INSET, width: fit.width, height: fit.height }]}>
             <Image source={{ uri }} style={styles.fill} contentFit="fill" />
             <View pointerEvents="none" style={styles.clip}>
               <Animated.View style={[styles.dim, dim]} />
@@ -311,9 +316,14 @@ const styles = themed(() => ({
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  // A dark table under the photo, in every theme, so the white frame and
+  // its corners show even where they sit on the photo's own edges.
   area: {
     flex: 1,
     marginHorizontal: spacing.screen,
+    marginVertical: spacing.sm,
+    borderRadius: 16,
+    backgroundColor: CROP_TABLE,
   },
   fill: {
     flex: 1,
@@ -339,7 +349,7 @@ const styles = themed(() => ({
   frame: {
     position: 'absolute',
     borderWidth: 2,
-    borderColor: colors.surface,
+    borderColor: FRAME,
   },
   handle: {
     position: 'absolute',
@@ -351,7 +361,7 @@ const styles = themed(() => ({
     position: 'absolute',
     width: 22,
     height: 22,
-    borderColor: colors.surface,
+    borderColor: FRAME,
   },
   notchLeft: { left: HANDLE / 2 - 3, borderLeftWidth: 5 },
   notchRight: { right: HANDLE / 2 - 3, borderRightWidth: 5 },
