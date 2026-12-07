@@ -413,17 +413,29 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
 }
 
 export function removeFromLibrary(id: string) {
+  const coverPath = state.entries[id]?.coverPath;
   const entries = { ...state.entries };
   delete entries[id];
-  commit({ ...state, entries });
+  // The days read go too, so the book's pages no longer count anywhere.
+  commit({ ...state, entries, sessions: state.sessions.filter((session) => session.bookId !== id) });
   if (hasBook(id)) toggleBookEntry(id);
-  // Notes, quotes and the journal for this book go with it.
+  // Notes, quotes, the journal and the reading days for this book go with
+  // it, and so do the pictures: the journal's photos and the reader's own
+  // cover, which is in a public bucket.
   write('remove book', async (userId) => {
-    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements'] as const) {
+    const photos = await supabase.from('journal_photos').select('path').eq('user_id', userId).eq('book_id', id);
+    if (photos.error) return photos;
+    const journal = (photos.data ?? []).map((row) => row.path as string).filter(Boolean);
+    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements', 'reading_sessions'] as const) {
       const { error } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', id);
       if (error) return { error };
     }
-    return supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', id);
+    const removed = await supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', id);
+    if (removed.error) return removed;
+    // A file that stays behind is no reason to tell the reader saving failed.
+    if (journal.length) await supabase.storage.from('journal').remove(journal);
+    if (coverPath) await supabase.storage.from('covers').remove([coverPath]);
+    return removed;
   });
 }
 

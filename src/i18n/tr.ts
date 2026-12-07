@@ -433,7 +433,7 @@ export const tr = {
     pickCover: 'Kapağı galeriden seç',
     removeFromShelf: 'Raftan kaldır',
     removeTitle: 'Raftan kaldırılsın mı?',
-    removeBody: (title: string) => `${title} rafından çıkar. Notların ve alıntıların da silinir.`,
+    removeBody: (title: string) => `${title} rafından çıkar. Notların, alıntıların, defterin ve okuma geçmişin de silinir; okuduğun sayfalar istatistiklerinden düşer.`,
     removed: 'Raftan kaldırıldı',
     tapToClose: 'Kapatmak için boşluğa dokun',
     journalNotes: (n: number) => `${n} not`,

@@ -438,7 +438,7 @@ export const en: Strings = {
     pickCover: 'Choose a cover from your photos',
     removeFromShelf: 'Remove from shelf',
     removeTitle: 'Remove from your shelf?',
-    removeBody: (title) => `${title} will leave your shelf. Your notes and quotes for it will be deleted too.`,
+    removeBody: (title) => `${title} will leave your shelf. Your notes, quotes, journal and reading history for it will be deleted too, and its pages will no longer count in your stats.`,
     removed: 'Removed from your shelf',
     tapToClose: 'Tap anywhere to close',
     journalNotes: (n) => plural(n, 'note', 'notes'),

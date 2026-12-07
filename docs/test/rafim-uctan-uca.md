@@ -59,9 +59,9 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S4.12 Sayfa ↔ Yüzde modu aynı yeri koruyor (mod kitaba kalıcı yazılıyor, UX notu)
 - [x] S4.13 Son sayfa girilince "Bitirdin mi?" açılıyor; "Okudum olarak işaretle" kitabı Okudum'a taşıyor (B1 düzeltildi, 2026-12-07)
 - [x] S4.14 Zaman çizelgesi: başlama / bitiş düzenlenebiliyor; bitiş başlamadan ve son okuma gününden önce seçilemiyor (B7, 2026-12-07)
-- [x] S4.15 "…" menüsü: İnceleme paylaş, Durumu değiştir, Kapağın fotoğrafını çek, Kapağı galeriden seç, Raftan kaldır. Galeri → kırpma ekranı açıldı, Vazgeç temiz döndü. "Kullan" basılmadı: kapak herkese açık `covers` kovasına yükleniyor ve kitap silinince dosya kalıyor (B8). Karışık fotoğrafta sırt rengi siyah çıktı (B17)
+- [x] S4.15 "…" menüsü: İnceleme paylaş, Durumu değiştir, Kapağın fotoğrafını çek, Kapağı galeriden seç, Raftan kaldır. Galeri → kırpma ekranı açıldı, Vazgeç temiz döndü. "Kullan" basılmadı: kapak herkese açık `covers` kovasına yükleniyor; kitap silinince dosya artık siliniyor (B8 düzeltildi). Karışık fotoğrafta sırt rengi siyah çıktı (B17)
 - [x] S4.16 İnceleme paylaş → compose doğru kitapla açılıyor; yayınlandı (sonra Akış'a atıyor, UX notu)
-- [x] S4.17 Raftan kaldır → onay; Vazgeç kitabı bıraktı, Kaldır sildi, "Raftan kaldırıldı" toast'ı, Rafım'a dönüldü, sayılar güncellendi
+- [x] S4.17 Raftan kaldır → onay; Vazgeç kitabı bıraktı, Kaldır sildi, "Raftan kaldırıldı" toast'ı, Rafım'a dönüldü, sayılar güncellendi. B8 sonrası: okuma geçmişi de siliniyor, sayfalar istatistikten düşüyor
 - [x] S4.18 Arkadaş post-it'i (Gece Yarısı Kütüphanesi, themartinipolice) görünüyor, dokununca büyüyor, boşluğa dokununca kapanıyor. İlerideki sayfaların kilidi: veride örnek yok, denenemedi
 - [x] S4.19 Var olmayan kitap id'si → "bulunamadı" + Rafa dön
 
@@ -132,7 +132,11 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Düzeltme:** `libraryStore.ts` `lastReadingDay`: bu okumada (başlama gününden beri) sayfa ya da dakika yazılan son gün. `DayPicker.tsx` `FinishDateChoice`: bu günden önceki günler seçilemiyor; "Dün" bu durumda kapalı ve altında "Bu kitabı en son okuduğun gün: Bugün. Bitirdiğin gün bundan önce olamaz." yazıyor. "Başka bir gün" takviminde de önceki günler kapalı. `StatusSheet.tsx` bunu rafındaki kitap için geçiyor. Kitap sayfasında bitiş tarihini düzeltirken (`book/[id].tsx`) alt sınır, başlama günü ile son okuma gününden geç olanı.
   - **Simülatörde doğrulandı:** "QA B7" (20 sayfa) Okuyorum, Sayfa gir 10 (bugün) → Okudum: "Dün" soluk ve basınca bir şey olmuyor, altında "Bu kitabı en son okuduğun gün: Bugün. Bitirdiğin gün bundan önce olamaz." "Başka bir gün": yalnızca 7 Aralık seçilebiliyor, 6'ya basmak seçmiyor, ay/yıl geri okları kapalı. 7 Aralık → Kaydet → "O gün kaç sayfa" (B6 metniyle) → Atla. Geçmişte "Bitirdin" ile "10 sayfa okudun" aynı günde (Bugün). "Bitirdin"e dokunup tarih düzeltmede de 7 Aralık'tan önceki günler kapalı.
   - **Kalan:** önceden kaydedilmiş çelişkili tarihler olduğu gibi kalıyor; okur bitiş tarihini kitap sayfasından düzeltebilir (önceki günler kapalı). Okumayı geç giren okur (dün bitirdi, sayfaları bugün girdi) artık "Dün" diyemiyor; bitiş günü bugün oluyor.
-- **B8** Kitap kaldırılınca `reading_sessions` kalıyor (istatistikte hayalet okuma); `covers` (herkese açık) ve `journal` kovasındaki dosyalar da silinmiyor (`libraryStore.ts:377`). Onay metni "Notların ve alıntıların da silinir" diyor; aslında defter (çıkartma, fotoğraf) de siliniyor, okuma geçmişi kalıyor.
+- **B8** ~~Kitap kaldırılınca `reading_sessions` kalıyor (istatistikte hayalet okuma); `covers` (herkese açık) ve `journal` kovasındaki dosyalar da silinmiyor. Onay metni "Notların ve alıntıların da silinir" diyor; aslında defter (çıkartma, fotoğraf) de siliniyor, okuma geçmişi kalıyor.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** `removeFromLibrary` yalnızca not, alıntı ve defter satırlarını siliyordu; okuma günleri hem cihazda hem sunucuda kalıyordu, resim dosyalarına hiç dokunulmuyordu.
+  - **Düzeltme:** `libraryStore.ts` `removeFromLibrary`: kitabın okuma günleri cihazdaki listeden hemen düşüyor, sunucuda `reading_sessions` satırları da siliniyor. Defterin fotoğraf yolları silmeden önce okunuyor; satırlar gidince `journal` kovasındaki dosyalar ve okurun kendi kapağı (`covers`, herkese açık) siliniyor. Dosya silme başarısız olursa okura "kaydedilemedi" denmiyor (kitap zaten gitti). Onay metni (TR/EN): "Notların, alıntıların, defterin ve okuma geçmişin de silinir; okuduğun sayfalar istatistiklerinden düşer."
+  - **Simülatörde doğrulandı:** "QA B8" (elle eklenen): profil 295 → Sayfa gir 10 → 305 → kaldır → 295, yeniden açınca 295; yeni onay metni göründü. Elle eklenen kitabın okumaları zaten çözülemeyip istatistikten düştüğü için asıl kanıt katalog kitabıyla: "Semaver" Okuyorum, Sayfa gir 10 → profil 305, bugünün mumu yandı; uygulama yeniden açıldı, yine 305 (kayıt sunucuda). Kaldır → 295, bugünün mumu söndü; yeniden açınca yine 295 ve mum sönük. Okuma günleri açılışta sunucudan yüklendiği için (`mine('reading_sessions', …)`) satırın sunucudan da silindiği görülüyor. Metro günlüğünde "Not saved" yok.
+  - **Kalan:** kovadaki dosyaların silindiği uygulamadan görülemiyor (Storage panelinden bakılabilir). Kapak sonradan değiştirildiyse eski kapak dosyası zaten kalıyordu, hâlâ kalıyor. Elle eklenen kitabın ortak `books` satırı ve onun kapağı silinmiyor (başka okurlar da kullanıyor olabilir). Bu düzeltmeden önce kaldırılan kitapların okuma günleri sunucuda kalıyor (aşağıda "Canlıda kalan test verisi").
 - **B9** 12 saniyelik oturum "1 dk" olarak kaydediliyor (`Math.max(1, …)`).
 - **B10** `challenges.finished` TR/EN'de çift tanım (lint hatası, Rafım dışı).
 
@@ -173,7 +177,9 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 
 ## Canlıda kalan test verisi
 - 1984 üzerinde "Test incelemesi (silinecek)" inceleme gönderisi (Akış'tan silinmeli).
-- "Test Kitabı QA"nın `reading_sessions` kayıtları (bugün, toplam ~125 sayfa): kitap kaldırma bunları silmiyor (B8), bugünkü istatistikte görünebilir.
+- "Test Kitabı QA"nın `reading_sessions` kayıtları (2026-12-06, toplam ~125 sayfa): B8 düzeltmesinden önce kaldırıldığı için sunucuda kalıyor. Aşağıdaki B1–B7 kitaplarınınkiler de öyle. Elle eklenen kitaplar olduğu için uygulamada istatistiğe girmiyorlar, ama satırlar duruyor. Temizlemek istersen önce bak, sonra sil (Supabase SQL):
+  `select * from reading_sessions rs where not exists (select 1 from user_books ub where ub.user_id = rs.user_id and ub.book_id = rs.book_id);`
+  Doğruysa aynı koşulla `delete from reading_sessions rs where not exists (…);`
 - Kitap, alıntısı ("QA test alıntısı (silinecek)"), defteri ve Kareli kâğıt ayarı kitapla birlikte silindi. Raf düzeni testten önceki haline döndü.
 - B1 doğrulaması (2026-12-07): "Test Kitabı B1" (10 sayfa) eklendi, okundu olarak işaretlendi ve kaldırıldı. Alıntısı kitapla silindi; bugünkü `reading_sessions` kayıtları (~10 sayfa, 1 dk) kalıyor (B8).
 - B2 doğrulaması (2026-12-07): "Test Kitabı B2" (20 sayfa, tarihsiz Okudum) eklendi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (~8 sayfa) kalıyor (B8).
@@ -182,3 +188,4 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - B6 doğrulaması (2026-12-07): "QA B6" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kaydı (5 sayfa) kalıyor (B8).
 - B6 ikinci sürüm doğrulaması (2026-12-07): "QA B6b" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (toplam 35 sayfa) kalıyor (B8).
 - B7 doğrulaması (2026-12-07): "QA B7" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kaydı (10 sayfa) kalıyor (B8).
+- B8 doğrulaması (2026-12-07): "QA B8" (elle eklenen) ve katalogdaki "Semaver" eklendi, 10'ar sayfa girildi, kaldırıldı. İkisinin de okuma günleri kitapla silindi; geride kayıt kalmadı. Elle eklenen "QA B8"in ortak `books` satırı duruyor.
