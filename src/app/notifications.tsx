@@ -79,8 +79,8 @@ export default function NotificationsScreen() {
         )
       ) : (
         <>
-          {recent.length ? <ListGroup title={t().inbox.fresh}>{recent.map(row)}</ListGroup> : null}
-          {earlier.length ? <ListGroup title={t().inbox.earlier}>{earlier.map(row)}</ListGroup> : null}
+          {recent.length ? <ListGroup plain title={t().inbox.fresh}>{recent.map(row)}</ListGroup> : null}
+          {earlier.length ? <ListGroup plain title={t().inbox.earlier}>{earlier.map(row)}</ListGroup> : null}
         </>
       )}
     </Screen>
