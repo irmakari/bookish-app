@@ -1,5 +1,6 @@
 import { libraryState } from '@/features/library/libraryStore';
 import { daysBetween } from '@/lib/dates';
+import { countsAsRated } from '@/lib/rated';
 
 import { type Book, bookById } from './books';
 import { countMoods } from './readingMoods';
@@ -74,7 +75,7 @@ export function inPeriod(date: string, period: Period): boolean {
 // else the day it was started, else the day it went on the shelf.
 export function everyRating(): Rated[] {
   return Object.entries(libraryState().entries)
-    .filter(([, entry]) => !!entry.rating)
+    .filter(([, entry]) => countsAsRated(entry))
     .map(([id, entry]) => ({
       book: bookById(id) as Book,
       rating: entry.rating as number,

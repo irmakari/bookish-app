@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Avatar, BackButton, Button, Card, PageHeader, Screen, Section, showToast, Text } from '@/components/ui';
+import { Avatar, BackButton, Button, Card, confirm, PageHeader, Screen, Section, showToast, Text } from '@/components/ui';
 import { dayLabel } from '@/features/library/DayPicker';
 import { successFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
@@ -44,6 +44,7 @@ export function InvitePreview({ invite }: { invite: ChallengeInvite }) {
     }
   };
   const pass = async () => {
+    if (!(await confirm(words.declineTitle, words.declineMessage, words.decline))) return;
     setBusy(true);
     try {
       await declineInvite(invite.challengeId);
@@ -82,7 +83,7 @@ export function InvitePreview({ invite }: { invite: ChallengeInvite }) {
           </Text>
         </View>
         <Button label={words.join} onPress={join} loading={busy} disabled={busy} />
-        <Button variant="quiet" label={words.notNow} onPress={pass} disabled={busy} />
+        <Button variant="quiet" label={words.decline} onPress={pass} disabled={busy} />
       </Card>
 
       {rows.length ? (

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Avatar, Button, Icon, showToast, Text } from '@/components/ui';
+import { Avatar, Button, confirm, Icon, showToast, Text } from '@/components/ui';
 import { dayLabel } from '@/features/library/DayPicker';
 import { successFeedback } from '@/lib/haptics';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -35,7 +35,10 @@ export function InviteCard({ invite, replace = false }: { invite: ChallengeInvit
       setBusy(false);
     }
   };
-  const pass = () => declineInvite(invite.challengeId).catch(() => showToast(words.removeFailed));
+  const pass = async () => {
+    if (!(await confirm(words.declineTitle, words.declineMessage, words.decline))) return;
+    declineInvite(invite.challengeId).catch(() => showToast(words.removeFailed));
+  };
 
   return (
     <View style={styles.invite}>
@@ -69,7 +72,7 @@ export function InviteCard({ invite, replace = false }: { invite: ChallengeInvit
       </Pressable>
       <View style={styles.actions}>
         <Button size="sm" label={words.join} onPress={join} loading={busy} disabled={busy} />
-        <Button variant="quiet" size="sm" label={words.notNow} onPress={pass} disabled={busy} />
+        <Button variant="quiet" size="sm" label={words.decline} onPress={pass} disabled={busy} />
       </View>
     </View>
   );

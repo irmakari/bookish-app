@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { BackButton, EmptyState, Icon, type IconName, ListGroup, ListRow, PageHeader, Screen, Text } from '@/components/ui';
 import { type InboxItem, markInboxRead, type NotificationKind, refreshInbox, useInbox } from '@/features/notifications/inboxStore';
@@ -25,10 +25,14 @@ export default function NotificationsScreen() {
   // visit, though they are marked read at once.
   const [fresh, setFresh] = useState<number[]>([]);
 
-  useEffect(() => {
+  // On opening and on every pull: what came in is read, and stays under
+  // "Yeni" for this visit.
+  const refresh = () =>
     refreshInbox()
       .then(markInboxRead)
       .then((ids) => setFresh((before) => [...before, ...ids]));
+  useEffect(() => {
+    refresh();
   }, []);
 
   const isNew = (item: InboxItem) => !item.read || fresh.includes(item.id);
@@ -60,7 +64,7 @@ export default function NotificationsScreen() {
   );
 
   return (
-    <Screen scroll onRefresh={refreshInbox} contentStyle={styles.content}>
+    <Screen scroll onRefresh={refresh} contentStyle={styles.content}>
       <BackButton />
       <PageHeader style={styles.header} title={t().inbox.title} />
       {!items.length ? (
@@ -69,7 +73,9 @@ export default function NotificationsScreen() {
             title={t().inbox.emptyTitle}
             body={t().inbox.emptyBody}
           />
-        ) : null
+        ) : (
+          <ActivityIndicator color={colors.textSecondary} />
+        )
       ) : (
         <>
           {recent.length ? <ListGroup title={t().inbox.fresh}>{recent.map(row)}</ListGroup> : null}

@@ -1,7 +1,6 @@
-import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Avatar, BackButton, Button, Card, confirm, EmptyState, Icon, PageHeader, Screen, Section, showToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
@@ -28,6 +27,7 @@ import {
   useChallenges,
 } from '@/features/challenges/challengeStore';
 import { InvitePreview } from '@/features/challenges/InvitePreview';
+import { shareInvite } from '@/features/challenges/shareInvite';
 import { Standings } from '@/features/challenges/Standings';
 import { dayLabel } from '@/features/library/DayPicker';
 import { useLibrary } from '@/features/library/libraryStore';
@@ -36,21 +36,6 @@ import { goBack } from '@/lib/navigation';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed } from '@/theme';
 import { locale, t } from '@/i18n';
-
-async function invite(challenge: Challenge) {
-  const link = Linking.createURL('/challenge/join', { queryParams: { code: challenge.inviteCode } });
-  const message = t().challenge.inviteMessage(challenge.title, link, challenge.inviteCode);
-  try {
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.share) {
-      await navigator.clipboard.writeText(message);
-      showToast(t().challenge.inviteCopied);
-      return;
-    }
-    await Share.share({ message });
-  } catch {
-    showToast(t().challenge.inviteCodeIs(challenge.inviteCode));
-  }
-}
 
 export default function ChallengeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -204,7 +189,7 @@ export default function ChallengeScreen() {
             icon="addFriend"
             onPress={() => router.push({ pathname: '/challenge/invite', params: { id: challenge.id } })}
           />
-          <Button variant="secondary" label={words.shareLink} onPress={() => invite(challenge)} />
+          <Button variant="secondary" label={words.shareLink} onPress={() => shareInvite(challenge)} />
         </Card>
       ) : null}
 

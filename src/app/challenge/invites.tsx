@@ -38,7 +38,7 @@ export default function ChallengeInvitesScreen() {
         <EmptyState
           title={words.noInvites}
           body={words.noInvitesBody}
-          action={{ label: words.cardTitle, onPress: () => router.replace('/profile') }}
+          action={{ label: words.cardTitle, onPress: () => router.replace('/challenge') }}
         />
       ) : (
         <ActivityIndicator color={colors.textSecondary} />

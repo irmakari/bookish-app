@@ -14,10 +14,11 @@ export type StandingRow = { friend: Friend; value: number; me?: boolean };
 export function Standings({ rows, kind, target }: { rows: StandingRow[]; kind: ChallengeKind; target: number }) {
   return (
     <View style={styles.list}>
-      {rows.map((row, index) => (
+      {rows.map((row) => (
         <View key={row.friend.id} style={styles.member}>
           <Text variant="label" color="textSecondary" style={styles.rank}>
-            {index + 1}
+            {/* Level readers share a place. */}
+            {rows.findIndex((other) => other.value === row.value) + 1}
           </Text>
           <Avatar uri={row.friend.avatarUri} name={row.friend.name} size={32} />
           <View style={styles.memberText}>

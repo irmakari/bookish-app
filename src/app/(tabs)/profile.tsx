@@ -44,6 +44,7 @@ import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { usePaintings } from '@/features/year/paintingChoice';
 import { StampShelf } from '@/features/stats/StampShelf';
 import { WeekCandles } from '@/features/year/WeekCandles';
+import { daysLeftInYear, noHurry } from '@/lib/goalPace';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
@@ -81,7 +82,7 @@ export default function ProfileScreen() {
           />
           {unread ? <View pointerEvents="none" style={styles.unreadDot} /> : null}
         </View>
-        <IconButton plain icon="more" label="Ayarlar" onPress={() => router.push('/settings')} />
+        <IconButton plain icon="more" label={t().settings.title} onPress={() => router.push('/settings')} />
       </View>
       <View style={styles.header}>
         <Avatar uri={profile.avatarUri} name={profile.name} size={72} />
@@ -101,8 +102,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
           <Text variant="small" color="textSecondary">
-            @{profile.handle}
-            {profile.city ? ` · ${profile.city}` : ''}
+            {[profile.handle ? `@${profile.handle}` : '', profile.city].filter(Boolean).join(' · ')}
           </Text>
           <View style={styles.counts}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'followers' } })}>
@@ -151,7 +151,7 @@ export default function ProfileScreen() {
               {year.pages ? t().profile.pagesRead(year.pages.toLocaleString(locale())) : ''}
               {year.finished.length >= GOAL
                 ? t().profile.goalReached
-                : t().profile.goalLeft(GOAL - year.finished.length)}
+                : t().profile.goalLeft(GOAL - year.finished.length, noHurry(GOAL - year.finished.length, daysLeftInYear(TODAY)))}
             </Text>
             {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
             {year.finished.length ? (
@@ -297,7 +297,6 @@ export default function ProfileScreen() {
 const thisYear = () => Number(TODAY.slice(0, 4));
 const thisMonth = () => Number(TODAY.slice(5, 7)) - 1;
 
-// The books the reader gave stars to, best first, as a row of covers.
 // The month's goal under the year's: books finished this month against it.
 function MonthlyGoal({ goal }: { goal: number }) {
   const month = Number(TODAY.slice(5, 7)) - 1;
@@ -320,11 +319,12 @@ function MonthlyGoal({ goal }: { goal: number }) {
   );
 }
 
+// The books the reader gave stars to, best first, as a row of covers.
 function RatingsCard() {
   const rated = everyRating();
   const average = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : 0;
   return (
-    <Card onPress={() => router.push('/ratings')}>
+    <Card onPress={() => router.push({ pathname: '/ratings', params: { period: 'all' } })}>
       <CardHeader
         kicker={t().profile.ratings}
         title={rated.length ? t().common.books(rated.length) : t().profile.noRatings}
@@ -357,7 +357,7 @@ function PaintingCard() {
   const painted = paintedDays(thisYear(), thisMonth());
   return (
     <Card onPress={() => router.push('/painting')} style={styles.half}>
-      <CardHeader kicker={t().profile.painting} title={`${painted} / ${days.length}`} />
+      <CardHeader kicker={t().profile.painting} title={t().story.paintingDays(painted, days.length)} />
       <View style={styles.preview} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {width > 0 ? (
           <PaintingCanvas painting={painting} days={days.length} painted={painted} width={width} small label={painting.title} />

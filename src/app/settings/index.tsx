@@ -40,6 +40,7 @@ export default function SettingsScreen() {
   const visibility = visibilityChoices.find((choice) => choice.value === profile.libraryVisibility) ?? visibilityChoices[2];
   const bookplateLabel = STYLES.find((style) => style.value === profile.bookplate.style)?.label;
   const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   // For good: the account and everything under it. Once gone, the sign-in
   // screen takes over on its own.
@@ -235,7 +236,7 @@ export default function SettingsScreen() {
       {pushReady ? (
         <ListGroup title={s.fromFriends}>
           <Toggle
-            label={s.challenges}
+            label={s.challengeInvites}
             detail={s.friendChallengesDetail}
             value={profile.notifications.friends}
             onChange={(value) => notify('friends', value)}
@@ -263,14 +264,21 @@ export default function SettingsScreen() {
         <Row icon="book" label={s.version} detail={Constants.expoConfig?.version ?? '—'} />
         <Row
           icon="close"
-          label={s.signOut}
+          label={signingOut ? s.signingOut : s.signOut}
           danger
-          onPress={async () => {
-            if (await confirm(s.signOutTitle, s.signOutBody, s.signOut)) {
-              const result = await signOut();
-              if (!result.ok) showToast(result.message);
-            }
-          }}
+          onPress={
+            signingOut
+              ? undefined
+              : async () => {
+                  if (!(await confirm(s.signOutTitle, s.signOutBody, s.signOut))) return;
+                  setSigningOut(true);
+                  const result = await signOut();
+                  if (!result.ok) {
+                    setSigningOut(false);
+                    showToast(result.message);
+                  }
+                }
+          }
         />
         <Row icon="close" label={deleting ? s.deletingAccount : s.deleteAccount} danger onPress={deleting ? undefined : removeAccount} />
       </ListGroup>
@@ -365,6 +373,8 @@ function Toggle({ label, detail, value, onChange }: { label: string; detail: str
       subtitle={detail}
       trailing={
         <Switch
+          accessibilityLabel={label}
+          accessibilityHint={detail}
           value={value}
           onValueChange={onChange}
           trackColor={{ true: colors.accent, false: colors.border }}
