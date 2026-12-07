@@ -10,6 +10,7 @@ import { colors, radii, spacing, themed } from '@/theme';
 import { Decor, type DecorKind, decorLabel } from './decor';
 import { addDecor, addPainting, resetShelf, useArrangement } from './shelfStore';
 import { t } from '@/i18n';
+import { tapFeedback } from '@/lib/haptics';
 
 export const decorKinds: DecorKind[] = [
   'plant',
@@ -48,7 +49,10 @@ export function DecorTray() {
             key={kind}
             accessibilityRole="button"
             accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
-            onPress={() => addDecor(kind)}
+            onPress={() => {
+              tapFeedback();
+              addDecor(kind);
+            }}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
             <View style={styles.art}>
@@ -74,7 +78,10 @@ export function DecorTray() {
                 accessibilityLabel={t().shelf.putPainting(painting.title)}
                 accessibilityState={{ disabled: onShelf }}
                 disabled={onShelf}
-                onPress={() => addPainting(painting.id)}
+                onPress={() => {
+                  tapFeedback();
+                  addPainting(painting.id);
+                }}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed, onShelf && styles.onShelf]}
               >
                 <View style={styles.painting}>

@@ -41,14 +41,14 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 
 ## 3. Sergi modu (S)
 - [x] S3.1 Genişlet düğmesi sergi modunu açıyor ("Irmak Arı'nın kitaplığı · 7 kitap · Aralık 2026")
-- [x] S3.2 Işık aç/kapa, düzenle (süs ekle/kaldır, sürükle), paylaş (iOS paylaşım menüsü açıldı, paylaşılmadan kapatıldı). Notlar: menü ~2 sn sonra açılıyor ve arada gösterge yok; dosya adı UUID (B16)
+- [x] S3.2 Işık aç/kapa, düzenle (süs ekle/kaldır, sürükle), paylaş (iOS paylaşım menüsü açıldı, paylaşılmadan kapatıldı). Notlar: dosya artık "kitapligim.png" adıyla gidiyor, hazırlanırken paylaş düğmesinde gösterge dönüyor (B16 düzeltildi, 2026-12-07)
 - [x] S3.3 Kapat → Rafım'a dönüyor, sergide yapılan düzen Rafım'da görünüyor
 
 ## 4. Kitap detayı (S)
 - [x] S4.1 Sırta dokununca kitap raftan çıkıp açılıyor (animasyon), detay sayfası geliyor
 - [x] S4.2 Geri düğmesi kitabı rafa geri koyuyor (aynı yuvaya), Rafım'a dönülüyor
 - [x] S4.3 Soldan kenar kaydırması geri götürüyor: listeden açılınca sistem hareketi, raftan açılınca sayfanın kendi hareketi (kitap rafa kapanarak dönüyor)
-- [x] S4.4 Bilgiler: sayfa, yıl, yayınevi; durum etiketi doğru (yayınevi kelime ortasından kırılıyor, B11)
+- [x] S4.4 Bilgiler: sayfa, yıl, yayınevi; durum etiketi doğru (uzun yayınevi adı artık tek satırda, B11 düzeltildi, 2026-12-07)
 - [x] S4.5 Durum etiketi → durum sheet'i; mevcut durum tikli
 - [x] S4.6 Durum değişimi toast veriyor, rafta / listede yansıyor; Okuyacağım'a alınan kitap ayracını koruyor (B2 düzeltildi, 2026-12-07); Okudum'dan geri alınan kitap doğru sayfaya dönüyor (B3 düzeltildi, 2026-12-07); Yarım bıraktım'da "0 sayfa kaldı" yazmıyor (B4 düzeltildi, 2026-12-07)
 - [x] S4.7 "Okudum" seçince bitiş tarihi soruluyor; ardından "o gün kaç sayfa" soruluyor. O güne bu kitap için sayfa zaten girilmiş ve ayraç son sayfadaysa sorulmuyor; sayfa girilmiş ama kalan varsa soru o güne kaç sayfanın yazılı olduğunu söylüyor (B6 düzeltildi, 2026-12-07)
@@ -59,7 +59,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S4.12 Sayfa ↔ Yüzde modu aynı yeri koruyor (mod kitaba kalıcı yazılıyor, UX notu)
 - [x] S4.13 Son sayfa girilince "Bitirdin mi?" açılıyor; "Okudum olarak işaretle" kitabı Okudum'a taşıyor (B1 düzeltildi, 2026-12-07)
 - [x] S4.14 Zaman çizelgesi: başlama / bitiş düzenlenebiliyor; bitiş başlamadan ve son okuma gününden önce seçilemiyor (B7, 2026-12-07)
-- [x] S4.15 "…" menüsü: İnceleme paylaş, Durumu değiştir, Kapağın fotoğrafını çek, Kapağı galeriden seç, Raftan kaldır. Galeri → kırpma ekranı açıldı, Vazgeç temiz döndü. "Kullan" basılmadı: kapak herkese açık `covers` kovasına yükleniyor; kitap silinince dosya artık siliniyor (B8 düzeltildi). Karışık fotoğrafta sırt rengi siyah çıktı (B17)
+- [x] S4.15 "…" menüsü: İnceleme paylaş, Durumu değiştir, Kapağın fotoğrafını çek, Kapağı galeriden seç, Raftan kaldır. Galeri → kırpma ekranı açıldı, Vazgeç temiz döndü. "Kullan" basılmadı: kapak herkese açık `covers` kovasına yükleniyor; kitap silinince dosya artık siliniyor (B8 düzeltildi). Karışık fotoğrafta sırt rengi artık gölgeye değil kapağın rengine gidiyor (B17 düzeltildi, 2026-12-07)
 - [x] S4.16 İnceleme paylaş → compose doğru kitapla açılıyor; yayınlandı (sonra Akış'a atıyor, UX notu)
 - [x] S4.17 Raftan kaldır → onay; Vazgeç kitabı bıraktı, Kaldır sildi, "Raftan kaldırıldı" toast'ı, Rafım'a dönüldü, sayılar güncellendi. B8 sonrası: okuma geçmişi de siliniyor, sayfalar istatistikten düşüyor
 - [x] S4.18 Arkadaş post-it'i (Gece Yarısı Kütüphanesi, themartinipolice) görünüyor, dokununca büyüyor, boşluğa dokununca kapanıyor. İlerideki sayfaların kilidi: veride örnek yok, denenemedi
@@ -81,7 +81,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S6.4 Alıntı + menüsünden eklendi; "Alıntı kartı yap" kart ekranını, "Akışta paylaş" gönderi ekranını açıyor (B1 düzeltildi; paylaşılmadı)
 - [x] S6.5 Çıkartma seçici + menüsünden açılıyor; Fotoğraf seçici de sheet kapanınca açılıyor, Vazgeç temiz dönüyor (B1 düzeltildi)
 - [x] S6.6 Kâğıt türü değişiyor
-- [x] S6.7 Sayfalar arası geçiş (silme sonrası başlık hatası B13)
+- [x] S6.7 Sayfalar arası geçiş; son sayfadaki not silinince başlık ve görünüm kalan sayfaya dönüyor (B13 düzeltildi, 2026-12-07)
 - [x] S6.8 Sayfayı paylaş → paylaşım kartı açılıyor
 - [x] S6.9 Kapat → kitap detayına dönüyor
 
@@ -147,14 +147,43 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Doğrulandı:** `npm run lint` ve `npx eslint src/i18n/tr.ts src/i18n/en.ts` hatasız; `challenge` bloğunda başka yinelenen anahtar yok.
 
 ### Düşük
-- **B11** Yayınevi ("HarperCollins") kelime ortasından kırılıyor.
-- **B12** Katalog başlıklarında Türkçe harf yok ("Gece Yarisi", "Hayvan Ciftligi").
-- **B13** Günlükte silmeden sonra başlık "Sayfa 2 / 1".
-- **B14** Diğer sayfalarda içerik varken boş 1. sayfa "Defterin boş" diyor.
-- **B15** Alıntı formundaki ikonlar dolu leke gibi görünüyor.
-- **B16** Sergi paylaşımı: iOS'ta `fileName` kullanılmıyor, dosya "DD738D63-….png" adıyla gidiyor; menü ~2 sn gecikmeyle açılıyor, arada yükleniyor göstergesi yok.
-- **B17** Kapak kırpma: sırt rengi en sık 16'lık renk kovası; karışık fotoğrafta gölgeler kazanıyor ve sırt siyah çıkıyor.
-- **B18** Süs eklemek ~1 sn gecikmeli; yeni süs hep en sona (gerekirse yeni rafa) gidiyor, kullanıcı nereye geldiğini aramak zorunda.
+- **B11** ~~Yayınevi ("HarperCollins") kelime ortasından kırılıyor.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** sayfa, yıl ve yayınevi üç eşit sütundu; uzun bir yayınevi adı dar sütuna sığmayıp harf ortasından bölünüyordu.
+  - **Düzeltme:** `book/[id].tsx`: `Fact`'e `wide` eklendi; yayınevi sütunu diğerlerinin iki katı yer alıyor (`factWide: { flex: 2 }`).
+  - **Simülatörde doğrulandı:** 1984 sayfası: "HarperCollins" tek satırda, sayfa ve yıl yerinde.
+  - **Kalan:** bundan da uzun bir ad iki satıra iner ama kelime arasından kırılır.
+- **B12** ~~Katalog başlıklarında Türkçe harf yok ("Gece Yarisi", "Hayvan Ciftligi").~~ **Düzeltildi (2026-12-07), canlıya çıkması kullanıcıda.**
+  - **Neden:** Google Books aynı kitabı bazen Türkçe harfsiz gönderiyor; `book-search` ilk geleni alıp kataloğa öyle yazıyordu.
+  - **Düzeltme:** `supabase/functions/book-search/index.ts`: sonuçlar Türkçe harfler katlanmış başlık + yazarla eşleniyor (`fold`); aynı kitabın iki yazımından Türkçe harfli olan tutuluyor (`betterSpelling`), kataloğa da o yazılıyor. Kataloğa önceden yazılmış iki başlık için `docs/taslak/katalog_turkce_harfler.sql` (önce select, sonra iki update).
+  - **Simülatörde doğrulandı:** rafta sırt "Hayvan Çiftliği" görünüyor; listede "Gece Yarisi Kütüphanesi" hâlâ harfsiz.
+  - **Kalan:** fonksiyon deploy'u (`supabase functions deploy book-search`) ve SQL'in SQL editöründe çalıştırılması kullanıcıda; ikisi yapılmadan arama yeni sonuçlarda düzelmez. Katalogda başka harfsiz başlık olabilir; SQL yalnızca bu ikisini düzeltiyor.
+- **B13** ~~Günlükte silmeden sonra başlık "Sayfa 2 / 1".~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** son sayfadaki tek şey silinince sayfa kapanıyordu ama açık sayfa numarası olduğu gibi kalıyordu.
+  - **Düzeltme:** `journal/[id].tsx`: açık sayfa, sayfa sayısını aşarsa çizim sırasında son sayfaya çekiliyor.
+  - **Simülatörde doğrulandı:** 2. sayfadaki not silinince başlık "Sayfa 1 / 1" oldu, görünüm 1. sayfaya döndü, arkadaşın post-it'i yerinde.
+- **B14** ~~Diğer sayfalarda içerik varken boş 1. sayfa "Defterin boş" diyor.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** "Defterin boş" yalnızca 1. sayfaya bakıyordu; kitap sayfasındaki açık defter de yalnızca 1. sayfayı gösteriyordu.
+  - **Düzeltme:** `journal/[id].tsx`: "Defterin boş" yalnızca bütün sayfalar boşken; içerikli defterin boş sayfasında sayfa metni. `OpenBookSpread.tsx`: kitap sayfasındaki defter, okurun kendi içeriği olan ilk sayfayı gösteriyor (post-it'ler sayılmıyor).
+  - **Simülatörde doğrulandı:** notu 2. sayfada olan defterde kitap sayfasının sağ yaprağında o not göründü. Not silinince yalnız arkadaşın post-it'i kaldı ve "Defterin boş" yazdı, bu doğru.
+- **B15** ~~Alıntı formundaki ikonlar dolu leke gibi görünüyor.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** çiplerdeki kamera ve fotoğraf ikonları `2bcd418`'de zaten çizgiye çevrilmişti. Kalan, alıntı ikonuydu: çizgi olarak çizilen tırnak başları "99" gibi okunuyordu.
+  - **Düzeltme:** `Icon.tsx` `quote`: iki tırnağın başı baskıdaki gibi dolu daire, kuyruğu çizgi. `Svg`'ye `color` verildi ki `currentColor` dolgusu mürekkep rengini alsın.
+  - **Simülatörde doğrulandı:** defterin + sheet'inde ve ekle sekmesinde alıntı karosu ” olarak görünüyor; çipler çizgi.
+- **B16** ~~Sergi paylaşımı: iOS'ta `fileName` kullanılmıyor, dosya "DD738D63-….png" adıyla gidiyor; menü ~2 sn gecikmeyle açılıyor, arada yükleniyor göstergesi yok.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** görüntü rastgele adla önbelleğe kaydedilip o adla paylaşılıyordu. Gecikmenin bizdeki kısmı küçük: ölçümde yakalama ~140 ms, taşıma ~30 ms (ilk seferde 270 + 300 ms); kalan süre iOS'un paylaşım menüsünü hazırlaması.
+  - **Düzeltme:** `shareImage.ts`: yakalanan dosya `expo-file-system` ile kartın adına taşınıyor (`kitapligim.png`), `UTI: 'public.png'` ile paylaşılıyor. `package.json`: `expo-file-system` doğrudan bağımlılık (zaten Expo ile geliyordu, `yarn.lock` değişmedi). `exhibit.tsx`: paylaşım sürerken paylaş düğmesinde ikon yerine gösterge dönüyor (`accessibilityState.busy`).
+  - **Simülatörde doğrulandı:** Sergi → paylaş: düğmede gösterge döndü, menüde "kitapligim · PNG Görüntüsü · 1,7 MB"; menü kapanınca ikon geri geldi.
+  - **Kalan:** iOS'un menüyü açma süresi bizde değil; gösterge bu süreyi kapsıyor.
+- **B17** ~~Kapak kırpma: sırt rengi en sık 16'lık renk kovası; karışık fotoğrafta gölgeler kazanıyor ve sırt siyah çıkıyor.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** tek bir koyu gölge tonu, ışıkla birçok tona dağılmış kapak renginden sık çıkıyordu.
+  - **Düzeltme:** `bookPhotoAnalysis.ts` `mainColour`: doygun pikseller renk tonuna göre 24 dilime, ötekiler koyu / orta / açık gri bantlara ayrılıyor. En kalabalık üç komşu ton dilimi (0° çevresinde de) en kalabalık gri bantla karşılaştırılıyor; renk biraz öncelikli (×1.35). Sonuç, kazananın piksellerinin ortalaması. `bookPhotoAnalysis.test.ts`: düz kırmızı, gölgeli mavi, kırmızı yazılı siyah kapak, krem kapak ve 0°'nin iki yanındaki kırmızı için beş test.
+  - **Simülatörde doğrulandı:** galeriden kapak seçilip kırpma ekranına gelindi: bordo kitap bordo sırt, şelale fotoğrafının ortası lavanta verdi. Yosunlu fotoğraf (IMG_0003): eski #0A0703, yeni #5A4420. Her seferinde Vazgeç; hiçbir şey yüklenmedi.
+  - **Kalan:** çoğu gerçekten koyu olan fotoğrafta (IMG_0005'in sol karesi, piksellerin %75'i çok koyu) sırt yine koyu çıkıyor; bu doğru sayılır.
+- **B18** ~~Süs eklemek ~1 sn gecikmeli; yeni süs hep en sona (gerekirse yeni rafa) gidiyor, kullanıcı nereye geldiğini aramak zorunda.~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** yeni süs dizinin sonuna ekleniyordu; son raf doluysa görünmeyen yeni bir raf açılıyordu. Dokunuşta geri bildirim de yoktu, gecikme gibi hissediliyordu.
+  - **Düzeltme:** `layout.ts` `roomFor`: süs, en alttan başlayarak yeri olan ilk rafın sonuna gidiyor; hiçbir şeyin rafı değişmiyorsa. Hiçbir rafta yer yoksa sona (yeni raf). `shelfStore.ts`: açık raflar genişliklerini bildiriyor (`reportShelfWidth`), dar olan karar veriyor; `addDecor` / `addPainting` bunu kullanıyor ve yeni gelenin yerini kısa süre tutuyor (`arrivalIndex`). `Bookcase.tsx`: yeni süs küçükten büyüyerek geliyor, görünmüyorsa sayfa onu ortalayacak kadar kayıyor. `DecorTray.tsx`: karoya dokununca dokunma titreşimi. Yan düzeltme: düzenleme modunda mumun ✕'ine basınca "mumun bekliyor" toast'ı da çıkıyordu; artık çıkmıyor.
+  - **Simülatörde doğrulandı:** üst raftan nazarlık kaldırılınca yeni mum üst rafın sonuna gitti (önceden görünmeyen 3. raf açılıyordu). Hiç yer yokken 3. raf açıldı ve sayfa onu gösterecek kadar kaydı. Nazarlık geri eklenince sağ üste gitti, sayfa yukarı kaydı. Düzenleme modunda mumun ✕'i toast vermedi. Raf eski haline getirildi.
+  - **Kalan:** büyüme animasyonu durağan ekran görüntüsünde yakalanamadı. Sergide yerleşim ayrıca denenmedi (aynı kod; açık rafların dar olanı karar veriyor).
 
 ## UX taraması (Rafım ve çevresi)
 
@@ -165,7 +194,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - Sheet'lerde Vazgeç düğmesi yok (sadece aşağı kaydırma).
 - Oturumdan çıkış diyaloğunda "Kaydet ve çık" yok; birincil düğme "Kaydetme".
 - Raftan kaldırma toast'ında "Geri al" yok; "Varsayılan düzene dön"de onay yok (B5, düzeltildi: onay eklendi).
-- Paylaşım hazırlanırken gösterge yok (B16).
+- Paylaşım hazırlanırken gösterge yok (B16, düzeltildi: düğmede gösterge dönüyor).
 
 **Fazla / gereksiz**
 - Yüzde/sayfa çipi kitabın modunu kalıcı değiştiriyor; tek seferlik bir bakış için fazla etkili.
