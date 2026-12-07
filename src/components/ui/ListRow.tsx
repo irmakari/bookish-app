@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, createContext, Fragment, type ReactNode, useContext } from 'react';
 import { Pressable, type StyleProp, View, type ViewStyle } from 'react-native';
 
 import { colors, radii, spacing, themed } from '@/theme';
@@ -48,6 +48,7 @@ export function ListRow({
   accessibilityHint,
   style,
 }: ListRowProps) {
+  const plain = useContext(PlainGroup);
   const tint = danger ? 'danger' : selected ? 'accent' : 'text';
   const end =
     trailing !== undefined
@@ -65,7 +66,7 @@ export function ListRow({
       accessibilityHint={accessibilityHint}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, bare && styles.bare, selected && styles.selected, pressed && styles.pressed, style]}
+      style={({ pressed }) => [styles.row, plain && styles.plainRow, bare && styles.bare, selected && styles.selected, pressed && styles.pressed, style]}
     >
       {typeof leading === 'string' ? <Icon name={leading as IconName} size={20} color={tint} /> : leading}
       <View style={styles.text}>
@@ -83,9 +84,28 @@ export function ListRow({
   );
 }
 
+// Rows inside a plain group sit straight on the page.
+const PlainGroup = createContext(false);
+
 // A white block of rows with hairlines between them, under an optional
-// small-capitals title (as in Settings).
-export function ListGroup({ title, children }: { title?: string; children: ReactNode }) {
+// small-capitals title. `plain` drops the block: the rows sit on the page,
+// lined up with the title, and a hairline above sets the group apart (as in
+// Settings).
+export function ListGroup({ title, plain = false, children }: { title?: string; plain?: boolean; children: ReactNode }) {
+  if (plain) {
+    return (
+      <View style={[styles.group, styles.plainGroup]}>
+        {title ? (
+          <Text variant="eyebrow" color="textSecondary">
+            {title}
+          </Text>
+        ) : null}
+        <PlainGroup.Provider value={true}>
+          <View>{children}</View>
+        </PlainGroup.Provider>
+      </View>
+    );
+  }
   return (
     <View style={styles.group}>
       {title ? (
@@ -115,6 +135,18 @@ const styles = themed(() => ({
     paddingVertical: spacing.md + 2,
     paddingHorizontal: spacing.lg,
     minHeight: 56,
+  },
+  // Edge to edge when pressed, with the words in line with the page.
+  plainRow: {
+    marginHorizontal: -spacing.screen,
+    paddingHorizontal: spacing.screen,
+    paddingVertical: spacing.md,
+    minHeight: 52,
+  },
+  plainGroup: {
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   bare: {
     paddingHorizontal: 0,

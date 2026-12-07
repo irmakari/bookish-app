@@ -90,7 +90,7 @@ export default function SettingsScreen() {
       <BackButton />
       <PageHeader style={styles.header} title={s.title} />
 
-      <ListGroup title={s.account}>
+      <ListGroup plain title={s.account}>
         <Row icon="profile" label={s.editProfile} onPress={() => router.push('/settings/profile')} />
         {/* How the reader looks in their clubs' reading rooms. */}
         <Row icon="edit" label={s.editAvatar} detail={s.readingRoom} onPress={() => router.push('/avatar')} />
@@ -104,7 +104,7 @@ export default function SettingsScreen() {
         />
       </ListGroup>
 
-      <ListGroup title={s.reading}>
+      <ListGroup plain title={s.reading}>
         <ListRow
           leading="bookmark"
           title={s.yearlyGoal}
@@ -147,7 +147,7 @@ export default function SettingsScreen() {
         <Row icon="book" label={s.replayIntro} onPress={() => router.push('/onboarding')} />
       </ListGroup>
 
-      <ListGroup title={s.appearance}>
+      <ListGroup plain title={s.appearance}>
         <View style={styles.themeGrid}>
           {themeNames.map((name) => {
             const selected = theme === name;
@@ -182,7 +182,7 @@ export default function SettingsScreen() {
       </ListGroup>
 
       {/* The reminders the phone sets itself. */}
-      <ListGroup title={s.notifications}>
+      <ListGroup plain title={s.notifications}>
         <Toggle
           label={s.readingReminder}
           detail={s.readingReminderDetail}
@@ -235,7 +235,7 @@ export default function SettingsScreen() {
       {/* What friends do, sent by the server. Only on a phone that can get
           push: elsewhere these switches would change nothing. */}
       {pushReady ? (
-        <ListGroup title={s.fromFriends}>
+        <ListGroup plain title={s.fromFriends}>
           <Toggle
             label={s.challengeInvites}
             detail={s.friendChallengesDetail}
@@ -257,18 +257,18 @@ export default function SettingsScreen() {
         </ListGroup>
       ) : null}
 
-      <ListGroup title={s.data}>
+      <ListGroup plain title={s.data}>
         <Row icon="share" label={s.goodreads} onPress={() => setImporting(true)} />
       </ListGroup>
 
       {/* The website's pages, opened in the browser. */}
-      <ListGroup title={s.helpAndLegal}>
+      <ListGroup plain title={s.helpAndLegal}>
         <Row icon="comment" label={s.support} onPress={() => openLegalPage('support')} />
         <Row icon="lock" label={s.privacyPolicy} onPress={() => openLegalPage('privacy')} />
         <Row icon="bookmark" label={s.terms} onPress={() => openLegalPage('terms')} />
       </ListGroup>
 
-      <ListGroup title="Bookish">
+      <ListGroup plain title="Bookish">
         <Row icon="book" label={s.version} detail={Constants.expoConfig?.version ?? '—'} />
         <Row
           icon="close"
@@ -410,7 +410,7 @@ const styles = themed(() => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.md,
-    padding: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   themeTile: {
     width: '47%',
@@ -428,6 +428,9 @@ const styles = themed(() => ({
     alignSelf: 'stretch',
     height: 72,
     borderRadius: radii.control - 4,
+    // The light themes are close to the page itself.
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
