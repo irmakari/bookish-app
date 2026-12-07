@@ -68,6 +68,8 @@ export default function JournalScreen() {
     return own ? buildJournal(own, library.entries[id]) : { paper: 'cream' as Paper, pages: [[]] as JournalItem[][] };
   }, [id, library]);
   const pageCount = journal.pages.length;
+  // Nothing on any page: only then is the journal itself empty.
+  const blank = journal.pages.every((items) => items.length === 0);
 
   const goTo = useCallback(
     (page: number) => {
@@ -76,6 +78,10 @@ export default function JournalScreen() {
     },
     [interval],
   );
+
+  // When the last thing on the last page goes, that page goes too, and the
+  // view is on the page before it.
+  if (current > pageCount - 1) setCurrent(pageCount - 1);
 
   // A new thing goes on the page in view; when that page is full, on a fresh one.
   const placeNew = useCallback(
@@ -219,7 +225,7 @@ export default function JournalScreen() {
                 onTapItem={onTap}
                 onMoveItem={onMove}
                 scrollRef={scroll}
-                empty={index === 0 ? t().journal.emptyFirst : t().journal.emptyPage}
+                empty={index === 0 && blank ? t().journal.emptyFirst : t().journal.emptyPage}
               />
             </View>
           </TiltedPage>
