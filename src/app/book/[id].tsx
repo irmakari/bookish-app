@@ -386,7 +386,7 @@ export default function BookScreen() {
             <View style={styles.facts}>
               <Fact label={t().book.pages} value={String(book.pages)} />
               <Fact label={t().book.year} value={book.year ? String(book.year) : '—'} divided />
-              <Fact label={t().book.publisher} value={book.publisher || '—'} divided />
+              <Fact label={t().book.publisher} value={book.publisher || '—'} divided wide />
             </View>
           )}
 
@@ -552,9 +552,21 @@ function journalSummary(entry: Entry | undefined): string {
   return parts.length ? parts.join(' · ') : t().book.journalEmpty;
 }
 
-function Fact({ label, value, divided = false }: { label: string; value: string; divided?: boolean }) {
+// A page count and a year are a few digits; a publisher's name is the one
+// that needs room, so a single long word does not break in the middle.
+function Fact({
+  label,
+  value,
+  divided = false,
+  wide = false,
+}: {
+  label: string;
+  value: string;
+  divided?: boolean;
+  wide?: boolean;
+}) {
   return (
-    <View style={[styles.fact, divided && styles.factDivider]}>
+    <View style={[styles.fact, wide && styles.factWide, divided && styles.factDivider]}>
       <Text variant="caption" color="textMuted">
         {label}
       </Text>
@@ -656,6 +668,9 @@ const styles = themed(() => ({
     alignItems: 'center',
     gap: 2,
     paddingHorizontal: spacing.sm,
+  },
+  factWide: {
+    flex: 2,
   },
   factDivider: {
     borderLeftWidth: 1,
