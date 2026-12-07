@@ -70,7 +70,7 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S5.2 Başla / Duraklat / Sürdür doğru
 - [x] S5.3 Süre varken Kapat → "kaydetmeden çık" onayı; vazgeçince ekranda kalıyor
 - [x] S5.4 Bitir → "Nereye geldin?", okunan sayfa ipucu, ruh hali
-- [x] S5.5 Kaydet → toast, geri dönüş, ilerleme ve mum güncel (12 sn → "1 dk", B9). Son sayfada kaydedince "Bitirdin mi?" açılıyor, "Henüz değil" kitaba döndürüyor (B1 düzeltildi)
+- [x] S5.5 Kaydet → toast, geri dönüş, ilerleme ve mum güncel (12 sn artık "1 dk" sayılmıyor, B9 düzeltildi). Son sayfada kaydedince "Bitirdin mi?" açılıyor, "Henüz değil" kitaba döndürüyor (B1 düzeltildi)
 - [x] S5.6 Süre yokken "Sadece sayfa gir" → sayfa sheet'i, kaydedince geri (son sayfa da aynı düzeltmeden geçiyor, B1)
 - [x] S5.7 Okuyacağım kitapta Başla → durum Okuyorum oluyor
 
@@ -137,7 +137,11 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
   - **Düzeltme:** `libraryStore.ts` `removeFromLibrary`: kitabın okuma günleri cihazdaki listeden hemen düşüyor, sunucuda `reading_sessions` satırları da siliniyor. Defterin fotoğraf yolları silmeden önce okunuyor; satırlar gidince `journal` kovasındaki dosyalar ve okurun kendi kapağı (`covers`, herkese açık) siliniyor. Dosya silme başarısız olursa okura "kaydedilemedi" denmiyor (kitap zaten gitti). Onay metni (TR/EN): "Notların, alıntıların, defterin ve okuma geçmişin de silinir; okuduğun sayfalar istatistiklerinden düşer."
   - **Simülatörde doğrulandı:** "QA B8" (elle eklenen): profil 295 → Sayfa gir 10 → 305 → kaldır → 295, yeniden açınca 295; yeni onay metni göründü. Elle eklenen kitabın okumaları zaten çözülemeyip istatistikten düştüğü için asıl kanıt katalog kitabıyla: "Semaver" Okuyorum, Sayfa gir 10 → profil 305, bugünün mumu yandı; uygulama yeniden açıldı, yine 305 (kayıt sunucuda). Kaldır → 295, bugünün mumu söndü; yeniden açınca yine 295 ve mum sönük. Okuma günleri açılışta sunucudan yüklendiği için (`mine('reading_sessions', …)`) satırın sunucudan da silindiği görülüyor. Metro günlüğünde "Not saved" yok.
   - **Kalan:** kovadaki dosyaların silindiği uygulamadan görülemiyor (Storage panelinden bakılabilir). Kapak sonradan değiştirildiyse eski kapak dosyası zaten kalıyordu, hâlâ kalıyor. Elle eklenen kitabın ortak `books` satırı ve onun kapağı silinmiyor (başka okurlar da kullanıyor olabilir). Bu düzeltmeden önce kaldırılan kitapların okuma günleri sunucuda kalıyor (aşağıda "Canlıda kalan test verisi").
-- **B9** 12 saniyelik oturum "1 dk" olarak kaydediliyor (`Math.max(1, …)`).
+- **B9** ~~12 saniyelik oturum "1 dk" olarak kaydediliyor (`Math.max(1, …)`).~~ **Düzeltildi (2026-12-07).**
+  - **Neden:** seans süresi en az 1 dakikaya yuvarlanıyordu; birkaç saniyelik seans da takvime "1 dk okuma" olarak giriyordu. Okuma odası ise tam dakika sayıyor, bir dakikadan kısa oturumu hiç yazmıyor.
+  - **Düzeltme:** `session/[id].tsx` `save`: dakika okuma odasındaki gibi tam dakika (`Math.floor(elapsed / 60)`). Ne dakika ne sayfa varsa okuma günü yazılmıyor. Toast: sayfa + dakika → eski metin; yalnız sayfa → "5 sayfa. Mum yanmaya devam ediyor"; yalnız dakika → "1 dk okudun"; hiçbiri yoksa ayraç değiştiyse ayraç metni, değişmediyse "Bir dakikadan kısa sürdü, takvimine eklenmedi" (TR/EN yeni iki metin).
+  - **Simülatörde doğrulandı:** "Semaver" (katalog) Okuyorum. 14 sn seans, sayfa değişmeden Kaydet → "Bir dakikadan kısa sürdü, takvimine eklenmedi"; okuma geçmişinde okuma satırı yok. 10 sn seans, sayfa 5 → "5 sayfa. Mum yanmaya devam ediyor"; geçmiş "5 sayfa okudun, s. 5'e geldin" (dakika yok). 1 dk 13 sn seans, sayfa değişmeden → "1 dk okudun"; geçmişte bugün "5 sayfa okudun, s. 5'e geldin · 1 dk". Kitap sonra kaldırıldı (B8 ile okuma günleri de silindi).
+  - **Kalan:** önceden kaydedilmiş "1 dk"lık kısa seanslar olduğu gibi kalıyor. Okuma odasıyla aynı kural (aşağı yuvarlama): 1 dk 50 sn "1 dk" sayılıyor.
 - **B10** `challenges.finished` TR/EN'de çift tanım (lint hatası, Rafım dışı).
 
 ### Düşük
@@ -188,4 +192,5 @@ Hata numaraları (B1…) aşağıdaki **Bulgular** bölümüne bakar.
 - B6 doğrulaması (2026-12-07): "QA B6" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kaydı (5 sayfa) kalıyor (B8).
 - B6 ikinci sürüm doğrulaması (2026-12-07): "QA B6b" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kayıtları (toplam 35 sayfa) kalıyor (B8).
 - B7 doğrulaması (2026-12-07): "QA B7" (20 sayfa) eklendi, bugün bitirildi ve kaldırıldı. Bugünkü `reading_sessions` kaydı (10 sayfa) kalıyor (B8).
+- B9 doğrulaması (2026-12-07): "Semaver" yeniden eklendi, üç seans kaydedildi, kaldırıldı; okuma günleri kitapla silindi.
 - B8 doğrulaması (2026-12-07): "QA B8" (elle eklenen) ve katalogdaki "Semaver" eklendi, 10'ar sayfa girildi, kaldırıldı. İkisinin de okuma günleri kitapla silindi; geride kayıt kalmadı. Elle eklenen "QA B8"in ortak `books` satırı duruyor.

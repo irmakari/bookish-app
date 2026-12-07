@@ -111,8 +111,10 @@ export default function SessionScreen() {
   const save = (pageValue: number) => {
     allowLeave();
     const pages = Math.max(0, pageValue - startPage);
-    const minutes = Math.max(1, Math.round(elapsed / 60));
-    logSession({ date: today(), bookId: book.id, pages, minutes, mood: mood ?? undefined });
+    // Whole minutes, as the reading room counts them: a few seconds are not
+    // a minute read, and a sitting with neither time nor pages writes no day.
+    const minutes = Math.floor(elapsed / 60);
+    if (pages || minutes) logSession({ date: today(), bookId: book.id, pages, minutes, mood: mood ?? undefined });
     setPage(book.id, pageValue, { log: false });
     successFeedback();
     if (pageValue >= book.pages) {
@@ -121,7 +123,19 @@ export default function SessionScreen() {
       return;
     }
     setEnding(false);
-    showToast(pages ? t().session.savedPages(minutes, pages) : t().session.savedMinutes(minutes));
+    showToast(
+      pages && minutes
+        ? t().session.savedPages(minutes, pages)
+        : pages
+          ? t().session.savedOnlyPages(pages)
+          : minutes
+            ? t().session.savedMinutes(minutes)
+            : pageValue !== startPage
+              ? percent
+                ? t().progress.ribbonAt(percentAt(pageValue, book.pages))
+                : t().progress.ribbonPage(pageValue)
+              : t().session.tooShort,
+    );
     goBack();
   };
 

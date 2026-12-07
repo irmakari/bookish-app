@@ -599,6 +599,8 @@ export const en: Strings = {
     goBack: 'Go back',
     savedPages: (minutes, pages) => `${minutes} min, ${plural(pages, 'page', 'pages')}. Your candle is still burning`,
     savedMinutes: (minutes) => `You read for ${minutes} min`,
+    savedOnlyPages: (pages) => `${plural(pages, 'page', 'pages')}. Your candle is still burning`,
+    tooShort: 'Under a minute, so it was not added to your calendar',
     title: 'Reading session',
     elapsed: (time) => `Time so far ${time}`,
     running: 'The candle is lit. Happy reading.',

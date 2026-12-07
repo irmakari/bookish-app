@@ -594,6 +594,8 @@ export const tr = {
     goBack: 'Geri dön',
     savedPages: (minutes: number, pages: number) => `${minutes} dk, ${pages} sayfa. Mum yanmaya devam ediyor`,
     savedMinutes: (minutes: number) => `${minutes} dk okudun`,
+    savedOnlyPages: (pages: number) => `${pages} sayfa. Mum yanmaya devam ediyor`,
+    tooShort: 'Bir dakikadan kısa sürdü, takvimine eklenmedi',
     title: 'Okuma seansı',
     elapsed: (time: string) => `Geçen süre ${time}`,
     running: 'Mum yanıyor. Keyifli okumalar.',
