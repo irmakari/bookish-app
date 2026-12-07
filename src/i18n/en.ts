@@ -83,6 +83,7 @@ export const en: Strings = {
     burgundy: 'Burgundy',
     night: 'Night reading',
     inkNight: 'Midnight blue',
+    black: 'Black',
   },
 
   decor: {

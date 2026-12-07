@@ -78,6 +78,7 @@ export const tr = {
     burgundy: 'Bordo',
     night: 'Gece okuması',
     inkNight: 'Gece laciverdi',
+    black: 'Siyah',
   },
 
   decor: {
