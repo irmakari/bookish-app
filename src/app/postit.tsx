@@ -7,6 +7,7 @@ import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { isFriend, leavePostIt, person, postitColors, postitsLeftFor, useFeedState } from '@/features/feed/feedStore';
 import { PostItPaper } from '@/features/feed/PostItNote';
+import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, fonts, spacing, themed, withAlpha } from '@/theme';
@@ -69,6 +70,7 @@ export default function PostItScreen() {
   const stick = () => {
     const note = text.trim();
     if (!note) return;
+    if (hasBlockedWord(note)) return showToast(t().common.notAllowed);
     leavePostIt({ to: friend.id, bookId: book.id, text: note, color });
     successFeedback();
     showToast(t().postitPage.stuck(friend.name));

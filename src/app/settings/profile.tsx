@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Avatar, BackButton, Button, Icon, PageHeader, Screen, showToast, TextField } from '@/components/ui';
 import { isUsernameAvailable } from '@/features/auth/authApi';
 import { handleProblem, saveProfile, useProfile } from '@/features/profile/profileStore';
+import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -49,6 +50,7 @@ export default function EditProfileScreen() {
 
   const save = async () => {
     if (!valid || saving) return;
+    if (hasBlockedWord(name, handle, bio, city)) return showToast(t().common.notAllowed);
     setSaving(true);
     // A new handle must still be free on the server.
     if (handle !== profile.handle && (await isUsernameAvailable(handle)) === false) {

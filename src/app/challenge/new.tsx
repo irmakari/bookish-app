@@ -8,6 +8,7 @@ import { FriendPicker, useChallengeFriends } from '@/features/challenges/FriendP
 import { amountOf, type ChallengeKind, createChallenge, inviteFriends, kindLabel, unitOf } from '@/features/challenges/challengeStore';
 import { dayLabel } from '@/features/library/DayPicker';
 import { todayIso } from '@/lib/dates';
+import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
@@ -171,6 +172,7 @@ export default function NewChallengeScreen() {
 
   const save = async () => {
     if (!kind || problem || !name.trim()) return;
+    if (hasBlockedWord(name)) return showToast(t().common.notAllowed);
     setSaving(true);
     let id: string;
     try {

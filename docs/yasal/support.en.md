@@ -4,7 +4,13 @@ Having a problem, or have an idea? Write to us: **destek@bookishapp.online**
 
 We usually reply within 1–2 working days. It helps if you include your username, your phone model, and when and on which screen the problem happened. A screenshot helps a lot too.
 
-If you see inappropriate content or a person who is causing trouble, the quickest way to tell us is the **Report** button in the app.
+If you see inappropriate content or a person who is causing trouble, the quickest way to tell us is the **Report** button in the app. We review reports within 24 hours.
+
+## Contact
+
+- **Developer:** Irmak Arı
+- **Email:** destek@bookishapp.online
+- **Address:** Istanbul, Turkey
 
 ## Frequently asked questions
 
@@ -35,7 +41,7 @@ Your notes stay with you unless you share them. If you share a note, your friend
 
 **How do I block or report someone?**
 - **Report** is in the menu of every post, comment, post-it, club message and profile. When you report someone, you can block them at the same time.
-- **Block** is on the person's profile, and in the post-it and club message menus.
+- **Block** is on the person's profile, and in the comment, post-it and club message menus.
 - When you block someone, neither of you sees what the other shares, and the follow is removed on both sides. We do not tell them they were blocked.
 - You can unblock people in **Settings > Blocked**.
 
