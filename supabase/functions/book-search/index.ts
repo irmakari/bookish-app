@@ -52,6 +52,18 @@ const clean = (value: unknown, max: number) => (typeof value === 'string' ? valu
 const plain = (value: unknown, max: number) =>
   clean(typeof value === 'string' ? value.replace(/<br\s*\/?>(\s*)/gi, '\n').replace(/<[^>]+>/g, '') : '', max);
 
+// Turkish letters and case aside, as the app's search compares: "Hayvan
+// Ciftligi" and "Hayvan Çiftliği" are the same words.
+const fold = (text: string) =>
+  text.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').trim().replace(/\s+/g, ' ');
+
+// Sources often drop the letters only Turkish has. Of two spellings of the
+// same words, the one with more of them is kept; different words never
+// replace each other.
+const turkishLetters = (text: string) => (text.match(/[çğıöşüÇĞİÖŞÜ]/g) ?? []).length;
+const betterSpelling = (kept: string, other: string) =>
+  other && fold(kept) === fold(other) && turkishLetters(other) > turkishLetters(kept) ? other : kept;
+
 function isbn13(ids: string[]): string | null {
   return ids.map((id) => id.replace(/[^0-9X]/gi, '')).find((id) => /^97[89]\d{10}$/.test(id)) ?? null;
 }
@@ -115,16 +127,22 @@ async function openLibrary(query: { q?: string; isbn?: string }): Promise<Found[
   });
 }
 
-// One entry per book: the same ISBN, or the same title by the same author,
-// is shown once, keeping the entry with the most filled in.
+// One entry per book: the same title by the same author, with or without
+// Turkish letters, is shown once, keeping the entry with the most filled in
+// and the spelling with the Turkish letters.
 function dedupe(list: Found[], lang: Lang): Found[] {
   const score = (b: Found) => (b.cover ? 4 : 0) + (b.pages ? 2 : 0) + (b.description ? 2 : 0) + (b.isbn ? 1 : 0);
   const seen = new Map<string, Found>();
   for (const book of list) {
     if (!book.title || !book.author) continue;
-    const key = `${book.title}|${book.author}`.toLocaleLowerCase('tr-TR');
+    const key = `${fold(book.title)}|${fold(book.author)}`;
     const prev = seen.get(key);
-    if (!prev || score(book) > score(prev)) seen.set(key, book);
+    if (!prev) {
+      seen.set(key, book);
+      continue;
+    }
+    const [kept, other] = score(book) > score(prev) ? [book, prev] : [prev, book];
+    seen.set(key, { ...kept, title: betterSpelling(kept.title, other.title), author: betterSpelling(kept.author, other.author) });
   }
   // Editions in the reader's language first, then English, then the rest
   // (an unknown language counts as English); within each, bare entries (no
@@ -230,12 +248,17 @@ async function save(req: Request, sent: Sent[]) {
     batch.forEach((book, index) => {
       const source = sources[index];
       const pages = source?.pages ?? (Number.isInteger(book.pages) && book.pages! >= 1 && book.pages! <= 10000 ? book.pages! : 240);
-      const title = source?.title || clean(book.title, 200);
+      // The source's words, but the app's spelling when it only adds the
+      // Turkish letters the source left out (it took them from another
+      // edition of the same book).
+      const sentTitle = clean(book.title, 200);
+      const title = source?.title ? betterSpelling(source.title, sentTitle) : sentTitle;
       if (!title) return;
+      const sentAuthor = clean(book.author, 120);
       rows.push({
         id: book.id,
         title,
-        author: source?.author ?? clean(book.author, 120),
+        author: source?.author ? betterSpelling(source.author, sentAuthor) : sentAuthor,
         pages,
         format: oneOf(book.format, ['pocket', 'standard', 'tall'] as const, pages < 140 ? 'pocket' : pages > 520 ? 'tall' : 'standard'),
         spine: hex(book.spine, '#7A6A4F'),
