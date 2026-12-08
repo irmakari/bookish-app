@@ -4,12 +4,14 @@ import { forgetPushToken } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 import { holdSignIn, releaseSignIn } from './AuthProvider';
-import { isEmailLogin } from './rules';
+import { fetchFailure, isEmailLogin } from './rules';
 import { t } from '@/i18n';
 
 export { isValidEmail, isValidUsername, MIN_PASSWORD_LENGTH } from './rules';
 
-type AuthResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string };
+// `maybeSent` marks a code request the server was too slow to answer: the
+// email usually still arrives, so the screen should be ready for its code.
+type AuthResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string; maybeSent?: boolean };
 
 // The message for a Supabase Auth error code, in the reader's language.
 function messageFor(code: string | undefined): string | undefined {
@@ -18,8 +20,16 @@ function messageFor(code: string | undefined): string | undefined {
 }
 
 function describe(error: AuthError): string {
-  if (error.name === 'AuthRetryableFetchError') return t().auth.errors.offline;
+  if (error.name === 'AuthRetryableFetchError') return t().auth.errors[fetchFailure(error.status)];
   return messageFor(error.code) ?? t().auth.errors.unknown;
+}
+
+// For the requests that email a code, so a slow server is not mistaken for a
+// code that will never come.
+function sendFailed(error: AuthError): { ok: false; message: string; maybeSent?: boolean } {
+  if (error.name !== 'AuthRetryableFetchError') return { ok: false, message: describe(error) };
+  const kind = fetchFailure(error.status, true);
+  return { ok: false, message: t().auth.errors[kind], maybeSent: kind === 'slowEmail' };
 }
 
 // Signs in with an email or a username. A username is turned into the
@@ -42,7 +52,11 @@ export async function signIn(login: string, password: string): Promise<AuthResul
     error?: string;
     email?: string;
   }>('sign-in', { body: { username: value, password } });
-  if (error || !data) return { ok: false, message: t().auth.errors.offline };
+  // Only a request that never left the phone is the reader's connection; an
+  // error answer from the function or its relay is the server's.
+  if (error || !data) {
+    return { ok: false, message: t().auth.errors[error?.name === 'FunctionsFetchError' || !error ? 'offline' : 'server'] };
+  }
   if (data.error) {
     const message =
       data.error === 'invalid_credentials' ? t().auth.errors.invalid_username : messageFor(data.error) ?? t().auth.errors.unknown;
@@ -69,7 +83,7 @@ export async function signUp(
     password,
     options: { data: { display_name: displayName.trim(), username } },
   });
-  if (error) return { ok: false, message: describe(error) };
+  if (error) return sendFailed(error);
   // With email confirmation on, an address that already has an account gets
   // no error, so as not to tell strangers who is signed up: the user comes
   // back without identities and no email is sent. Waiting for a code that
@@ -94,14 +108,14 @@ export async function verifySignUpCode(email: string, code: string): Promise<Aut
 
 export async function resendSignUpCode(email: string): Promise<AuthResult> {
   const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
-  return error ? { ok: false, message: describe(error) } : { ok: true, value: undefined };
+  return error ? sendFailed(error) : { ok: true, value: undefined };
 }
 
 // Emails a one-time code. Succeeds even when no account uses the address,
 // so the screen never reveals who has an account.
 export async function requestPasswordReset(email: string): Promise<AuthResult> {
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
-  return error ? { ok: false, message: describe(error) } : { ok: true, value: undefined };
+  return error ? sendFailed(error) : { ok: true, value: undefined };
 }
 
 // Trades the emailed code for a session. The app stays on the reset screen

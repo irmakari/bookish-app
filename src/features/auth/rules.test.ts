@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { handleFrom, HANDLE, isEmailCode, isEmailLogin, isValidEmail, isValidUsername } from '@/features/auth/rules';
+import { fetchFailure, handleFrom, HANDLE, isEmailCode, isEmailLogin, isValidEmail, isValidUsername } from '@/features/auth/rules';
 import { en } from '@/i18n/en';
 import { tr } from '@/i18n/tr';
 
@@ -88,5 +88,19 @@ describe('auth error messages', () => {
   it('exist in every language for the same codes', () => {
     assert.deepEqual(Object.keys(en.auth.errors).sort(), Object.keys(tr.auth.errors).sort());
     for (const [code, message] of Object.entries(en.auth.errors)) assert.ok(message, code);
+  });
+});
+
+describe('fetchFailure', () => {
+  it('blames the connection only when the server was never reached', () => {
+    assert.equal(fetchFailure(0), 'offline');
+    assert.equal(fetchFailure(undefined), 'offline');
+    assert.equal(fetchFailure(0, true), 'offline');
+  });
+
+  it('blames the server for a 5xx, and says a code may still come', () => {
+    assert.equal(fetchFailure(504), 'server');
+    assert.equal(fetchFailure(502), 'server');
+    assert.equal(fetchFailure(504, true), 'slowEmail');
   });
 });

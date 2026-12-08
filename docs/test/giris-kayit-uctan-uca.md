@@ -87,10 +87,10 @@ Hata numaraları (G1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [!] S6.4 Olmayan e-posta → hesap var mı yok mu belli etmeden kod adımına geçiyor; metin "hesap varsa" diye beklentiyi doğru kuruyor (G5)
 - [!] S6.5 Kod adımında "Kodu tekrar gönder" ve e-postayı düzeltme yolu var (G5)
 - [x] S6.6 Yanlış kod → hata, ekran kalıyor
-- [-] S6.7 **Kullanıcı:** doğru kod → "Yeni şifre"; bu sırada uygulama rafa atlamıyor (alan adı alınıp e-posta kurulunca)
-- [-] S6.8 Yeni şifre adımında "Vazgeç" → çıkış yapılmış hâlde girişe dönüyor (eski şifre geçerli) (alan adı alınıp e-posta kurulunca)
-- [-] S6.9 **Kullanıcı:** yeni şifre kaydedilince rafa iniyor; eski şifreyle girilemiyor (alan adı alınıp e-posta kurulunca)
-- [-] S6.10 Kısa şifre → uyarı; eskisiyle aynı şifre → "Yeni şifre eskisiyle aynı olamaz." (alan adı alınıp e-posta kurulunca)
+- [x] S6.7 **Kullanıcı:** doğru kod → "Yeni şifre"; bu sırada uygulama rafa atlamıyor (2026-12-08, Resend SMTP ile; kod e-postası geldi)
+- [x] S6.8 Yeni şifre adımında "Vazgeç" → çıkış yapılmış hâlde girişe dönüyor (eski şifre geçerli) (kullanıcı denedi, 2026-12-08)
+- [x] S6.9 **Kullanıcı:** yeni şifre kaydedilince rafa iniyor; eski şifreyle girilemiyor (rafa indi; eski şifreyle giriş denenmedi)
+- [x] S6.10 Kısa şifre → uyarı; eskisiyle aynı şifre → "Yeni şifre eskisiyle aynı olamaz." (kullanıcı denedi, 2026-12-08)
 - [x] S6.11 "Vazgeç" ve geri oku e-posta adımında girişe dönüyor
 
 ## 7. Girişten sonra (S)
@@ -129,6 +129,7 @@ Durum: **simülatörde doğrulandı** · **kodda** (test/okuma ile, simülatörd
 | G9 | Tüm formlar (VoiceOver) | Alanlar yer tutucudan okunuyor ("user@example.com") | `TextField` etiketi erişilebilirlik adı | kodda |
 | G10 | Kayıt doğrulama ekranı | "Geri dön" girişe atıyor; yazım hatası olan e-posta düzeltilemiyor | "E-postayı değiştir": dolu forma dönüyor | kodda |
 | G11 | Hata metinleri | `user_banned`, `email_address_not_authorized`, `request_timeout` genel "bir şeyler ters gitti"ye düşüyor; çıkış onayı yalnız e-postadan bahsediyor | Üç metin eklendi (TR/EN); çıkış metni kullanıcı adını da anıyor | kodda |
+| G13 | Şifre sıfırlama, e-posta adımı | SMTP yavaşken Supabase 504 dönüyor; uygulama "Bağlantı kurulamadı. İnternetini kontrol et." diyor, kullanıcı sorunu kendinde sanıyor. Kod ekranına da geçmiyor, oysa mail sonunda gidiyor | Bağlantı yoksa eski metin; 5xx'te "Sunucu şu an cevap vermiyor…". Kod gönderen isteklerde (kayıt, kodu tekrar gönder, şifre sıfırlama) "Kod gönderilirken sunucu gecikti…" yazıyor ve ekran yine kod adımına geçiyor. Kullanıcı adıyla girişte fonksiyonun hata cevabı da sunucu hatası sayılıyor (`fetchFailure`, 4 test) | kodda (504 simülatörde yeniden üretilemedi) |
 | G12 | Kayıt | Gizlilik politikası / kullanım koşulları yok (App Store ister) | — adresler gerek | açık |
 | G13 | Kayıt, yeni şifre | Şifre alanı iOS'un sarı "Automatic Strong Password" kutusuna kilitleniyor, yazılamıyor (`newPassword`, alan adı bağlantısı yok) | Alan `password` türünde; webcredentials kurulunca `newPassword`'e dönülebilir | simülatörde doğrulandı |
 
@@ -144,6 +145,8 @@ Düzeltilenler yukarıda (G1–G11). Açık kalanlar, önem sırasıyla:
 Fazlalık bulunmadı: karşılama, giriş ve kayıt sade; her ekranda tek ana düğme var.
 
 ## Canlıda kalan test verisi
+
+- 2026-12-08: kullanıcının kendi hesabında şifre sıfırlandı (kullanıcı yaptı). Port 465'le üç istek 504'e düştü ama mailler gitti; SMTP portu 587 yapılınca düzeldi.
 
 - Yeni hesap, profil ya da kayıt açılmadı.
 - Uydurma `kimse.yok.e2e.test@example.com` için birkaç şifre sıfırlama isteği ve yanlış şifre denemesi yapıldı; hesap olmadığı için iz bırakmıyor (yalnız Supabase auth loglarında).

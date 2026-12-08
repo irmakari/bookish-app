@@ -27,6 +27,15 @@ export function isEmailCode(code: string) {
   return /^\d{6,10}$/.test(code.trim());
 }
 
+// Which message a request that never got a proper answer gets. Status 0
+// means it never reached the server: the reader's connection. A 5xx means
+// the server was slow or down, which the reader cannot fix; when the request
+// sends an email (a code), the email often still arrives a little later.
+export function fetchFailure(status: number | undefined, sendsEmail = false): 'offline' | 'server' | 'slowEmail' {
+  if (!status) return 'offline';
+  return sendsEmail ? 'slowEmail' : 'server';
+}
+
 // Letters a username cannot hold, written the nearest way it can:
 // "İrmak Arı" is "irmakari", "José" is "jose".
 function plainLetters(text: string) {

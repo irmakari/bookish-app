@@ -48,6 +48,7 @@ export default function SignUpScreen() {
   const [failure, setFailure] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  const [codeNote, setCodeNote] = useState<string | undefined>();
   const handleField = useRef<TextInput>(null);
   const emailField = useRef<TextInput>(null);
   const passwordField = useRef<TextInput>(null);
@@ -78,7 +79,14 @@ export default function SignUpScreen() {
     if (nameError || handleError || emailError || passwordError) return;
     setSubmitting(true);
     const result = await signUp(email, password, name, handle);
-    if (!result.ok) {
+    setCodeNote(undefined);
+    if (!result.ok && result.maybeSent) {
+      // The server was slow, but the account and its code usually come
+      // through: wait for the code rather than ask to sign up again.
+      setCodeNote(result.message);
+      setAwaitingConfirmation(true);
+      setSubmitting(false);
+    } else if (!result.ok) {
       setFailure(result.message);
       setSubmitting(false);
     } else if (result.value.needsEmailConfirmation) {
@@ -90,7 +98,14 @@ export default function SignUpScreen() {
 
   // Back to the form as it was filled, so a mistyped address can be fixed.
   if (awaitingConfirmation) {
-    return <ConfirmEmail email={email} backLabel={s.changeEmail} onBack={() => setAwaitingConfirmation(false)} />;
+    return (
+      <ConfirmEmail
+        email={email}
+        backLabel={s.changeEmail}
+        initialFailure={codeNote}
+        onBack={() => setAwaitingConfirmation(false)}
+      />
+    );
   }
 
   // A message about the last try stops applying once any field changes.

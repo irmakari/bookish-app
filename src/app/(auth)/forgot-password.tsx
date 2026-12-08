@@ -76,6 +76,12 @@ export default function ForgotPasswordScreen() {
       emailError,
       async () => {
         const result = await requestPasswordReset(email);
+        if (!result.ok && result.maybeSent) {
+          // The server was slow, but the code usually still comes: be ready for it.
+          cooldown.start();
+          setNotice(result.message);
+          return { ok: true };
+        }
         if (result.ok) cooldown.start();
         return result;
       },
@@ -88,14 +94,14 @@ export default function ForgotPasswordScreen() {
     setSubmitting(true);
     const result = await requestPasswordReset(email);
     setSubmitting(false);
-    if (!result.ok) {
+    if (!result.ok && !result.maybeSent) {
       setFailure(result.message);
       return;
     }
     cooldown.start();
     setCode('');
     setShowErrors(false);
-    setNotice(s.newCodeSent);
+    setNotice(result.ok ? s.newCodeSent : result.message);
   };
 
   // Back to the first step to fix a mistyped address.

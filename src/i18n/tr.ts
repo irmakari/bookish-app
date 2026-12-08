@@ -410,6 +410,8 @@ export const tr = {
       otp_expired: 'Kodun süresi dolmuş ya da kod yanlış. Yeni bir kod iste.',
       same_password: 'Yeni şifre eskisiyle aynı olamaz.',
       offline: 'Bağlantı kurulamadı. İnternetini kontrol et.',
+      server: 'Sunucu şu an cevap vermiyor. Birkaç dakika sonra tekrar dene.',
+      slowEmail: 'Kod gönderilirken sunucu gecikti. Birkaç dakika içinde e-postan gelmezse tekrar dene.',
       unknown: 'Bir şeyler ters gitti. Tekrar dene.',
       unknownShort: 'Bir şeyler ters gitti.',
       deleteFailed: 'Hesap silinemedi. Tekrar dene.',

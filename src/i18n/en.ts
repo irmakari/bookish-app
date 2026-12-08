@@ -413,6 +413,8 @@ export const en: Strings = {
       otp_expired: 'The code has expired or is wrong. Ask for a new one.',
       same_password: 'Your new password can’t be the same as the old one.',
       offline: 'Couldn’t connect. Check your connection.',
+      server: 'The server isn’t answering right now. Try again in a few minutes.',
+      slowEmail: 'The server was slow to send your code. If no email arrives in a few minutes, try again.',
       unknown: 'Something went wrong. Try again.',
       unknownShort: 'Something went wrong.',
       deleteFailed: 'Couldn’t delete your account. Try again.',
