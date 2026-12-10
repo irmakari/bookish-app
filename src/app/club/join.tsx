@@ -5,16 +5,19 @@ import { ActivityIndicator, View } from 'react-native';
 import { BackButton, Button, Card, PageHeader, Screen, showToast, Text, TextField } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
-import { type ClubPreview, joinClub, previewClub } from '@/features/club/clubStore';
+import { type ClubPreview, joinClub, joinOpenClub, previewClub, useClubs } from '@/features/club/clubStore';
 import { successFeedback } from '@/lib/haptics';
 import { inviteCodeFrom } from '@/lib/inviteCode';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
-// Opened from an invite link (bookish://club/join?code=…) or from the
-// clubs list, where the code is typed in.
+// Opened from an invite link (bookish://club/join?code=…), from the clubs
+// list, where the code is typed in, or from an open club there (?open=<id>),
+// which needs no code.
 export default function JoinClubScreen() {
-  const params = useLocalSearchParams<{ code?: string }>();
+  const params = useLocalSearchParams<{ code?: string; open?: string }>();
+  const state = useClubs();
+  const listed = params.open ? state.openClubs.find((c) => c.id === params.open) : undefined;
   const [code, setCode] = useState(inviteCodeFrom(params.code ?? ''));
   const clean = code.trim().toUpperCase();
   const [preview, setPreview] = useState<{ code: string; club: ClubPreview | null } | null>(null);
@@ -38,7 +41,10 @@ export default function JoinClubScreen() {
   }, [clean]);
 
   const shown = preview?.code === clean ? preview : null;
-  const club = shown?.club ?? null;
+  const openClub: ClubPreview | null = listed
+    ? { id: listed.id, name: listed.name, about: listed.about, color: '', bookId: listed.bookId, members: listed.members, joined: false, seats: listed.seats }
+    : null;
+  const club = params.open ? openClub : (shown?.club ?? null);
   const book = club?.bookId ? bookById(club.bookId) : undefined;
   const looking = clean.length === 8 && !shown && !failed;
   const full = !!club && !club.joined && club.members >= club.seats;
@@ -51,13 +57,13 @@ export default function JoinClubScreen() {
     }
     setJoining(true);
     try {
-      const id = await joinClub(clean);
+      const id = params.open ? await joinOpenClub(club.id) : await joinClub(clean);
       successFeedback();
       showToast(t().club.joined(club.name));
       router.replace({ pathname: '/club/[id]', params: { id } });
     } catch (error) {
       const message = (error as Error).message;
-      showToast(message.includes('full') ? t().club.full : t().club.joinFailed);
+      showToast(message.includes('full') ? t().club.full : message.includes('No open club') ? t().club.noLongerOpen : t().club.joinFailed);
       setJoining(false);
     }
   };
@@ -65,8 +71,19 @@ export default function JoinClubScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       <BackButton />
-      <PageHeader style={styles.header} eyebrow={t().club.eyebrow} title={t().clubs.join} />
+      <PageHeader
+        style={styles.header}
+        eyebrow={params.open ? t().club.openClub : t().club.eyebrow}
+        title={params.open ? t().club.joinClub : t().clubs.join}
+      />
 
+      {params.open && !club ? (
+        <Text variant="small" color="textSecondary">
+          {t().club.noLongerOpen}
+        </Text>
+      ) : null}
+
+      {params.open ? null : (
       <TextField
         label={t().club.code}
         value={code}
@@ -79,6 +96,7 @@ export default function JoinClubScreen() {
         autoCorrect={false}
         autoFocus={!params.code}
       />
+      )}
 
       {looking ? <ActivityIndicator color={colors.textSecondary} /> : null}
       {failed ? (

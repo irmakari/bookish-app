@@ -26,6 +26,8 @@ export type Club = {
   inviteCode: string;
   // The most readers the club takes; its owner sets it, up to 30.
   maxMembers: number;
+  // Open clubs are listed for everyone and taken without the code.
+  isPublic: boolean;
   members: ClubMember[];
   current?: ClubBook;
   past: ClubBook[];
@@ -42,6 +44,19 @@ export type ClubMessage = {
   createdAt: string;
   // The earlier message this one answers.
   replyTo?: string;
+  // Written by the database when the reader joined or left; a plain
+  // message has none.
+  kind?: 'joined' | 'left';
+};
+// An open club the reader is not in, as the clubs tab lists it.
+export type OpenClub = {
+  id: string;
+  name: string;
+  about: string;
+  bookId: string | null;
+  endsOn?: string;
+  members: number;
+  seats: number;
 };
 // How far a member is in a book, from their shelf.
 type Progress = { page: number; status: string };
@@ -59,9 +74,11 @@ type State = {
   messages: Record<string, ClubMessage[]>;
   // When the reader last had each club's chat open.
   seen: Record<string, string>;
+  // Open clubs to join, busiest first.
+  openClubs: OpenClub[];
 };
 
-const empty: State = { userId: null, loaded: false, clubs: [], people: {}, progress: {}, notes: {}, messages: {}, seen: {} };
+const empty: State = { userId: null, loaded: false, clubs: [], people: {}, progress: {}, notes: {}, messages: {}, seen: {}, openClubs: [] };
 
 // Clubs no longer pick a colour; the column still wants one.
 const clubColor = '#2F4A3A';
@@ -138,6 +155,8 @@ type ClubRow = {
   owner: string;
   invite_code: string;
   max_members?: number;
+  // Missing on a database without open clubs yet.
+  is_public?: boolean;
   created_at: string;
   club_members: { user_id: string; role: ClubMember['role']; joined_at: string }[];
   club_books: { id: string; book_id: string; status: ClubBook['status']; starts_on: string; ends_on: string | null; created_at: string }[];
@@ -154,6 +173,7 @@ type MessageRow = {
   created_at: string;
   // Missing on a database that has not had the replies migration yet.
   reply_to?: string | null;
+  kind?: string | null;
 };
 
 // Every column, so a database with or without `reply_to` reads the same.
@@ -169,6 +189,7 @@ function messageFromRow(row: MessageRow): ClubMessage {
     text: row.body,
     createdAt: row.created_at,
     replyTo: row.reply_to ?? undefined,
+    kind: row.kind === 'joined' || row.kind === 'left' ? row.kind : undefined,
   };
 }
 
@@ -193,6 +214,7 @@ function clubFromRow(row: ClubRow): Club {
     owner: row.owner,
     inviteCode: row.invite_code,
     maxMembers: row.max_members ?? MAX_SEATS,
+    isPublic: row.is_public ?? false,
     members: [...row.club_members]
       .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joined_at.localeCompare(b.joined_at)))
       .map((m) => ({ userId: m.user_id, role: m.role })),
@@ -322,7 +344,14 @@ function shelveForClub(book: Book) {
 export const MAX_SEATS = 30;
 export const SEAT_OPTIONS = [5, 10, 20, MAX_SEATS];
 
-export async function createClub(draft: { name: string; about: string; book: Book; endsOn?: string; seats: number }) {
+export async function createClub(draft: {
+  name: string;
+  about: string;
+  book: Book;
+  endsOn?: string;
+  seats: number;
+  open: boolean;
+}) {
   await saveToCatalogue(draft.book);
   const { data, error } = await supabase.rpc('create_club', {
     name: draft.name.trim(),
@@ -331,6 +360,9 @@ export async function createClub(draft: { name: string; about: string; book: Boo
     book: draft.book.id,
     ends: draft.endsOn ?? null,
     seats: draft.seats,
+    // Only when asked for, so an invite-only club is founded even on a
+    // database that does not know open clubs yet.
+    ...(draft.open ? { open: true } : {}),
   });
   if (error) throw error;
   shelveForClub(draft.book);
@@ -350,6 +382,64 @@ export async function setClubSeats(clubId: string, seats: number) {
     put(before);
     throw error;
   }
+}
+
+// The owner opens the club to everyone or keeps it to the invited.
+export async function setClubPublic(clubId: string, open: boolean) {
+  const put = (value: boolean) =>
+    commit({ ...state, clubs: state.clubs.map((club) => (club.id === clubId ? { ...club, isPublic: value } : club)) });
+  put(open);
+  const { error } = await supabase.from('clubs').update({ is_public: open }).eq('id', clubId);
+  if (error) {
+    put(!open);
+    throw error;
+  }
+}
+
+// The open clubs the reader could join. None when the server does not
+// answer (or does not know open clubs yet): an old list could offer clubs
+// that are full or closed by now.
+export async function refreshOpenClubs() {
+  if (!state.userId) return;
+  const { data, error } = await supabase.rpc('open_clubs');
+  if (error) {
+    console.warn('Open clubs not loaded', error.message);
+    if (state.openClubs.length) commit({ ...state, openClubs: [] });
+    return;
+  }
+  const rows = (data ?? []) as {
+    id: string;
+    name: string;
+    about: string;
+    book_id: string | null;
+    ends_on: string | null;
+    members: number;
+    seats: number;
+  }[];
+  await fetchUnknownBooks(rows.map((row) => row.book_id).filter((id): id is string => !!id));
+  commit({
+    ...state,
+    openClubs: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      about: row.about,
+      bookId: row.book_id,
+      endsOn: row.ends_on ?? undefined,
+      members: row.members,
+      seats: row.seats,
+    })),
+  });
+}
+
+export async function joinOpenClub(clubId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('join_open_club', { club: clubId });
+  if (error) throw error;
+  commit({ ...state, openClubs: state.openClubs.filter((club) => club.id !== clubId) });
+  await refreshClubs();
+  const book = clubById(data as string)?.current;
+  const found = book ? bookById(book.bookId) : undefined;
+  if (found) shelveForClub(found);
+  return data as string;
 }
 
 export async function startNextBook(clubId: string, book: Book, endsOn?: string) {

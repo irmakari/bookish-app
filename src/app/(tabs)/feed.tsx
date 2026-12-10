@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { SwipePages } from '@/components/navigation/SwipePages';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
@@ -44,6 +45,17 @@ export default function FeedScreen() {
     setSide(next);
     toTop();
   };
+  // The feed's filters and Keşfet beside them, one after another, for the
+  // sideways swipe: Tümü, Takip, Benim, Keşfet.
+  const pages = [...filters.map((option) => option.value), 'discover' as const];
+  const page = side === 'discover' ? pages.length - 1 : pages.indexOf(filter);
+  const showPage = (index: number) => {
+    const next = pages[index];
+    if (!next) return;
+    if (next === 'discover') return showSide('discover');
+    setSide('feed');
+    showFilter(next);
+  };
   const state = useFeedState();
   const library = useLibrary();
   const s = t().feed;
@@ -71,66 +83,68 @@ export default function FeedScreen() {
   };
 
   return (
-    <Screen
-      scroll
-      scrollRef={scrollRef}
-      contentStyle={styles.content}
-      stickyHeaderIndices={[0]}
-      // Pulling the page down reads the feed again.
-      onRefresh={refreshSocial}
-      onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 4)}
-    >
-      <PageHeader
-        style={[styles.bar, scrolled && styles.barScrolled]}
-        tabs={[
-          { label: s.feed, selected: side === 'feed', onPress: () => showSide('feed') },
-          { label: s.discover, selected: side === 'discover', onPress: () => showSide('discover') },
-        ]}
-        actions={
-          <>
-            <IconButton plain icon="addFriend" label={s.findFriends} onPress={() => router.push('/people')} />
-            <IconButton plain icon="plus" label={s.newPost} onPress={() => router.push('/compose')} />
-          </>
-        }
+    <SwipePages tab="feed" pages={{ count: pages.length, index: page, onChange: showPage }}>
+      <Screen
+        scroll
+        scrollRef={scrollRef}
+        contentStyle={styles.content}
+        stickyHeaderIndices={[0]}
+        // Pulling the page down reads the feed again.
+        onRefresh={refreshSocial}
+        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 4)}
       >
-        {side === 'feed' ? <Tabs options={filters.map((option) => ({ value: option.value, label: option.label() }))} value={filter} onChange={showFilter} /> : null}
-      </PageHeader>
+        <PageHeader
+          style={[styles.bar, scrolled && styles.barScrolled]}
+          tabs={[
+            { label: s.feed, selected: side === 'feed', onPress: () => showSide('feed') },
+            { label: s.discover, selected: side === 'discover', onPress: () => showSide('discover') },
+          ]}
+          actions={
+            <>
+              <IconButton plain icon="addFriend" label={s.findFriends} onPress={() => router.push('/people')} />
+              <IconButton plain icon="plus" label={s.newPost} onPress={() => router.push('/compose')} />
+            </>
+          }
+        >
+          {side === 'feed' ? <Tabs options={filters.map((option) => ({ value: option.value, label: option.label() }))} value={filter} onChange={showFilter} /> : null}
+        </PageHeader>
 
-      {side === 'discover' ? (
-        <DiscoverView />
-      ) : (
-        <>
-          {filter === 'all' && notesBookId ? (
-            <Section title={s.inYourBook}>
-              <PageNotes bookId={notesBookId} />
-            </Section>
-          ) : null}
+        {side === 'discover' ? (
+          <DiscoverView />
+        ) : (
+          <>
+            {filter === 'all' && notesBookId ? (
+              <Section title={s.inYourBook}>
+                <PageNotes bookId={notesBookId} />
+              </Section>
+            ) : null}
 
-          <View style={[styles.section, styles.posts]}>
-            {items.map((item) => (
-              <FeedCard key={item.id} item={item} />
-            ))}
-            {items.length === 0 ? (
-              // Until the first read comes back, nothing is known to be empty.
-              state.loaded ? (
-                <FeedEmpty filter={filter} followsNobody={state.following.length === 0} />
-              ) : (
-                <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
-              )
-            ) : null}
-            {items.length >= 10 ? (
-              older.done[filter] ? (
-                <Text variant="small" color="textMuted" align="center">
-                  {s.noOlder}
-                </Text>
-              ) : (
-                <Button variant="quiet" label={s.older} loading={older.loading} onPress={loadOlder} />
-              )
-            ) : null}
-          </View>
-        </>
-      )}
-    </Screen>
+            <View style={[styles.section, styles.posts]}>
+              {items.map((item) => (
+                <FeedCard key={item.id} item={item} />
+              ))}
+              {items.length === 0 ? (
+                // Until the first read comes back, nothing is known to be empty.
+                state.loaded ? (
+                  <FeedEmpty filter={filter} followsNobody={state.following.length === 0} />
+                ) : (
+                  <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
+                )
+              ) : null}
+              {items.length >= 10 ? (
+                older.done[filter] ? (
+                  <Text variant="small" color="textMuted" align="center">
+                    {s.noOlder}
+                  </Text>
+                ) : (
+                  <Button variant="quiet" label={s.older} loading={older.loading} onPress={loadOlder} />
+                )
+              ) : null}
+            </View>
+          </>
+        )}
+      </Screen>
+    </SwipePages>
   );
 }
 

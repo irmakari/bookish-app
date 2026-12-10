@@ -21,6 +21,7 @@ import {
 } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
+import { ClubEventLine } from '@/features/club/ClubEventLine';
 import { clubLineAhead } from '@/features/club/clubSpoiler';
 import {
   clubById,
@@ -233,8 +234,23 @@ export default function ClubChatScreen() {
           // a new run brings the name and the face back.
           const firstOfRun =
             newDay ||
+            !!before?.kind ||
             before?.userId !== message.userId ||
             Date.parse(message.createdAt) - Date.parse(before.createdAt) > RUN_GAP;
+          if (message.kind) {
+            return (
+              <View key={message.id}>
+                {newDay ? (
+                  <View style={styles.day}>
+                    <Text variant="caption" color="textSecondary">
+                      {dayLabel(message.createdAt)}
+                    </Text>
+                  </View>
+                ) : null}
+                <ClubEventLine kind={message.kind} friend={message.friend} mine={mine} time={clock(message.createdAt)} />
+              </View>
+            );
+          }
           const sealed = isAhead(message);
           const quoted = message.replyTo ? byId.get(message.replyTo) : undefined;
 

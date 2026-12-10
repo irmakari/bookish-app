@@ -24,6 +24,7 @@ import { useSavedAvatar } from '@/features/avatar/avatar';
 import { BookCover } from '@/features/book/BookCover';
 import { ROOM_BANNER } from '@/features/club/cafeScene';
 import { daysLeftLabel } from '@/features/club/clubDates';
+import { ClubEventLine } from '@/features/club/ClubEventLine';
 import { clubLineAhead } from '@/features/club/clubSpoiler';
 import {
   type Club,
@@ -37,12 +38,14 @@ import {
   pageOf,
   refreshClubs,
   refreshNotes,
+  setClubPublic,
   setClubSeats,
   unreadIn,
   useClubs,
 } from '@/features/club/clubStore';
 import { MemberProgress } from '@/features/club/MemberProgress';
 import { SeatPicker } from '@/features/club/SeatPicker';
+import { AccessPicker } from '@/features/club/AccessPicker';
 import { useMySitting, useRoom } from '@/features/club/roomStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { goBack } from '@/lib/navigation';
@@ -165,7 +168,7 @@ export default function ClubScreen() {
           ) : null}
           <View style={styles.heroText}>
             <Text variant="eyebrow" color="textSecondary">
-              {t().club.eyebrow}
+              {club.isPublic ? t().club.openEyebrow : t().club.eyebrow}
             </Text>
             <Text variant="heading" style={styles.clubName} numberOfLines={2}>
               {club.name}
@@ -262,6 +265,13 @@ export default function ClubScreen() {
               least={club.members.length}
               onChange={(seats) => setClubSeats(club.id, seats).catch(() => showToast(t().club.failed))}
             />
+            <Text variant="label" color="textSecondary" style={styles.whoJoins}>
+              {t().club.whoJoins}
+            </Text>
+            <AccessPicker
+              open={club.isPublic}
+              onChange={(open) => setClubPublic(club.id, open).catch(() => showToast(t().club.failed))}
+            />
           </View>
         ) : null}
       </Sheet>
@@ -294,6 +304,9 @@ export default function ClubScreen() {
           ) : (
             chat.map((message) => {
               const mine = message.userId === state.userId;
+              if (message.kind) {
+                return <ClubEventLine key={message.id} kind={message.kind} friend={message.friend} mine={mine} />;
+              }
               const ahead = clubLineAhead(message, [club.current, ...club.past], state.userId, library.entries);
               return (
                 <View key={message.id} style={[styles.chatLine, mine && styles.chatLineMine]}>
@@ -448,7 +461,7 @@ export default function ClubScreen() {
           onPress={async () => {
             const ok = owner
               ? await confirm(t().club.closeTitle, t().club.closeBody, t().club.closeConfirm)
-              : await confirm(t().club.leaveTitle, t().club.leaveBody, t().club.leaveConfirm);
+              : await confirm(t().club.leaveTitle, club.isPublic ? t().club.leaveBodyOpen : t().club.leaveBody, t().club.leaveConfirm);
             if (!ok) return;
             try {
               await (owner ? deleteClub(club.id) : leaveClub(club.id));
@@ -590,6 +603,9 @@ const styles = themed(() => ({
   },
   seats: {
     gap: spacing.sm,
+  },
+  whoJoins: {
+    marginTop: spacing.md,
   },
   members: {
     paddingTop: spacing.sm,

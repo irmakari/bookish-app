@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { TabBar, useTabBarHeight } from '@/components/navigation/TabBar';
+import { tabSlide } from '@/components/navigation/SwipePages';
 import { ReadingPill } from '@/features/club/ReadingPill';
 import { useIsAdmin } from '@/features/admin/adminApi';
 import { hasSeenOnboarding } from '@/features/onboarding/onboardingSeen';
@@ -26,7 +27,7 @@ export default function TabsLayout() {
     <View style={{ flex: 1 }}>
       <Tabs
         tabBar={(props) => <TabBar {...props} />}
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background }, ...tabSlide }}
       >
         <Tabs.Screen name="index" />
         <Tabs.Screen name="feed" />

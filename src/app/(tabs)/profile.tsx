@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SwipePages } from '@/components/navigation/SwipePages';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -48,6 +49,10 @@ import { daysLeftInYear, noHurry } from '@/lib/goalPace';
 import { useToday } from '@/lib/today';
 import { colors, radii, spacing, themed, withAlpha } from '@/theme';
 
+// The profile's sections, in the order of its tabs and of a sideways swipe.
+const TABS = ['summary', 'collection', 'lists'] as const;
+type ProfileTab = (typeof TABS)[number];
+
 export default function ProfileScreen() {
   // Drawn again when the day turns over.
   useToday();
@@ -61,7 +66,7 @@ export default function ProfileScreen() {
   const GOAL = profile.goal;
   const done = Math.min(1, year.finished.length / GOAL);
   const { unread } = useInbox();
-  const [tab, setTab] = useState<'summary' | 'collection' | 'lists'>('summary');
+  const [tab, setTab] = useState<ProfileTab>('summary');
   // December and January: the year's story shows at the foot of the summary.
   const month = Number(TODAY.slice(5, 7));
   const wrappedSeason = month === 12 || month === 1;
@@ -71,206 +76,208 @@ export default function ProfileScreen() {
     .slice(0, 12);
 
   return (
-    <Screen scroll contentStyle={styles.content}>
-      <View style={styles.topActions}>
-        <View>
-          <IconButton
-            plain
-            icon="bell"
-            label={unread ? t().profile.notificationsNew(unread) : t().profile.notifications}
-            onPress={() => router.push('/notifications')}
-          />
-          {unread ? <View pointerEvents="none" style={styles.unreadDot} /> : null}
-        </View>
-        <IconButton plain icon="more" label={t().settings.title} onPress={() => router.push('/settings')} />
-      </View>
-      <View style={styles.header}>
-        <Avatar uri={profile.avatarUri} name={profile.name} size={72} />
-        <View style={styles.headerText}>
-          <View style={styles.nameRow}>
-            <Text variant="title" style={styles.name} numberOfLines={1}>
-              {profile.name}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t().profile.edit}
-              hitSlop={spacing.md}
-              onPress={() => router.push('/settings/profile')}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              <Icon name="edit" size={18} color="textMuted" />
-            </Pressable>
-          </View>
-          <Text variant="small" color="textSecondary">
-            {[profile.handle ? `@${profile.handle}` : '', profile.city].filter(Boolean).join(' · ')}
-          </Text>
-          <View style={styles.counts}>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'followers' } })}>
-              <Text variant="label">
-                {social.followers.length} <Text variant="label" color="textSecondary">{t().profile.followers(social.followers.length)}</Text>
-              </Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })}>
-              <Text variant="label">
-                {social.following.length} <Text variant="label" color="textSecondary">{t().profile.following}</Text>
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-      {profile.bio ? <Text color="textSecondary">{profile.bio}</Text> : null}
-
-      <Tabs
-        options={[
-          { value: 'summary', label: t().profile.tabSummary },
-          { value: 'collection', label: t().profile.tabCollection },
-          { value: 'lists', label: t().profile.tabLists },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-
-      {tab === 'summary' ? (
-        <>
-          <WeekCandles />
-
-          <Card onPress={() => router.push('/goal')}>
-            <CardHeader
-              kicker={t().year.goalEyebrow(YEAR)}
-              title={t().year.goalTitle(year.finished.length, GOAL)}
-              trailing={
-                <Text variant="subheading" color="textSecondary">
-                  {t().profile.percent(Math.round(done * 100))}
-                </Text>
-              }
+    <SwipePages tab="profile" pages={{ count: TABS.length, index: TABS.indexOf(tab), onChange: (i) => setTab(TABS[i] ?? 'summary') }}>
+      <Screen scroll contentStyle={styles.content}>
+        <View style={styles.topActions}>
+          <View>
+            <IconButton
+              plain
+              icon="bell"
+              label={unread ? t().profile.notificationsNew(unread) : t().profile.notifications}
+              onPress={() => router.push('/notifications')}
             />
-            <View style={styles.goalTrack}>
-              <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
+            {unread ? <View pointerEvents="none" style={styles.unreadDot} /> : null}
+          </View>
+          <IconButton plain icon="more" label={t().settings.title} onPress={() => router.push('/settings')} />
+        </View>
+        <View style={styles.header}>
+          <Avatar uri={profile.avatarUri} name={profile.name} size={72} />
+          <View style={styles.headerText}>
+            <View style={styles.nameRow}>
+              <Text variant="title" style={styles.name} numberOfLines={1}>
+                {profile.name}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t().profile.edit}
+                hitSlop={spacing.md}
+                onPress={() => router.push('/settings/profile')}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <Icon name="edit" size={18} color="textMuted" />
+              </Pressable>
             </View>
             <Text variant="small" color="textSecondary">
-              {year.pages ? t().profile.pagesRead(year.pages.toLocaleString(locale())) : ''}
-              {year.finished.length >= GOAL
-                ? t().profile.goalReached
-                : t().profile.goalLeft(GOAL - year.finished.length, noHurry(GOAL - year.finished.length, daysLeftInYear(TODAY)))}
+              {[profile.handle ? `@${profile.handle}` : '', profile.city].filter(Boolean).join(' · ')}
             </Text>
-            {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
-            {year.finished.length ? (
-              <View style={styles.goalMore}>
-                <Text variant="label" color="accent">
-                  {t().profile.finishedBooks}
+            <View style={styles.counts}>
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'followers' } })}>
+                <Text variant="label">
+                  {social.followers.length} <Text variant="label" color="textSecondary">{t().profile.followers(social.followers.length)}</Text>
                 </Text>
-                <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
-              </View>
-            ) : null}
-          </Card>
-
-          <ChallengesCard />
-
-          <Card onPress={() => router.push('/calendar')}>
-            <CardHeader
-              kicker={t().year.calendar}
-              title={monthNames[Number(TODAY.slice(5, 7)) - 1]}
-              trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
-            />
-            <MiniMonth />
-          </Card>
-
-          <ListGroup>
-            <ListRow title={t().profile.allStats} onPress={() => router.push('/stats')} />
-          </ListGroup>
-          {/* The year's story, while it is the season for it. */}
-          {wrappedSeason ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/wrapped')}
-              style={({ pressed }) => [styles.wrapped, pressed && styles.pressed]}
-            >
-              <View style={styles.wrappedSpines}>
-                {story.palette.map((book, index) => (
-                  <View
-                    key={book.id}
-                    style={{
-                      width: 10,
-                      height: 46 + ((index * 23) % 22),
-                      backgroundColor: book.spine,
-                      borderTopLeftRadius: 2,
-                      borderTopRightRadius: 2,
-                    }}
-                  />
-                ))}
-              </View>
-              <Text variant="eyebrow" color="heroActionText" style={styles.dim}>
-                {story.finished.length ? t().profile.wrappedReady : t().profile.wrapped}
-              </Text>
-              <Text variant="bookTitle" color="heroActionText">
-                {storyYear} Wrapped
-              </Text>
-              <View style={styles.wrappedRow}>
-                <Text variant="small" color="heroActionText" style={styles.dim}>
-                  {story.finished.length
-                    ? t().profile.wrappedYear(story.finished.length, story.hours)
-                    : t().profile.wrappedEmpty}
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'following' } })}>
+                <Text variant="label">
+                  {social.following.length} <Text variant="label" color="textSecondary">{t().profile.following}</Text>
                 </Text>
-                <View style={styles.wrappedGo}>
-                  <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
-                </View>
-              </View>
-            </Pressable>
-          ) : null}
-        </>
-      ) : null}
-
-      {tab === 'collection' ? (
-        <>
-          {/* The month's painting and its board each have a page of their own. */}
-          <View style={styles.pair}>
-            <PaintingCard />
-            <BoardCard />
+              </Pressable>
+            </View>
           </View>
+        </View>
+        {profile.bio ? <Text color="textSecondary">{profile.bio}</Text> : null}
 
-          <StampShelf />
+        <Tabs
+          options={[
+            { value: 'summary', label: t().profile.tabSummary },
+            { value: 'collection', label: t().profile.tabCollection },
+            { value: 'lists', label: t().profile.tabLists },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
 
-          <RatingsCard />
+        {tab === 'summary' ? (
+          <>
+            <WeekCandles />
 
-          <ListGroup>
-            <ListRow
-              title={t().profile.inventory}
-              subtitle={t().profile.inventoryBody}
-              onPress={() => router.push('/inventory')}
-            />
-            {wrappedSeason ? null : (
-              <ListRow
-                title={`${storyYear} Wrapped`}
-                subtitle={story.finished.length ? t().profile.wrappedYear(story.finished.length, 0) : t().profile.wrappedEmpty}
-                onPress={() => router.push('/wrapped')}
+            <Card onPress={() => router.push('/goal')}>
+              <CardHeader
+                kicker={t().year.goalEyebrow(YEAR)}
+                title={t().year.goalTitle(year.finished.length, GOAL)}
+                trailing={
+                  <Text variant="subheading" color="textSecondary">
+                    {t().profile.percent(Math.round(done * 100))}
+                  </Text>
+                }
               />
-            )}
-          </ListGroup>
-        </>
-      ) : null}
-
-      {tab === 'lists' ? (
-        <>
-          <WishlistCard />
-
-          <ListsCard />
-
-          <Card>
-            <CardHeader kicker={t().profile.quotesEyebrow} title={t().profile.quotesTitle} />
-            {quotes.length === 0 ? (
-              <View style={styles.noQuotes}>
-                <Text variant="small" color="textSecondary">
-                  {t().profile.noQuotes}
-                </Text>
-                <Button variant="secondary" label={t().profile.addQuote} onPress={() => router.push('/add/quote')} />
+              <View style={styles.goalTrack}>
+                <View style={[styles.goalFill, { width: `${done * 100}%` }]} />
               </View>
-            ) : (
-              <QuoteStrip quotes={quotes} />
-            )}
-          </Card>
-        </>
-      ) : null}
-    </Screen>
+              <Text variant="small" color="textSecondary">
+                {year.pages ? t().profile.pagesRead(year.pages.toLocaleString(locale())) : ''}
+                {year.finished.length >= GOAL
+                  ? t().profile.goalReached
+                  : t().profile.goalLeft(GOAL - year.finished.length, noHurry(GOAL - year.finished.length, daysLeftInYear(TODAY)))}
+              </Text>
+              {profile.monthlyGoal ? <MonthlyGoal goal={profile.monthlyGoal} /> : null}
+              {year.finished.length ? (
+                <View style={styles.goalMore}>
+                  <Text variant="label" color="accent">
+                    {t().profile.finishedBooks}
+                  </Text>
+                  <Icon name="chevronRight" size={14} color="accent" strokeWidth={2} />
+                </View>
+              ) : null}
+            </Card>
+
+            <ChallengesCard />
+
+            <Card onPress={() => router.push('/calendar')}>
+              <CardHeader
+                kicker={t().year.calendar}
+                title={monthNames[Number(TODAY.slice(5, 7)) - 1]}
+                trailing={<Icon name="chevronRight" size={18} color="textMuted" />}
+              />
+              <MiniMonth />
+            </Card>
+
+            <ListGroup>
+              <ListRow title={t().profile.allStats} onPress={() => router.push('/stats')} />
+            </ListGroup>
+            {/* The year's story, while it is the season for it. */}
+            {wrappedSeason ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/wrapped')}
+                style={({ pressed }) => [styles.wrapped, pressed && styles.pressed]}
+              >
+                <View style={styles.wrappedSpines}>
+                  {story.palette.map((book, index) => (
+                    <View
+                      key={book.id}
+                      style={{
+                        width: 10,
+                        height: 46 + ((index * 23) % 22),
+                        backgroundColor: book.spine,
+                        borderTopLeftRadius: 2,
+                        borderTopRightRadius: 2,
+                      }}
+                    />
+                  ))}
+                </View>
+                <Text variant="eyebrow" color="heroActionText" style={styles.dim}>
+                  {story.finished.length ? t().profile.wrappedReady : t().profile.wrapped}
+                </Text>
+                <Text variant="bookTitle" color="heroActionText">
+                  {storyYear} Wrapped
+                </Text>
+                <View style={styles.wrappedRow}>
+                  <Text variant="small" color="heroActionText" style={styles.dim}>
+                    {story.finished.length
+                      ? t().profile.wrappedYear(story.finished.length, story.hours)
+                      : t().profile.wrappedEmpty}
+                  </Text>
+                  <View style={styles.wrappedGo}>
+                    <Icon name="chevronRight" size={18} color="heroAction" strokeWidth={2} />
+                  </View>
+                </View>
+              </Pressable>
+            ) : null}
+          </>
+        ) : null}
+
+        {tab === 'collection' ? (
+          <>
+            {/* The month's painting and its board each have a page of their own. */}
+            <View style={styles.pair}>
+              <PaintingCard />
+              <BoardCard />
+            </View>
+
+            <StampShelf />
+
+            <RatingsCard />
+
+            <ListGroup>
+              <ListRow
+                title={t().profile.inventory}
+                subtitle={t().profile.inventoryBody}
+                onPress={() => router.push('/inventory')}
+              />
+              {wrappedSeason ? null : (
+                <ListRow
+                  title={`${storyYear} Wrapped`}
+                  subtitle={story.finished.length ? t().profile.wrappedYear(story.finished.length, 0) : t().profile.wrappedEmpty}
+                  onPress={() => router.push('/wrapped')}
+                />
+              )}
+            </ListGroup>
+          </>
+        ) : null}
+
+        {tab === 'lists' ? (
+          <>
+            <WishlistCard />
+
+            <ListsCard />
+
+            <Card>
+              <CardHeader kicker={t().profile.quotesEyebrow} title={t().profile.quotesTitle} />
+              {quotes.length === 0 ? (
+                <View style={styles.noQuotes}>
+                  <Text variant="small" color="textSecondary">
+                    {t().profile.noQuotes}
+                  </Text>
+                  <Button variant="secondary" label={t().profile.addQuote} onPress={() => router.push('/add/quote')} />
+                </View>
+              ) : (
+                <QuoteStrip quotes={quotes} />
+              )}
+            </Card>
+          </>
+        ) : null}
+      </Screen>
+    </SwipePages>
   );
 }
 

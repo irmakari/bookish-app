@@ -50,7 +50,7 @@ export function BookPicker({
       <Card style={styles.picked}>
         <BookCover book={picked} width={48} />
         <View style={styles.rowText}>
-          <Text variant="bookTitleSmall" numberOfLines={2}>
+          <Text variant="bodyStrong" numberOfLines={2}>
             {picked.title}
           </Text>
           <Text variant="small" color="textSecondary" numberOfLines={1}>

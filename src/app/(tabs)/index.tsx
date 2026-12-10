@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SwipePages } from '@/components/navigation/SwipePages';
 import { useRef, useState } from 'react';
 import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { Pressable, View } from 'react-native';
@@ -49,164 +50,168 @@ export default function ShelfScreen() {
   const s = t().shelf;
 
   return (
-    <Screen scroll scrollRef={scrollRef} contentStyle={styles.content}>
-      <PageHeader
-        eyebrow={s.eyebrow}
-        title={s.title}
-        subtitle={s.subtitle(books.length, reading.length)}
-        actions={
-          <>
-            {books.length > 0 && !editing ? (
-              <IconButton plain icon="expand" label={s.exhibit} onPress={() => router.push('/exhibit')} />
-            ) : null}
-            <IconButton
-              plain
-              icon="lamp"
-              filled={lit}
-              label={lit ? s.lightsOff : s.lightsOn}
-              onPress={() => setLit(!lit)}
-            />
-            <IconButton
-              plain
-              icon={editing ? 'check' : 'edit'}
-              label={editing ? s.finishEditing : s.edit}
-              onPress={() => {
-                setEditing(!editing);
-                setFilter(null);
-              }}
-            />
-          </>
-        }
-      />
-
-      {editing ? null : <LegacyNotesCard />}
-
-      {!current && !editing && books.length > 0 ? (
-        <ListRow
-          bare
-          leading={<Icon name="bookmark" size={20} color="textSecondary" />}
-          title={s.notReadingTitle}
-          subtitle={s.notReadingBody}
-          onPress={() => setFilter('tbr')}
+    // A sideways swipe goes straight on to Akış: the status tabs here are
+    // filters over the one bookcase, not pages of their own.
+    <SwipePages tab="index" enabled={!editing}>
+      <Screen scroll scrollRef={scrollRef} contentStyle={styles.content}>
+        <PageHeader
+          eyebrow={s.eyebrow}
+          title={s.title}
+          subtitle={s.subtitle(books.length, reading.length)}
+          actions={
+            <>
+              {books.length > 0 && !editing ? (
+                <IconButton plain icon="expand" label={s.exhibit} onPress={() => router.push('/exhibit')} />
+              ) : null}
+              <IconButton
+                plain
+                icon="lamp"
+                filled={lit}
+                label={lit ? s.lightsOff : s.lightsOn}
+                onPress={() => setLit(!lit)}
+              />
+              <IconButton
+                plain
+                icon={editing ? 'check' : 'edit'}
+                label={editing ? s.finishEditing : s.edit}
+                onPress={() => {
+                  setEditing(!editing);
+                  setFilter(null);
+                }}
+              />
+            </>
+          }
         />
-      ) : null}
 
-      {books.length === 0 && library.loaded && !editing ? (
-        <EmptyState
-          title={s.emptyTitle}
-          body={s.emptyBody}
-          action={{ label: t().tabs.addBook, onPress: () => router.navigate('/add') }}
+        {editing ? null : <LegacyNotesCard />}
+
+        {!current && !editing && books.length > 0 ? (
+          <ListRow
+            bare
+            leading={<Icon name="bookmark" size={20} color="textSecondary" />}
+            title={s.notReadingTitle}
+            subtitle={s.notReadingBody}
+            onPress={() => setFilter('tbr')}
+          />
+        ) : null}
+
+        {books.length === 0 && library.loaded && !editing ? (
+          <EmptyState
+            title={s.emptyTitle}
+            body={s.emptyBody}
+            action={{ label: t().tabs.addBook, onPress: () => router.navigate('/add') }}
+          />
+        ) : null}
+
+        {editing ? (
+          <View style={styles.editHint}>
+            <Text variant="small" color="textSecondary">
+              {s.editHint}
+            </Text>
+          </View>
+        ) : null}
+
+        {editing ? null : (
+          <Tabs
+            options={filters.map((value) => ({ value, label: value ? statusLabel[value] : t().common.all }))}
+            value={filter}
+            onChange={setFilter}
+          />
+        )}
+
+        <Bookcase
+          entries={entries}
+          notes={postitColoursByBook(social)}
+          filter={filter}
+          lit={lit}
+          editing={editing}
+          onArrange={arrangeShelf}
+          onRemove={removeEntry}
+          scrollRef={scrollRef}
+          candle={readingCandle()}
         />
-      ) : null}
 
-      {editing ? (
-        <View style={styles.editHint}>
-          <Text variant="small" color="textSecondary">
-            {s.editHint}
-          </Text>
-        </View>
-      ) : null}
+        {puzzles.length && !editing ? <HobbyShelf books={puzzles} /> : null}
 
-      {editing ? null : (
-        <Tabs
-          options={filters.map((value) => ({ value, label: value ? statusLabel[value] : t().common.all }))}
-          value={filter}
-          onChange={setFilter}
-        />
-      )}
-
-      <Bookcase
-        entries={entries}
-        notes={postitColoursByBook(social)}
-        filter={filter}
-        lit={lit}
-        editing={editing}
-        onArrange={arrangeShelf}
-        onRemove={removeEntry}
-        scrollRef={scrollRef}
-        candle={readingCandle()}
-      />
-
-      {puzzles.length && !editing ? <HobbyShelf books={puzzles} /> : null}
-
-      {/* What is being read, under the shelf: slim rows, the ribbon on the
-          spine already marks them on the shelf itself. */}
-      {reading.length && !editing ? (
-        <Section title={s.readingNow} style={styles.readingList}>
-          {reading.map((book) => {
-            const pct = Math.round(progress(book) * 100);
-            return (
-              <Pressable
-                key={book.id}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
-                style={({ pressed }) => [styles.readingRow, pressed && styles.nudgePressed]}
-              >
-                <BookCover book={book} width={40} />
-                <View style={styles.readingText}>
-                  <Text variant="bodyStrong" numberOfLines={1}>
-                    {book.title}
-                  </Text>
-                  <View style={styles.progressTrack}>
-                    <View style={[styles.progressFill, { width: `${pct}%` }]} />
-                  </View>
-                  <Text variant="caption" color="textSecondary">
-                    {s.progress(book.page ?? 0, book.pages, pct)}
-                  </Text>
-                </View>
+        {/* What is being read, under the shelf: slim rows, the ribbon on the
+            spine already marks them on the shelf itself. */}
+        {reading.length && !editing ? (
+          <Section title={s.readingNow} style={styles.readingList}>
+            {reading.map((book) => {
+              const pct = Math.round(progress(book) * 100);
+              return (
                 <Pressable
+                  key={book.id}
                   accessibilityRole="button"
-                  accessibilityLabel={s.continueReading(book.title)}
-                  hitSlop={8}
-                  onPress={() => router.push({ pathname: '/session/[id]', params: { id: book.id } })}
-                  style={({ pressed }) => [styles.continue, pressed && styles.nudgePressed]}
+                  onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
+                  style={({ pressed }) => [styles.readingRow, pressed && styles.nudgePressed]}
                 >
-                  <Text variant="label" color="textOnAccent">
-                    {s.continue}
+                  <BookCover book={book} width={40} />
+                  <View style={styles.readingText}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {book.title}
+                    </Text>
+                    <View style={styles.progressTrack}>
+                      <View style={[styles.progressFill, { width: `${pct}%` }]} />
+                    </View>
+                    <Text variant="caption" color="textSecondary">
+                      {s.progress(book.page ?? 0, book.pages, pct)}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={s.continueReading(book.title)}
+                    hitSlop={8}
+                    onPress={() => router.push({ pathname: '/session/[id]', params: { id: book.id } })}
+                    style={({ pressed }) => [styles.continue, pressed && styles.nudgePressed]}
+                  >
+                    <Text variant="label" color="textOnAccent">
+                      {s.continue}
+                    </Text>
+                  </Pressable>
+                </Pressable>
+              );
+            })}
+          </Section>
+        ) : null}
+
+        {/* Planners sit beside the books but are not read: their own row. */}
+        {planners.length && !editing ? (
+          <Section title={t().planner.mine}>
+            <View style={styles.planners}>
+              {planners.map((planner) => (
+                <Pressable
+                  key={planner.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={t().planner.open(planner.title)}
+                  onPress={() => router.push({ pathname: '/planner/[id]', params: { id: planner.id } })}
+                  style={({ pressed }) => [styles.planner, pressed && styles.plannerPressed]}
+                >
+                  <PlannerCover planner={planner} width={76} />
+                  <Text variant="caption" color="textSecondary" numberOfLines={2} style={styles.plannerTitle}>
+                    {planner.title}
                   </Text>
                 </Pressable>
-              </Pressable>
-            );
-          })}
-        </Section>
-      ) : null}
+              ))}
+            </View>
+          </Section>
+        ) : null}
 
-      {/* Planners sit beside the books but are not read: their own row. */}
-      {planners.length && !editing ? (
-        <Section title={t().planner.mine}>
-          <View style={styles.planners}>
-            {planners.map((planner) => (
-              <Pressable
-                key={planner.id}
-                accessibilityRole="button"
-                accessibilityLabel={t().planner.open(planner.title)}
-                onPress={() => router.push({ pathname: '/planner/[id]', params: { id: planner.id } })}
-                style={({ pressed }) => [styles.planner, pressed && styles.plannerPressed]}
-              >
-                <PlannerCover planner={planner} width={76} />
-                <Text variant="caption" color="textSecondary" numberOfLines={2} style={styles.plannerTitle}>
-                  {planner.title}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </Section>
-      ) : null}
+        {editing ? null : <PaintingNudge />}
 
-      {editing ? null : <PaintingNudge />}
+        {editing ? <DecorTray /> : null}
 
-      {editing ? <DecorTray /> : null}
-
-      {dusty > 0 && !editing ? (
-        <ListRow
-          bare
-          leading={<Icon name="book" size={20} color="textSecondary" />}
-          title={s.dustTitle}
-          subtitle={s.dustBody(dusty)}
-          onPress={() => setFilter('tbr')}
-        />
-      ) : null}
-    </Screen>
+        {dusty > 0 && !editing ? (
+          <ListRow
+            bare
+            leading={<Icon name="book" size={20} color="textSecondary" />}
+            title={s.dustTitle}
+            subtitle={s.dustBody(dusty)}
+            onPress={() => setFilter('tbr')}
+          />
+        ) : null}
+      </Screen>
+    </SwipePages>
   );
 }
 

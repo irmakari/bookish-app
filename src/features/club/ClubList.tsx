@@ -8,13 +8,30 @@ import { useLibrary } from '@/features/library/libraryStore';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { daysLeftLabel } from './clubDates';
-import { type Club, clubPerson, pageOf, unreadIn, useClubs } from './clubStore';
+import { type Club, clubPerson, type OpenClub, pageOf, unreadIn, useClubs } from './clubStore';
 import { t } from '@/i18n';
 
-// The reader's clubs, on the Kulüp tab.
-export function ClubList() {
+export type ClubView = 'mine' | 'discover';
+
+// The Kulüp tab: the reader's own clubs, or the open ones they could join.
+export function ClubList({ view }: { view: ClubView }) {
   const state = useClubs();
   useLibrary();
+
+  if (view === 'discover') {
+    return state.openClubs.length ? (
+      <View style={styles.cards}>
+        <Text variant="small" color="textSecondary">
+          {t().clubs.openNote}
+        </Text>
+        {state.openClubs.map((club) => (
+          <OpenClubCard key={club.id} club={club} />
+        ))}
+      </View>
+    ) : (
+      <EmptyState title={t().clubs.openEmptyTitle} body={t().clubs.openEmptyBody} />
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -46,6 +63,33 @@ export function ClubList() {
         />
       </ListGroup>
     </View>
+  );
+}
+
+function OpenClubCard({ club }: { club: OpenClub }) {
+  const book = club.bookId ? bookById(club.bookId) : undefined;
+  const left = daysLeftLabel(club.endsOn);
+  return (
+    <Card
+      outline
+      accessibilityLabel={t().clubs.openA11y(club.name)}
+      onPress={() => router.push({ pathname: '/club/join', params: { open: club.id } })}
+      style={styles.top}
+    >
+      {book ? <BookCover book={book} width={48} /> : null}
+      <View style={styles.body}>
+        <Text variant="subheading" numberOfLines={1}>
+          {club.name}
+        </Text>
+        <Text variant="small" color="textSecondary" numberOfLines={1}>
+          {book ? `${book.title} · ${book.author}` : t().clubs.noBook}
+        </Text>
+        <Text variant="caption" color="textMuted" numberOfLines={1}>
+          {[t().clubs.readersOf(club.members, club.seats), left].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+      <Icon name="chevronRight" size={18} color="textMuted" />
+    </Card>
   );
 }
 
