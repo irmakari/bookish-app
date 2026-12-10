@@ -27,6 +27,9 @@ import {
 export const ROOM_IMAGE: ImageSourcePropType = require('../../../assets/cafe/cafe-room.jpg');
 // A tiny blurred copy that shows at once while the big picture loads.
 export const ROOM_PREVIEW: ImageSourcePropType = require('../../../assets/cafe/cafe-room-preview.jpg');
+// A band across the middle of the café, small, for the club page's window
+// onto the room.
+export const ROOM_BANNER: ImageSourcePropType = require('../../../assets/cafe/cafe-banner.jpg');
 // The picture is docs/kafe/kafe-masali-v3.webp (1774 x 887), the café made
 // wider for a full club of 30, measured in its own pixels and scaled by 1.4
 // so its tables are as big as the old café's and the readers keep their size.

@@ -44,6 +44,10 @@ import { colors, radii, spacing, themed, typography } from '@/theme';
 import { locale, t } from '@/i18n';
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+// Under each line, the page its writer was on and the time: the book is
+// what everyone shares, so where in it a line was written is half its sense.
+const stamp = (message: { page: number; createdAt: string }) =>
+  message.page > 0 ? `${t().common.page(message.page)} · ${clock(message.createdAt)}` : clock(message.createdAt);
 
 // A member's shelf and profile, from their face in the chat.
 function openProfile(userId: string) {
@@ -315,11 +319,11 @@ export default function ClubChatScreen() {
                           accessibilityElementsHidden
                           importantForAccessibility="no"
                         >
-                          {' \u00a0\u00a0' + clock(message.createdAt)}
+                          {' \u00a0\u00a0' + stamp(message)}
                         </Text>
                       </Text>
                       <Text variant="caption" style={[styles.time, mine ? styles.timeMine : styles.timeTheirs]}>
-                        {clock(message.createdAt)}
+                        {stamp(message)}
                       </Text>
                     </Pressable>
                   )}
@@ -344,6 +348,19 @@ export default function ClubChatScreen() {
             </View>
             <IconButton plain icon="close" label={t().chat.cancelReply} onPress={() => setReplyTo(null)} />
           </View>
+        ) : null}
+        {/* A note pinned to the page belongs on the page, not in the talk. */}
+        {book && !replying && !keyboard ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/club/[id]/notes', params: { id: club.id } })}
+            style={({ pressed }) => [styles.chip, pressed && styles.coverPressed]}
+          >
+            <Icon name="pin" size={14} color="textSecondary" />
+            <Text variant="caption" color="textSecondary">
+              {t().chat.noteHere}
+            </Text>
+          </Pressable>
         ) : null}
         <View style={styles.composerRow}>
           <TextInput
@@ -592,6 +609,18 @@ const styles = themed(() => ({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   composerRow: {
     flexDirection: 'row',

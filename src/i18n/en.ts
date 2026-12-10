@@ -917,6 +917,7 @@ export const en: Strings = {
     readingNow: (n) => `${plural(n, 'person', 'people')} reading now`,
     roomEmpty: 'The club’s book café · empty for now',
     reading: 'Reading now',
+    whereWeAre: 'Where we are',
     notShelved: 'This book isn’t on your shelf as Reading, so your progress doesn’t show here.',
     noBook: 'The club isn’t reading a book right now',
     chat: 'Chat',
@@ -924,6 +925,7 @@ export const en: Strings = {
     goToChat: 'Open chat',
     chatLabel: (unread) => `Chat${unread ? `, ${plural(unread, 'new message', 'new messages')}` : ''}`,
     chatEmpty: 'Nobody has written yet. Send the first message.',
+    writeSomething: 'Write something…',
     ahead: (page) => `p. ${page} · ahead of you`,
     pageNotes: 'Page notes',
     allAndWrite: 'See all and write',
@@ -1023,6 +1025,7 @@ export const en: Strings = {
     report: 'Report message',
     block: (name) => `Block ${name}`,
     deleted: 'This message was deleted',
+    noteHere: 'Leave a note on this page',
   },
 
   room: {

@@ -1,18 +1,16 @@
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { Image, Platform, Pressable, Share, View } from 'react-native';
 
 import {
   Avatar,
   BackButton,
   Button,
-  Card,
   confirm,
   EmptyState,
   Icon,
   IconButton,
-  PageHeader,
   ListGroup,
   ListRow,
   Screen,
@@ -24,6 +22,7 @@ import {
 import { bookById } from '@/data/books';
 import { useSavedAvatar } from '@/features/avatar/avatar';
 import { BookCover } from '@/features/book/BookCover';
+import { ROOM_BANNER } from '@/features/club/cafeScene';
 import { daysLeftLabel } from '@/features/club/clubDates';
 import { clubLineAhead } from '@/features/club/clubSpoiler';
 import {
@@ -48,7 +47,7 @@ import { useMySitting, useRoom } from '@/features/club/roomStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { goBack } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
-import { t } from '@/i18n';
+import { locale, t } from '@/i18n';
 
 async function invite(club: Club) {
   const link = Linking.createURL('/club/join', { queryParams: { code: club.inviteCode } });
@@ -108,63 +107,114 @@ export default function ClubScreen() {
   // The club moved on to a book that is not on the reader's shelf yet.
   const myStatus = book ? library.entries[book.id]?.status : undefined;
   const needsShelving = !!book && myStatus !== 'reading' && myStatus !== 'read';
-  const chat = messagesFor(club.id, state).slice(-2);
+  const chat = messagesFor(club.id, state).slice(-3);
   const unread = unreadIn(club.id, state);
 
   const openChat = () => router.push({ pathname: '/club/[id]/chat', params: { id: club.id } });
 
-  // Every block starts on the page's own left edge, under the same section
-  // title, with a hairline between blocks: one straight line down the page.
+  const enterRoom = () =>
+    // The first time, the reader makes their avatar on the way in.
+    savedAvatar
+      ? router.push({ pathname: '/club/[id]/room', params: { id: club.id } })
+      : router.push({ pathname: '/avatar', params: { first: '1', club: club.id } });
+
+  const endDate = (iso: string) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+
+  const faces = (
+    <View style={styles.memberRow}>
+      <View style={styles.faces}>
+        {club.members.slice(0, 5).map((member, index) => {
+          const person = clubPerson(member.userId, state);
+          return (
+            <View key={member.userId} style={[styles.face, index > 0 && styles.faceOverlap]}>
+              <Avatar uri={person.avatarUri} name={person.name} size={24} />
+            </View>
+          );
+        })}
+      </View>
+      <Text variant="small" color="textSecondary">
+        {t().clubs.readersOf(club.members.length, club.maxMembers)}
+      </Text>
+    </View>
+  );
+
+  // The club and its readers, then the café, then the talk, then the book
+  // and where everyone is in it.
   return (
     <Screen scroll contentStyle={styles.content} onRefresh={refreshClubs}>
-      <BackButton />
-      <PageHeader
-        style={styles.header}
-        eyebrow={t().club.eyebrow}
-        title={club.name}
-        subtitle={
-          <View style={styles.headerMore}>
-            {club.about ? <Text color="textSecondary">{club.about}</Text> : null}
-            <View style={styles.memberRow}>
-              <View style={styles.faces}>
-                {club.members.slice(0, 5).map((member, index) => {
-                  const person = clubPerson(member.userId, state);
-                  return (
-                    <View key={member.userId} style={[styles.face, index > 0 && styles.faceOverlap]}>
-                      <Avatar uri={person.avatarUri} name={person.name} size={24} />
-                    </View>
-                  );
-                })}
-              </View>
-              <Text variant="small" color="textSecondary">
-                {t().clubs.readersOf(club.members.length, club.maxMembers)}
-              </Text>
+      <View style={styles.top}>
+        <BackButton />
+        <IconButton plain icon="share" label={t().club.invite} onPress={() => setInviting(true)} />
+      </View>
+
+      {/* The club at a glance: its book on the left, and on the right its
+          name, the book, when it ends and who reads it. */}
+      <View style={styles.headBlock}>
+        <View style={styles.hero}>
+          {book ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={book.title}
+              accessibilityHint={t().search.opensPage}
+              onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <BookCover book={book} width={96} />
+            </Pressable>
+          ) : null}
+          <View style={styles.heroText}>
+            <Text variant="eyebrow" color="textSecondary">
+              {t().club.eyebrow}
+            </Text>
+            <Text variant="heading" style={styles.clubName} numberOfLines={2}>
+              {club.name}
+            </Text>
+            <Text variant="small" color="textSecondary" numberOfLines={2}>
+              {book ? `${book.title} · ${book.author}` : `${t().club.noBook}.`}
+            </Text>
+            <View style={styles.facts}>
+              {clubBook?.endsOn ? (
+                <View style={styles.fact}>
+                  <Icon name="calendar" size={15} color="textSecondary" />
+                  <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.factText}>
+                    {[endDate(clubBook.endsOn), left].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              ) : null}
+              {faces}
             </View>
           </View>
-        }
-        actions={<IconButton plain icon="share" label={t().club.invite} onPress={() => setInviting(true)} />}
-      />
+        </View>
+        {club.about ? <Text color="textSecondary">{club.about}</Text> : null}
+      </View>
 
-      {/* The club's reading room, and who is in it now. */}
-      <ListGroup>
-        <ListRow
-          leading="lamp"
-          title={t().club.room}
-          subtitle={
-            mySitting?.clubId === club.id
-              ? t().club.youreIn
-              : inRoom.length
-                ? t().club.readingNow(inRoom.length)
-                : t().club.roomEmpty
-          }
-          // The first time, the reader makes their avatar on the way in.
-          onPress={() =>
-            savedAvatar
-              ? router.push({ pathname: '/club/[id]/room', params: { id: club.id } })
-              : router.push({ pathname: '/avatar', params: { first: '1', club: club.id } })
-          }
-        />
-      </ListGroup>
+      {/* The club's reading room as a window onto the café. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t().club.room}
+        onPress={enterRoom}
+        style={({ pressed }) => [styles.room, pressed && styles.pressed]}
+      >
+        <Image source={ROOM_BANNER} style={styles.roomPicture} resizeMode="cover" />
+        <View style={styles.roomShade}>
+          <View style={styles.roomText}>
+            <Text variant="label" style={styles.roomInk}>
+              {t().club.room}
+            </Text>
+            <Text variant="small" style={[styles.roomInk, styles.roomDim]} numberOfLines={1}>
+              {mySitting?.clubId === club.id
+                ? t().club.youreIn
+                : inRoom.length
+                  ? t().club.readingNow(inRoom.length)
+                  : t().club.roomEmpty}
+            </Text>
+          </View>
+          <View style={styles.roomGo}>
+            <Icon name="chevronRight" size={16} tint={ROOM_DARK} strokeWidth={2} />
+          </View>
+        </View>
+      </Pressable>
 
       {/* Until someone else joins, inviting is the next step. */}
       {club.members.length === 1 ? (
@@ -218,62 +268,19 @@ export default function ClubScreen() {
 
       <View style={styles.rule} />
 
-      {clubBook && book ? (
-        <Section title={t().club.reading} note={left || undefined}>
-          <Card outline padded={false} style={styles.bookCard}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint={t().search.opensPage}
-              onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id, closed: '1' } })}
-              style={({ pressed }) => [styles.book, pressed && styles.pressed]}
-            >
-              <BookCover book={book} width={64} />
-              <View style={styles.bookText}>
-                <Text variant="bookTitleSmall" numberOfLines={2} style={styles.bookTitle}>
-                  {book.title}
-                </Text>
-                <Text variant="small" color="textSecondary" numberOfLines={1}>
-                  {book.author}
-                </Text>
-                <Text variant="caption" color="textMuted">
-                  {t().common.pages(book.pages)}
-                </Text>
-              </View>
-              <Icon name="chevronRight" size={18} color="textMuted" />
-            </Pressable>
-
-            <View style={styles.cardRule} />
-
-            <View style={styles.members}>
-              <MemberProgress club={club} clubBook={clubBook} book={book} />
-            </View>
-          </Card>
-
-          {needsShelving ? (
-            <View style={styles.shelve}>
-              <Text variant="small" color="textSecondary">
-                {t().club.notShelved}
+      {/* The talk, as it looks in the chat, with a way in at the bottom. */}
+      <Section
+        title={t().club.chat}
+        trailing={
+          unread ? (
+            <Pressable accessibilityRole="button" onPress={openChat} hitSlop={spacing.sm} style={styles.unread}>
+              <Text variant="label" color="accent">
+                {t().club.newMessages(unread)}
               </Text>
-              <Button
-                variant="secondary"
-                label={t().book.addToShelf}
-                onPress={() => {
-                  setStatus(book.id, 'reading');
-                  showToast(t().book.added);
-                }}
-              />
-            </View>
-          ) : null}
-        </Section>
-      ) : (
-        <Section title={t().club.reading}>
-          <Text color="textSecondary">{t().club.noBook}.</Text>
-        </Section>
-      )}
-
-      <View style={styles.rule} />
-
-      <Section title={t().club.chat} action={{ label: unread ? t().club.newMessages(unread) : t().club.goToChat, onPress: openChat }}>
+            </Pressable>
+          ) : undefined
+        }
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t().club.chatLabel(unread)}
@@ -289,20 +296,74 @@ export default function ClubScreen() {
               const mine = message.userId === state.userId;
               const ahead = clubLineAhead(message, [club.current, ...club.past], state.userId, library.entries);
               return (
-                <View key={message.id} style={styles.chatLine}>
-                  <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={32} />
-                  <View style={styles.chatBody}>
-                    <Text variant="label">{mine ? t().common.you : message.friend.name}</Text>
-                    <Text variant="small" color={ahead ? 'textMuted' : 'textSecondary'} numberOfLines={2}>
-                      {ahead ? t().club.ahead(message.page) : message.text}
-                    </Text>
+                <View key={message.id} style={[styles.chatLine, mine && styles.chatLineMine]}>
+                  {!mine ? <Avatar uri={message.friend.avatarUri} name={message.friend.name} size={26} /> : null}
+                  <View
+                    style={[
+                      styles.bubble,
+                      mine ? styles.bubbleMine : styles.bubbleTheirs,
+                      ahead && styles.bubbleSealed,
+                    ]}
+                  >
+                    {!mine ? (
+                      <Text variant="caption" color="accent" numberOfLines={1}>
+                        {message.friend.name}
+                      </Text>
+                    ) : null}
+                    {ahead ? (
+                      <View style={styles.sealedLine}>
+                        <Icon name="lock" size={13} color="textMuted" />
+                        <Text variant="small" color="textSecondary">
+                          {t().club.ahead(message.page)}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text variant="small" color={mine ? 'textOnAccent' : 'text'} numberOfLines={3}>
+                        {message.text}
+                      </Text>
+                    )}
                   </View>
                 </View>
               );
             })
           )}
+          <View style={styles.write}>
+            <Text color="placeholder" style={styles.writeText} numberOfLines={1}>
+              {t().club.writeSomething}
+            </Text>
+            <View style={styles.writeGo}>
+              <Icon name="chevronRight" size={16} color="textOnAccent" strokeWidth={2.25} />
+            </View>
+          </View>
         </Pressable>
       </Section>
+
+      {clubBook && book ? (
+        <>
+          <View style={styles.rule} />
+          <Section title={t().club.whereWeAre}>
+            <View style={styles.members}>
+              <MemberProgress club={club} clubBook={clubBook} book={book} />
+            </View>
+
+            {needsShelving ? (
+              <View style={styles.shelve}>
+                <Text variant="small" color="textSecondary">
+                  {t().club.notShelved}
+                </Text>
+                <Button
+                  variant="secondary"
+                  label={t().book.addToShelf}
+                  onPress={() => {
+                    setStatus(book.id, 'reading');
+                    showToast(t().book.added);
+                  }}
+                />
+              </View>
+            ) : null}
+          </Section>
+        </>
+      ) : null}
 
       {clubBook && book ? (
         <>
@@ -402,16 +463,100 @@ export default function ClubScreen() {
   );
 }
 
+// The café's own warm dark, for what sits on its picture.
+const ROOM_DARK = '#2A1A10';
+
 const styles = themed(() => ({
   content: {
     gap: spacing.xl,
   },
-  header: {
-    marginTop: -spacing.md,
+  // The line between sections, edge to edge of the text column.
+  rule: {
+    height: 1,
+    backgroundColor: colors.border,
   },
-  headerMore: {
+  room: {
+    height: 128,
+    borderRadius: radii.frame,
+    overflow: 'hidden',
+    backgroundColor: ROOM_DARK,
+  },
+  roomPicture: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  // A dark band along the bottom of the picture, for its words.
+  roomShade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: 'rgba(42,26,16,0.72)',
+  },
+  roomText: {
+    flex: 1,
+  },
+  roomInk: {
+    color: '#FBEFD9',
+  },
+  roomDim: {
+    opacity: 0.8,
+  },
+  roomGo: {
+    width: 28,
+    height: 28,
+    borderRadius: radii.pill,
+    backgroundColor: '#FBEFD9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unread: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: colors.highlight,
+  },
+  top: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: -spacing.lg,
+  },
+  headBlock: {
+    gap: spacing.md,
+  },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  heroText: {
+    flex: 1,
+    gap: 3,
+  },
+  clubName: {
+    fontSize: 24,
+    lineHeight: 29,
+  },
+  facts: {
     gap: spacing.sm,
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  factText: {
+    flexShrink: 1,
   },
   memberRow: {
     flexDirection: 'row',
@@ -428,11 +573,6 @@ const styles = themed(() => ({
   },
   faceOverlap: {
     marginLeft: -8,
-  },
-  // The line between blocks, edge to edge of the text column.
-  rule: {
-    height: 1,
-    backgroundColor: colors.border,
   },
   // The code on a ticket: a dashed edge, the letters spaced out to read aloud.
   ticket: {
@@ -451,36 +591,11 @@ const styles = themed(() => ({
   seats: {
     gap: spacing.sm,
   },
-  // The book and everyone's place in it, one block on the page.
-  bookCard: {
-    overflow: 'hidden',
-  },
-  book: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    padding: spacing.lg,
-  },
-  bookText: {
-    flex: 1,
-    gap: 2,
-  },
-  bookTitle: {
-    fontSize: 19,
-    lineHeight: 24,
-  },
-  cardRule: {
-    height: 1,
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.border,
+  members: {
+    paddingTop: spacing.sm,
   },
   pressed: {
     opacity: 0.7,
-  },
-  members: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.lg,
   },
   shelve: {
     gap: spacing.md,
@@ -491,15 +606,64 @@ const styles = themed(() => ({
     borderColor: colors.borderStrong,
   },
   chat: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   chatLine: {
     flexDirection: 'row',
-    gap: spacing.md,
+    alignItems: 'flex-end',
+    gap: spacing.sm,
   },
-  chatBody: {
+  chatLineMine: {
+    justifyContent: 'flex-end',
+  },
+  bubble: {
+    maxWidth: '80%',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: 16,
+    gap: 1,
+  },
+  bubbleMine: {
+    backgroundColor: colors.accent,
+    borderBottomRightRadius: 5,
+  },
+  bubbleTheirs: {
+    backgroundColor: colors.surface,
+    borderBottomLeftRadius: 5,
+  },
+  bubbleSealed: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+  },
+  sealedLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  // Looks like the chat's own box; a tap opens the chat.
+  write: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    paddingLeft: spacing.lg,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+  },
+  writeText: {
     flex: 1,
-    gap: 2,
+  },
+  writeGo: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   note: {
     flexDirection: 'row',

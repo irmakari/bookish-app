@@ -916,6 +916,7 @@ export const tr = {
     readingNow: (n: number) => `Şu an ${n} kişi okuyor`,
     roomEmpty: 'Kulübün kitap kafesi · şimdilik boş',
     reading: 'Şu an okuyoruz',
+    whereWeAre: 'Nerede kaldık',
     notShelved: 'Bu kitap rafında okunuyor olarak yok, ilerlemen burada görünmez.',
     noBook: 'Kulübün şu an okuduğu bir kitap yok',
     chat: 'Sohbet',
@@ -923,6 +924,7 @@ export const tr = {
     goToChat: 'Sohbete git',
     chatLabel: (unread: number) => `Sohbet${unread ? `, ${unread} yeni mesaj` : ''}`,
     chatEmpty: 'Henüz kimse yazmadı. İlk mesajı sen at.',
+    writeSomething: 'Bir şey yaz…',
     ahead: (page: number) => `s. ${page} · senden ileride`,
     pageNotes: 'Sayfa notları',
     allAndWrite: 'Tümü ve yaz',
@@ -1021,6 +1023,7 @@ export const tr = {
     report: 'Mesajı şikâyet et',
     block: (name: string) => `${name} kişisini engelle`,
     deleted: 'Bu mesaj silindi',
+    noteHere: 'Bu sayfaya not bırak',
   },
 
   room: {
