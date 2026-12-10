@@ -1,23 +1,14 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Avatar, BackButton, Button, Card, confirm, PageHeader, Screen, Section, showToast, Text } from '@/components/ui';
-import { dayLabel } from '@/features/library/DayPicker';
+import { BackButton, Button, confirm, Screen, Section, showToast, Text } from '@/components/ui';
 import { successFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { t } from '@/i18n';
-import { colors, radii, spacing, themed } from '@/theme';
+import { spacing, themed } from '@/theme';
 
-import {
-  acceptInvite,
-  amountOf,
-  type ChallengeInvite,
-  declineInvite,
-  inviteStandings,
-  kindLabel,
-  refreshChallenges,
-  useChallenges,
-} from './challengeStore';
+import { acceptInvite, type ChallengeInvite, declineInvite, inviteStandings, refreshChallenges, useChallenges } from './challengeStore';
+import { InviteTicket } from './InviteTicket';
 import { Standings } from './Standings';
 
 // A challenge the reader was asked into, before saying yes: who asked, what
@@ -58,39 +49,15 @@ export function InvitePreview({ invite }: { invite: ChallengeInvite }) {
   return (
     <Screen scroll contentStyle={styles.content} onRefresh={refreshChallenges}>
       <BackButton />
-      <PageHeader
-        style={styles.header}
-        eyebrow={kindLabel[invite.kind]}
-        title={invite.title}
-        subtitle={`${dayLabel(invite.startsOn)} – ${dayLabel(invite.endsOn)}`}
-      />
-
-      <Card style={styles.ask}>
-        <View style={styles.from}>
-          <Avatar uri={invite.from.avatarUri} name={invite.from.name} size={44} />
-          <Text color="textSecondary" style={styles.fromText}>
-            <Text variant="bodyStrong">{invite.from.name}</Text>
-            {words.invitedYou}
-          </Text>
-        </View>
-        <View style={styles.target}>
-          <Text variant="eyebrow" color="textSecondary">
-            {words.target}
-          </Text>
-          <Text variant="heading">{amountOf(invite.kind, invite.target)}</Text>
-          <Text variant="small" color="textSecondary">
-            {dayLabel(invite.startsOn)} – {dayLabel(invite.endsOn)} · {words.people(invite.members)}
-          </Text>
-        </View>
+      <View style={styles.ask}>
+        <InviteTicket invite={invite} />
         <Button label={words.join} onPress={join} loading={busy} disabled={busy} />
         <Button variant="quiet" label={words.decline} onPress={pass} disabled={busy} />
-      </Card>
+      </View>
 
       {rows.length ? (
         <Section title={words.whoIsIn} note={words.onlyNumbersShown}>
-          <Card>
-            <Standings rows={rows} kind={invite.kind} target={invite.target} />
-          </Card>
+          <Standings rows={rows} kind={invite.kind} target={invite.target} />
         </Section>
       ) : null}
 
@@ -105,25 +72,8 @@ const styles = themed(() => ({
   content: {
     gap: spacing.xl,
   },
-  header: {
-    marginTop: -spacing.md,
-  },
   ask: {
     gap: spacing.md,
-  },
-  from: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  fromText: {
-    flex: 1,
-  },
-  target: {
-    gap: 2,
-    padding: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.highlight,
   },
   hint: {
     paddingHorizontal: spacing.lg,

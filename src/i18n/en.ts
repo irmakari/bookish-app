@@ -1073,6 +1073,11 @@ export const en: Strings = {
     theyFor: (n) => `Reading for ${plural(n, 'minute', 'minutes')}`,
     editAvatar: 'Edit your avatar',
     makeAvatar: 'Create your avatar',
+    pillReading: 'In the reading room',
+    pillBreak: 'On a break',
+    pillOpen: 'Back to the room',
+    finishTitle: 'Finish reading?',
+    finishBody: (time) => `You read for ${time}. It is saved when you get up.`,
   },
 
   compose: {

@@ -1,14 +1,17 @@
 import { Redirect, router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 
-import { TabBar } from '@/components/navigation/TabBar';
+import { TabBar, useTabBarHeight } from '@/components/navigation/TabBar';
+import { ReadingPill } from '@/features/club/ReadingPill';
 import { useIsAdmin } from '@/features/admin/adminApi';
 import { hasSeenOnboarding } from '@/features/onboarding/onboardingSeen';
-import { colors } from '@/theme';
+import { colors, contentColumn, spacing } from '@/theme';
 
 export default function TabsLayout() {
   const admin = useIsAdmin();
+  const barHeight = useTabBarHeight();
 
   // The first time the app opens past sign-in, the welcome story plays once.
   // Admin accounts are not readers and skip it.
@@ -20,15 +23,25 @@ export default function TabsLayout() {
   if (admin) return <Redirect href="/admin" />;
 
   return (
-    <Tabs
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="feed" />
-      <Tabs.Screen name="add" />
-      <Tabs.Screen name="clubs" />
-      <Tabs.Screen name="profile" />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        tabBar={(props) => <TabBar {...props} />}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="feed" />
+        <Tabs.Screen name="add" />
+        <Tabs.Screen name="clubs" />
+        <Tabs.Screen name="profile" />
+      </Tabs>
+      {/* A sitting still open in a reading room, just above the bar. */}
+      {barHeight ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: barHeight + spacing.sm }}>
+          <View style={contentColumn}>
+            <ReadingPill />
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }

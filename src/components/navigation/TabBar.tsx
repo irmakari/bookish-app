@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { useSyncExternalStore } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,6 +7,26 @@ import { Icon, type IconName, Text } from '@/components/ui';
 import { tapFeedback } from '@/lib/haptics';
 import { colors, contentColumn, radii, sizes, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+
+// The bar's height as last drawn, for what floats just above it (the
+// reading pill, which cannot live inside the bar: iOS gives no touches to
+// what hangs outside its parent).
+let barHeight = 0;
+const heightListeners = new Set<() => void>();
+function setBarHeight(height: number) {
+  if (height === barHeight) return;
+  barHeight = height;
+  heightListeners.forEach((listener) => listener());
+}
+export function useTabBarHeight() {
+  return useSyncExternalStore(
+    (listener) => {
+      heightListeners.add(listener);
+      return () => heightListeners.delete(listener);
+    },
+    () => barHeight,
+  );
+}
 
 const tabs: Record<string, { icon: IconName; label: () => string }> = {
   index: { icon: 'shelf', label: () => t().tabs.shelf },
@@ -22,7 +43,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+    <View
+      onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
+    >
       <View style={[contentColumn, styles.items]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;

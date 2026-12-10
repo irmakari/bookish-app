@@ -1071,6 +1071,11 @@ export const tr = {
     theyFor: (n: number) => `${n} dakikadır okuyor`,
     editAvatar: 'Avatarını düzenle',
     makeAvatar: 'Avatarını oluştur',
+    pillReading: 'Okuma odasındasın',
+    pillBreak: 'Moladasın',
+    pillOpen: 'Odaya dön',
+    finishTitle: 'Okumayı bitirelim mi?',
+    finishBody: (time: string) => `${time} okudun. Kalkınca bu süre kaydedilir.`,
   },
 
   compose: {
