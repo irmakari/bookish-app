@@ -5,8 +5,8 @@ import { Pressable, Switch, View } from 'react-native';
 import {
   BackButton,
   Button,
-  Chip,
   Icon,
+  type IconName,
   ListGroup,
   ListRow,
   Screen,
@@ -36,6 +36,7 @@ import { t } from '@/i18n';
 type Kind = 'quote' | 'review' | 'update' | 'thought';
 
 const kinds: Kind[] = ['quote', 'review', 'update', 'thought'];
+const kindIcons: Record<Kind, IconName> = { quote: 'quote', review: 'star', update: 'bookmark', thought: 'comment' };
 
 export default function ComposeScreen() {
   const params = useLocalSearchParams<{ kind?: Kind; bookId?: string; quoteId?: string; editId?: string }>();
@@ -157,10 +158,37 @@ export default function ComposeScreen() {
         <TopBar left={<BackButton onPress={() => goBack('/feed')} />} title={editing ? t().compose.editTitle : t().feed.newPost} />
 
         {editing ? null : (
-          <View style={styles.kinds}>
-            {kinds.map((option) => (
-              <Chip key={option} label={t().compose.kinds[option]} selected={kind === option} onPress={() => setKind(option)} />
-            ))}
+          // Four equal tiles in one row, each with its mark: chips wrapped
+          // onto a second line.
+          <View accessibilityRole="radiogroup" style={styles.kinds}>
+            {kinds.map((option) => {
+              const selected = kind === option;
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={t().compose.kinds[option]}
+                  onPress={() => {
+                    if (!selected) tapFeedback();
+                    setKind(option);
+                  }}
+                  style={({ pressed }) => [styles.kind, selected && styles.kindOn, pressed && !selected && styles.kindPressed]}
+                >
+                  <Icon name={kindIcons[option]} size={20} color={selected ? 'textOnAccent' : 'textSecondary'} strokeWidth={1.75} />
+                  <Text
+                    variant="caption"
+                    color={selected ? 'textOnAccent' : 'text'}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {t().compose.kinds[option]}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         )}
 
@@ -421,8 +449,26 @@ const styles = themed(() => ({
   },
   kinds: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  kind: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    paddingVertical: spacing.md,
+    paddingHorizontal: 2,
+    borderRadius: radii.control,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  kindOn: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+  },
+  kindPressed: {
+    backgroundColor: colors.surfacePressed,
   },
   bookPick: {
     flexDirection: 'row',

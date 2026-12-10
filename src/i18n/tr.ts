@@ -56,6 +56,17 @@ export const tr = {
     clubs: 'Kulüp',
     profile: 'Profil',
     addBook: 'Kitap ekle',
+    // Holding the add button: the ways along its arc.
+    quick: {
+      search: 'Ara',
+      scan: 'Barkod tara',
+      camera: 'Fotoğraf çek',
+      gallery: 'Galeriden seç',
+      manual: 'Elle ekle',
+      post: 'Gönderi paylaş',
+    },
+    quickTip: 'Hızlı eklemek için basılı tut',
+    quickHint: 'Basılı tutup sürükleyince hızlı ekleme menüsü açılır. Aynı yollar işlemler arasında da var.',
   },
 
   status: {

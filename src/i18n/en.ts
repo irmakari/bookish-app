@@ -60,6 +60,16 @@ export const en: Strings = {
     clubs: 'Clubs',
     profile: 'Profile',
     addBook: 'Add a book',
+    quick: {
+      search: 'Search',
+      scan: 'Scan barcode',
+      camera: 'Take a photo',
+      gallery: 'From gallery',
+      manual: 'Add by hand',
+      post: 'Share a post',
+    },
+    quickTip: 'Hold to add quickly',
+    quickHint: 'Hold and drag to open the quick-add menu. The same ways are also among the actions.',
   },
 
   status: {

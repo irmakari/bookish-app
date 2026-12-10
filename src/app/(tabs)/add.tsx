@@ -3,18 +3,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, type IconName, ListRow, PageHeader, Screen, SectionHeader, Sheet, useAfterSheet } from '@/components/ui';
-import { pickCoverPhoto } from '@/features/book/coverCrop';
+import { addFromCoverPhoto } from '@/features/book/quickAdd';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
 type Way = { icon: IconName; title: string; detail: string; onPress: () => void };
-
-// Opens the photo picker (or camera) for a cover, then the form to fill.
-async function coverPhoto(camera: boolean) {
-  const cover = await pickCoverPhoto(camera);
-  if (!cover) return;
-  router.push({ pathname: '/add/manual', params: { coverUri: cover.uri, spine: cover.spine } });
-}
 
 // A tab like the shelf and the feed: each way opens on top of this list, so
 // going back from it returns here.
@@ -25,7 +18,7 @@ export default function AddScreen() {
   const [choosing, setChoosing] = useState(false);
   const { after, run } = useAfterSheet();
   const choose = (camera: boolean) => {
-    after(() => coverPhoto(camera));
+    after(() => addFromCoverPhoto(camera));
     setChoosing(false);
   };
   const books: Way[] = [
