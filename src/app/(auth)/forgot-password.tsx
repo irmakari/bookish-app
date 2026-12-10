@@ -11,7 +11,7 @@ import {
 } from '@/features/auth/authApi';
 import { PasswordField } from '@/features/auth/PasswordField';
 import { isEmailCode, isValidEmail, MIN_PASSWORD_LENGTH } from '@/features/auth/rules';
-import { useCooldown } from '@/features/auth/useCooldown';
+import { useCodeCooldown } from '@/features/auth/useCooldown';
 import { t } from '@/i18n';
 
 type Step = 'email' | 'code' | 'password';
@@ -28,7 +28,8 @@ export default function ForgotPasswordScreen() {
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const cooldown = useCooldown(60);
+  // Per address, and remembered: a code asked for a moment ago is not sent twice.
+  const cooldown = useCodeCooldown('reset', email);
   // Once a code is accepted there is a half-open recovery session. However
   // the screen is left before the new password is saved (the button, the
   // edge swipe, Android's back), it is dropped, so nobody is signed in by it.
@@ -75,6 +76,11 @@ export default function ForgotPasswordScreen() {
     run(
       emailError,
       async () => {
+        // A code went to this address a moment ago: use that one.
+        if (cooldown.left > 0) {
+          setNotice(s.codeAlreadySent);
+          return { ok: true };
+        }
         const result = await requestPasswordReset(email);
         if (!result.ok && result.maybeSent) {
           // The server was slow, but the code usually still comes: be ready for it.

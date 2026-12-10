@@ -6,6 +6,7 @@ import { AuthScreen } from '@/features/auth/AuthScreen';
 import { isUsernameAvailable, signUp } from '@/features/auth/authApi';
 import { HANDLE, handleFrom, isValidEmail, MIN_PASSWORD_LENGTH } from '@/features/auth/rules';
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
+import { noteCodeSent } from '@/features/auth/useCooldown';
 import { PasswordField } from '@/features/auth/PasswordField';
 import { t } from '@/i18n';
 import { openLegalPage } from '@/lib/legalLinks';
@@ -83,6 +84,7 @@ export default function SignUpScreen() {
     if (!result.ok && result.maybeSent) {
       // The server was slow, but the account and its code usually come
       // through: wait for the code rather than ask to sign up again.
+      noteCodeSent('signup', email);
       setCodeNote(result.message);
       setAwaitingConfirmation(true);
       setSubmitting(false);
@@ -90,6 +92,7 @@ export default function SignUpScreen() {
       setFailure(result.message);
       setSubmitting(false);
     } else if (result.value.needsEmailConfirmation) {
+      noteCodeSent('signup', email);
       setAwaitingConfirmation(true);
       setSubmitting(false);
     }

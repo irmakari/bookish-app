@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { afterSend, secondsLeft } from '@/features/auth/codeWait';
 import { fetchFailure, handleFrom, HANDLE, isEmailCode, isEmailLogin, isValidEmail, isValidUsername } from '@/features/auth/rules';
 import { en } from '@/i18n/en';
 import { tr } from '@/i18n/tr';
@@ -102,5 +103,33 @@ describe('fetchFailure', () => {
     assert.equal(fetchFailure(504), 'server');
     assert.equal(fetchFailure(502), 'server');
     assert.equal(fetchFailure(504, true), 'slowEmail');
+  });
+});
+
+describe('code waits', () => {
+  const minute = 60 * 1000;
+
+  it('waits one minute, then two, then five', () => {
+    let sends = afterSend(null, 0);
+    assert.equal(secondsLeft(sends, 0), 60);
+    sends = afterSend(sends, 2 * minute);
+    assert.equal(secondsLeft(sends, 2 * minute), 120);
+    sends = afterSend(sends, 5 * minute);
+    assert.equal(secondsLeft(sends, 5 * minute), 300);
+    sends = afterSend(sends, 11 * minute);
+    assert.equal(secondsLeft(sends, 11 * minute), 300);
+  });
+
+  it('starts again from one minute after a quiet hour', () => {
+    const sends = afterSend(afterSend(afterSend(null, 0), 2 * minute), 63 * minute);
+    assert.equal(sends.count, 1);
+    assert.equal(secondsLeft(sends, 63 * minute), 60);
+  });
+
+  it('counts down to nothing', () => {
+    const sends = afterSend(null, 0);
+    assert.equal(secondsLeft(sends, 59.5 * 1000), 1);
+    assert.equal(secondsLeft(sends, minute), 0);
+    assert.equal(secondsLeft(null, 0), 0);
   });
 });

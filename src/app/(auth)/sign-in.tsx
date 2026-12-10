@@ -6,6 +6,7 @@ import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from '@/features/auth/AuthScreen';
 import { isValidEmail, isValidUsername, resendSignUpCode, signIn } from '@/features/auth/authApi';
 import { ConfirmEmail } from '@/features/auth/ConfirmEmail';
+import { codeWaitLeft, noteCodeSent } from '@/features/auth/useCooldown';
 import { PasswordField } from '@/features/auth/PasswordField';
 import { t } from '@/i18n';
 
@@ -35,9 +36,16 @@ export default function SignInScreen() {
     const result = await signIn(login, password);
     // On success the root layout swaps to the signed-in screens by itself.
     if (!result.ok && result.unconfirmed && result.email) {
-      const sent = await resendSignUpCode(result.email);
+      // Each try at signing in would send another code: while the last one
+      // is still fresh, the confirm screen takes that one instead.
+      let failed: string | undefined;
+      if (codeWaitLeft('signup', result.email) === 0) {
+        const sent = await resendSignUpCode(result.email);
+        if (sent.ok || sent.maybeSent) noteCodeSent('signup', result.email);
+        failed = sent.ok ? undefined : sent.message;
+      }
       setSubmitting(false);
-      setCodeFailure(sent.ok ? undefined : sent.message);
+      setCodeFailure(failed);
       setConfirming(result.email);
     } else if (!result.ok) {
       setFailure(result.message);

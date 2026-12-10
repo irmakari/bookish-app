@@ -383,9 +383,13 @@ export const tr = {
     confirmTitle: 'E-postanı doğrula',
     confirmSubtitle: (email: string) => `${email} adresine bir kod gönderdik. Kodu aşağıya yaz.`,
     newCodeSent: 'Yeni bir kod gönderdik.',
+    codeAlreadySent: 'Bu adrese az önce bir kod gönderdik; onu kullanabilirsin.',
     verify: 'Doğrula',
     resend: 'Kodu tekrar gönder',
-    resendIn: (seconds: number) => `Kodu tekrar gönder (${seconds} sn)`,
+    resendIn: (seconds: number) =>
+      seconds >= 60
+        ? `Kodu tekrar gönder (${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')})`
+        : `Kodu tekrar gönder (${seconds} sn)`,
     changeEmail: 'E-postayı değiştir',
     goBack: 'Geri dön',
     showPassword: 'Şifreyi göster',

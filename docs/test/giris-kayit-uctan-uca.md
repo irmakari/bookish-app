@@ -68,7 +68,7 @@ Hata numaraları (G1…) aşağıdaki **Bulgular** bölümüne bakar.
 - [x] S4.8 Klavyede "İleri" sırayla ad → kullanıcı adı → e-posta → şifre, "Git" gönderiyor
 - [x] S4.9 Ad 40, kullanıcı adı 20 karakterde duruyor
 - [x] S4.10 "Giriş yap" bağlantısı → Giriş
-- [!] S4.11 Kayıt ekranında gizlilik politikası / kullanım koşulları bilgisi (App Store) (G12, açık: adresler gerek)
+- [x] S4.11 Kayıt ekranında gizlilik politikası / kullanım koşulları bilgisi (App Store) (G12, kapandı)
 
 ## 5. Kayıt: sunucuyla (S + kullanıcı)
 - [x] S5.1 Zaten kayıtlı e-postayla kayıt → "Bu e-posta ile zaten bir hesap var" + girişe / şifre sıfırlamaya yol; kod beklenen ekrana düşmüyor (G6, kullanıcıyla simülatörde doğrulandı)
@@ -130,7 +130,8 @@ Durum: **simülatörde doğrulandı** · **kodda** (test/okuma ile, simülatörd
 | G10 | Kayıt doğrulama ekranı | "Geri dön" girişe atıyor; yazım hatası olan e-posta düzeltilemiyor | "E-postayı değiştir": dolu forma dönüyor | kodda |
 | G11 | Hata metinleri | `user_banned`, `email_address_not_authorized`, `request_timeout` genel "bir şeyler ters gitti"ye düşüyor; çıkış onayı yalnız e-postadan bahsediyor | Üç metin eklendi (TR/EN); çıkış metni kullanıcı adını da anıyor | kodda |
 | G13 | Şifre sıfırlama, e-posta adımı | SMTP yavaşken Supabase 504 dönüyor; uygulama "Bağlantı kurulamadı. İnternetini kontrol et." diyor, kullanıcı sorunu kendinde sanıyor. Kod ekranına da geçmiyor, oysa mail sonunda gidiyor | Bağlantı yoksa eski metin; 5xx'te "Sunucu şu an cevap vermiyor…". Kod gönderen isteklerde (kayıt, kodu tekrar gönder, şifre sıfırlama) "Kod gönderilirken sunucu gecikti…" yazıyor ve ekran yine kod adımına geçiyor. Kullanıcı adıyla girişte fonksiyonun hata cevabı da sunucu hatası sayılıyor (`fetchFailure`, 4 test) | kodda (504 simülatörde yeniden üretilemedi) |
-| G12 | Kayıt | Gizlilik politikası / kullanım koşulları yok (App Store ister) | — adresler gerek | açık |
+| G14 | Kod gönderen ekranlar | "Kodu tekrar gönder" her dakika basılabiliyor; ekrandan çıkıp girince bekleme sıfırlanıyor; doğrulanmamış hesapla her giriş denemesi yeni kod yolluyor | Aynı adrese bekleme 1 → 2 → 5 dk, cihazda adres başına saklanıyor (bir saat sessizlikte sıfırlanır). Girişte kod tazeyse yenisi gitmiyor; sıfırlamada aynı adrese tekrar "Kod gönder" yeni kod yollamadan kod adımına geçiyor (`codeWait.ts`, 3 test) | kodda |
+| G12 | Kayıt | Gizlilik politikası / kullanım koşulları yok (App Store ister) | Kayıt düğmesinin altında koşullar satırı, Ayarlar'da Destek / Gizlilik / Koşullar; sayfalar bookishapp.online'da (6 adres 200 dönüyor, 2026-12-08) | simülatörde görüldü |
 | G13 | Kayıt, yeni şifre | Şifre alanı iOS'un sarı "Automatic Strong Password" kutusuna kilitleniyor, yazılamıyor (`newPassword`, alan adı bağlantısı yok) | Alan `password` türünde; webcredentials kurulunca `newPassword`'e dönülebilir | simülatörde doğrulandı |
 
 ## UX taraması

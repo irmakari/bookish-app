@@ -5,7 +5,7 @@ import { Button, Text, TextField } from '@/components/ui';
 import { AuthScreen } from './AuthScreen';
 import { resendSignUpCode, verifySignUpCode } from './authApi';
 import { isEmailCode } from './rules';
-import { useCooldown } from './useCooldown';
+import { useCodeCooldown } from './useCooldown';
 import { t } from '@/i18n';
 
 type ConfirmEmailProps = {
@@ -25,8 +25,8 @@ export function ConfirmEmail({ email, onBack, backLabel, initialFailure }: Confi
   const [failure, setFailure] = useState<string | null>(initialFailure ?? null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // A code has just been sent (unless sending failed).
-  const cooldown = useCooldown(60, !initialFailure);
+  // The screen that led here noted the code it sent, so the wait carries on.
+  const cooldown = useCodeCooldown('signup', email);
 
   const s = t().auth;
   const codeError = isEmailCode(code) ? undefined : s.codeMissing;
@@ -51,11 +51,11 @@ export function ConfirmEmail({ email, onBack, backLabel, initialFailure }: Confi
     setSubmitting(true);
     const result = await resendSignUpCode(email);
     setSubmitting(false);
-    if (result.ok) {
+    if (result.ok || result.maybeSent) {
       cooldown.start();
       setCode('');
       setShowErrors(false);
-      setNotice(s.newCodeSent);
+      setNotice(result.ok ? s.newCodeSent : result.message);
     } else {
       setFailure(result.message);
     }

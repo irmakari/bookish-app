@@ -386,9 +386,13 @@ export const en: Strings = {
     confirmTitle: 'Confirm your email',
     confirmSubtitle: (email) => `We sent a code to ${email}. Enter it below.`,
     newCodeSent: 'We sent you a new code.',
+    codeAlreadySent: 'We sent a code to this address a moment ago; use that one.',
     verify: 'Confirm',
     resend: 'Send the code again',
-    resendIn: (seconds) => `Send the code again (${seconds}s)`,
+    resendIn: (seconds) =>
+      seconds >= 60
+        ? `Send the code again (${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')})`
+        : `Send the code again (${seconds}s)`,
     changeEmail: 'Use a different email',
     goBack: 'Go back',
     showPassword: 'Show password',
