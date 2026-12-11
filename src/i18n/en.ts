@@ -147,6 +147,10 @@ export const en: Strings = {
     remove: 'Remove',
     addDecor: 'Add decorations',
     addDecorLabel: (name) => `Add ${name.toLowerCase()}`,
+    decorFullKind: (name, max) =>
+      max === 1 ? `${name} is already on your shelf, and one is enough` : `${name}: ${max} on your shelf is enough`,
+    decorFullCats: 'Two cats are plenty. A third would start a fight',
+    decorFullTotal: (max) => `Your shelf holds ${max} decorations. Take one off to add another`,
     myPaintings: 'My paintings',
     putPainting: (title) => `Put ${title} on the shelf`,
     noPaintings: 'Read every day for a month and that month’s painting appears here, ready for your shelf.',

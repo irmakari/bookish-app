@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { DecorKind } from './decor';
+import { decorRefusal, type DecorRefusal } from './decorLimits';
 import { roomFor, type ShelfEntry } from './layout';
 import { supabase } from '@/lib/supabase';
 
@@ -116,8 +117,18 @@ function putOnShelf(entry: ShelfEntry) {
   save([...arrangement.slice(0, at), entry, ...arrangement.slice(at)]);
 }
 
-export function addDecor(decor: DecorKind) {
+// The decorations standing on the shelf, one for each.
+export function placedDecor(entries: ShelfEntry[]): DecorKind[] {
+  return entries.flatMap((entry) => (typeof entry === 'object' && 'decor' in entry ? [entry.decor] : []));
+}
+
+// Puts one more on the shelf, unless the shelf already holds as many as it
+// may; then nothing changes and the reason comes back.
+export function addDecor(decor: DecorKind): DecorRefusal | null {
+  const refusal = decorRefusal(placedDecor(arrangement), decor);
+  if (refusal) return refusal;
   putOnShelf({ decor });
+  return null;
 }
 
 // Stands a finished painting on the shelf.

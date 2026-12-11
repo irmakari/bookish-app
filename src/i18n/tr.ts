@@ -143,6 +143,10 @@ export const tr = {
     remove: 'Kaldır',
     addDecor: 'Süs ekle',
     addDecorLabel: (name: string) => `${name} ekle`,
+    decorFullKind: (name: string, max: number) =>
+      max === 1 ? `${name} zaten rafında, bir tane yeter` : `${name}: rafında ${max} tane oldu, bu kadarı yeter`,
+    decorFullCats: 'İki kedi yeter, üçüncüsü kavga çıkarır',
+    decorFullTotal: (max: number) => `Rafında ${max} süs oldu. Yenisini koymak için birini kaldır`,
     myPaintings: 'Tablolarım',
     putPainting: (title: string) => `${title} tablosunu rafa koy`,
     noPaintings: 'Bir ayı her gün okuyunca o ayın tablosu burada belirir; rafına koyabilirsin.',

@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { Button, confirm, SectionHeader, Text } from '@/components/ui';
+import { Button, confirm, SectionHeader, showToast, Text } from '@/components/ui';
 import { monthNames } from '@/data/readingLog';
 import { readingBooks } from '@/features/library/libraryStore';
 import { useFinishedPaintings } from '@/features/year/finishedPaintings';
@@ -8,9 +8,18 @@ import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { Decor, type DecorKind, decorLabel } from './decor';
-import { addDecor, addPainting, resetShelf, useArrangement } from './shelfStore';
+import { decorLimit, decorRefusal, type DecorRefusal, MAX_DECOR } from './decorLimits';
+import { addDecor, addPainting, placedDecor, resetShelf, useArrangement } from './shelfStore';
 import { t } from '@/i18n';
 import { tapFeedback } from '@/lib/haptics';
+
+// What the tray says when one more of `kind` will not fit, or null if it will.
+function fullNote(refusal: DecorRefusal | null, kind: DecorKind): string | null {
+  if (refusal === 'kind') return t().shelf.decorFullKind(decorLabel[kind], decorLimit[kind]);
+  if (refusal === 'cats') return t().shelf.decorFullCats;
+  if (refusal === 'total') return t().shelf.decorFullTotal(MAX_DECOR);
+  return null;
+}
 
 export const decorKinds: DecorKind[] = [
   'plant',
@@ -39,30 +48,45 @@ export function DecorTray() {
   const entries = useArrangement();
   const finished = useFinishedPaintings();
   const hung = entries.flatMap((entry) => (typeof entry === 'object' && 'painting' in entry ? [entry.painting] : []));
+  const placed = placedDecor(entries);
 
   return (
     <View style={styles.tray}>
       <SectionHeader title={t().shelf.addDecor} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.items}>
-        {decorKinds.map((kind) => (
-          <Pressable
-            key={kind}
-            accessibilityRole="button"
-            accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
-            onPress={() => {
-              tapFeedback();
-              addDecor(kind);
-            }}
-            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
-          >
-            <View style={styles.art}>
-              <Decor kind={kind} lit edge={false} />
-            </View>
-            <Text variant="caption" color="textSecondary">
-              {decorLabel[kind]}
-            </Text>
-          </Pressable>
-        ))}
+        {decorKinds.map((kind) => {
+          const count = placed.filter((each) => each === kind).length;
+          const full = fullNote(decorRefusal(placed, kind), kind);
+          return (
+            // A full one still answers a tap, to say why nothing was added.
+            <Pressable
+              key={kind}
+              accessibilityRole="button"
+              accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
+              accessibilityHint={full ?? undefined}
+              onPress={() => {
+                tapFeedback();
+                const refusal = addDecor(kind);
+                if (refusal) showToast(fullNote(refusal, kind) ?? '');
+              }}
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            >
+              <View style={[styles.art, full !== null && styles.full]}>
+                <Decor kind={kind} lit edge={false} />
+              </View>
+              <Text variant="caption" color="textSecondary" style={full !== null && styles.full}>
+                {decorLabel[kind]}
+              </Text>
+              {count ? (
+                <View style={styles.count}>
+                  <Text variant="caption" color="textOnAccent">
+                    {`${count}/${decorLimit[kind]}`}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
       </ScrollView>
       {/* Paintings are earned, not picked: a month read every day gives
           its own to stand on the shelf. */}
@@ -142,6 +166,19 @@ const styles = themed(() => ({
   },
   onShelf: {
     opacity: 0.45,
+  },
+  full: {
+    opacity: 0.4,
+  },
+  // How many are on the shelf, of how many it holds.
+  count: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
   },
   art: {
     flex: 1,
