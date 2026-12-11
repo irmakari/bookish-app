@@ -24,6 +24,18 @@
         "8081"
       ],
       "port": 8081
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8095",
+        "--directory",
+        "/Users/irmakari/Sites/bookish-web"
+      ],
+      "port": 8095
     }
   ]
 }
