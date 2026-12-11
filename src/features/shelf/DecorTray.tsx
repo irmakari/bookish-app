@@ -12,6 +12,7 @@ import { decorLimit, decorRefusal, type DecorRefusal, MAX_DECOR } from './decorL
 import { addDecor, addPainting, placedDecor, resetShelf, useArrangement } from './shelfStore';
 import { t } from '@/i18n';
 import { tapFeedback } from '@/lib/haptics';
+import { track } from '@/lib/track';
 
 // What the tray says when one more of `kind` will not fit, or null if it will.
 function fullNote(refusal: DecorRefusal | null, kind: DecorKind): string | null {
@@ -68,7 +69,9 @@ export function DecorTray() {
               onPress={() => {
                 tapFeedback();
                 const refusal = addDecor(kind);
-                if (refusal) showToast(fullNote(refusal, kind) ?? '');
+                if (!refusal) return;
+                showToast(fullNote(refusal, kind) ?? '');
+                track('decor_limit', { kind, reason: refusal });
               }}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >

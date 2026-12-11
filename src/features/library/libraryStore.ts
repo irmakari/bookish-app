@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { tellNoRoom } from '@/features/shelf/makeRoom';
+import { track } from '@/lib/track';
 import { addBooksToShelf, loadShelf, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { isReadingMood, type ReadingMood } from '@/data/readingMoods';
@@ -843,7 +844,10 @@ export function importBooks(items: ImportItem[]): number {
   if (!added.length) return 0;
   commit({ ...state, entries, custom });
   const boxed = addBooksToShelf(added.map((book) => book.id));
-  if (boxed) showToast(t().box.importBoxed(boxed));
+  if (boxed) {
+    showToast(t().box.importBoxed(boxed));
+    track('shelf_full', { imported: boxed });
+  }
   write('import', async (userId) => {
     for (let start = 0; start < added.length; start += CHUNK) {
       const books = added.slice(start, start + CHUNK);

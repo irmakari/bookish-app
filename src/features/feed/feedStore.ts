@@ -11,6 +11,7 @@ import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
+import { track } from '@/lib/track';
 import { t } from '@/i18n';
 
 // Everything between the reader and other readers: who they follow, the
@@ -634,7 +635,7 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
       error.code === '42501'
         ? t().postitPage.friendsOnlyError
         : error.message.includes('Too many post-its')
-          ? t().postitPage.tooMany
+          ? (track('postit_limit'), t().postitPage.tooMany)
           : undefined,
   );
 }
