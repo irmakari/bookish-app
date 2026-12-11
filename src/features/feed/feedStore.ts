@@ -639,6 +639,18 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
   );
 }
 
+// Takes a post-it off the book, for both sides: either the one who left it
+// or the one whose book it is on may remove it.
+export function removePostIt(id: string) {
+  if (!state.userId) return;
+  commit({
+    ...state,
+    postits: state.postits.filter((p) => p.id !== id),
+    posts: state.posts.filter((item) => item.id !== id),
+  });
+  write('remove post-it', touched(supabase.from('postits').delete().eq('id', id).select('id')));
+}
+
 // Post-its the reader left on this friend's shelf.
 // --- Blocking -------------------------------------------------------------
 

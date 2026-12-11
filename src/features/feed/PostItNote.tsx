@@ -139,19 +139,22 @@ function settle() {
 
 // Several post-its in a pile, the newest on top, starting from `start`. A
 // tap puts the top one at the bottom and shows the next. `onDark` for a
-// pile shown over a dimmed screen.
+// pile shown over a dimmed screen. With `onRemove`, the note on top can be
+// taken off.
 export function PostItDeck({
   notes,
   start = 0,
   size = BASE,
   ground,
   onDark = false,
+  onRemove,
 }: {
   notes: Note[];
   start?: number;
   size?: number;
   ground?: string;
   onDark?: boolean;
+  onRemove?: (note: Note) => void;
 }) {
   const [first, setFirst] = useState(start);
   // The note just read, drawn over the pile as it is peeled away, then gone.
@@ -206,11 +209,23 @@ export function PostItDeck({
           {t().postitPage.deck((first % count) + 1, count)}
         </Text>
       ) : null}
+      {onRemove ? (
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onRemove(top)} style={styles.remove}>
+          <Text variant="label" color="textMuted" align="center" style={onDark && styles.onDark}>
+            {t().postitPage.remove}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = themed(() => ({
+  remove: {
+    alignSelf: 'center',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
   paper: {
     alignSelf: 'center',
     justifyContent: 'space-between',

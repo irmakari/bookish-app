@@ -2,10 +2,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Button, EmptyState, Screen, showToast, Text, TopBar } from '@/components/ui';
+import { Button, confirm, EmptyState, Screen, showToast, Text, TopBar } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
-import { isFriend, leavePostIt, person, postitColors, postitsLeftFor, useFeedState } from '@/features/feed/feedStore';
+import { isFriend, leavePostIt, person, postitColors, postitsLeftFor, removePostIt, useFeedState } from '@/features/feed/feedStore';
 import { PostItPaper } from '@/features/feed/PostItNote';
 import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback } from '@/lib/haptics';
@@ -52,8 +52,8 @@ export default function PostItScreen() {
     );
   }
 
-  // Changing a post-it takes the old one off first; to someone who is no
-  // longer a friend the new one would be refused and both lost.
+  // A post-it goes only to a friend, and a changed one is checked the same
+  // way, so there is nothing to write here for someone who is not one.
   if (!isFriend(friend.id, social)) {
     return (
       <Screen>
@@ -74,6 +74,16 @@ export default function PostItScreen() {
     leavePostIt({ to: friend.id, bookId: book.id, text: note, color });
     successFeedback();
     showToast(t().postitPage.stuck(friend.name));
+    allowLeave();
+    goBack();
+  };
+
+  const remove = async () => {
+    if (!mine) return;
+    const s = t().postitPage;
+    if (!(await confirm(s.removeTitle, s.removeBody, s.remove))) return;
+    removePostIt(mine.id);
+    showToast(s.removed);
     allowLeave();
     goBack();
   };
@@ -129,6 +139,7 @@ export default function PostItScreen() {
       </Text>
 
       <Button label={mine ? t().postitPage.update : t().postitPage.stick} disabled={!text.trim()} onPress={stick} />
+      {mine ? <Button variant="quiet" label={t().postitPage.remove} onPress={remove} /> : null}
     </Screen>
   );
 }

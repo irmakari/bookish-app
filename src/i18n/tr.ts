@@ -1257,6 +1257,10 @@ export const tr = {
     deck: (at: number, count: number) => `${at} / ${count} · sıradaki için dokun`,
     friendsOnlyError: 'Post-it yalnızca karşılıklı takipleştiğin arkadaşlarının rafındaki kitaplara bırakılabilir.',
     tooMany: 'Bugün yeterince post-it bıraktın. Yarın yine bırakabilirsin.',
+    remove: 'Notu kaldır',
+    removeTitle: 'Post-it kaldırılsın mı?',
+    removeBody: 'Not ikinizden de kalkar; geri getirilemez.',
+    removed: 'Post-it kaldırıldı',
   },
 
   comments: {

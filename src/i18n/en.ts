@@ -1253,6 +1253,10 @@ export const en: Strings = {
     deck: (at, count) => `${at} / ${count} · tap for the next`,
     friendsOnlyError: 'Post-its can only go on books on the shelves of friends you follow each other with.',
     tooMany: 'You’ve left enough post-its for today. You can leave more tomorrow.',
+    remove: 'Remove note',
+    removeTitle: 'Remove this post-it?',
+    removeBody: 'It goes for both of you, and can’t be brought back.',
+    removed: 'Post-it removed',
   },
 
   comments: {

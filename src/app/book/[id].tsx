@@ -38,6 +38,7 @@ import {
   person,
   postitsLeftFor,
   postitsOnBook,
+  removePostIt,
   useFeedState,
   useLockedNotes,
 } from '@/features/feed/feedStore';
@@ -209,6 +210,13 @@ export default function BookScreen() {
   // A tap on one: on a friend's copy, change the note; on the reader's,
   // lift them off the page, starting with the one tapped.
   const tapNote = (index: number) => (owner && isFriend(owner.id, social) ? writePostIt() : setReadingNotes(index));
+  // A friend's post-it on the reader's own copy can be taken off from the pile.
+  const removeNote = async (note: { id: string }) => {
+    const s = t().postitPage;
+    if (!(await confirm(s.removeTitle, s.removeBody, s.remove))) return;
+    removePostIt(note.id);
+    showToast(s.removed);
+  };
   // The reader's own photo of their copy's cover; the book shuts to show it.
   const changeCover = async (camera: boolean) => {
     const photo = await pickCoverPhoto(camera);
@@ -527,7 +535,14 @@ export default function BookScreen() {
         {readingNotes !== null && stuck.length ? (
           <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={styles.notesOverlay}>
             <Pressable accessibilityLabel={t().common.close} style={StyleSheet.absoluteFill} onPress={() => setReadingNotes(null)} />
-            <PostItDeck notes={stuck} start={readingNotes} size={Math.min(280, screen.width - 96)} ground={DIMMED} onDark />
+            <PostItDeck
+              notes={stuck}
+              start={readingNotes}
+              size={Math.min(280, screen.width - 96)}
+              ground={DIMMED}
+              onDark
+              onRemove={removeNote}
+            />
             <Text variant="caption" align="center" style={styles.notesHint}>
               {t().book.tapToClose}
             </Text>
