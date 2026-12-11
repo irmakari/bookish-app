@@ -6,7 +6,7 @@ import { everyFinish } from '@/data/stats';
 import { monthNames } from '@/data/readingLog';
 import { useLibrary } from '@/features/library/libraryStore';
 import { Decor, decorLabel } from '@/features/shelf/decor';
-import { decorKinds } from '@/features/shelf/DecorTray';
+import { decorKinds } from '@/features/shelf/decorKinds';
 import { shelfItems } from '@/features/shelf/layout';
 import { useArrangement } from '@/features/shelf/shelfStore';
 import { useFinishedPaintings } from '@/features/year/finishedPaintings';

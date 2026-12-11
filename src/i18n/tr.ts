@@ -114,6 +114,16 @@ export const tr = {
     nazar: 'Nazar boncuğu',
   },
 
+  decorCategory: {
+    cats: 'Kediler',
+    plants: 'Bitkiler',
+    light: 'Işık',
+    drinks: 'Kahve ve çay',
+    vintage: 'Vintage ve kırtasiye',
+    wall: 'Duvar süsleri',
+    seasonal: 'Mevsimlik',
+  },
+
   confirm: {
     leaveTitle: 'Değişiklikler kaydedilmedi',
     leaveMessage: 'Çıkarsan yaptığın değişiklikler kaybolur.',
@@ -146,6 +156,7 @@ export const tr = {
     decorFullKind: (name: string, max: number) =>
       max === 1 ? `${name} zaten rafında, bir tane yeter` : `${name}: rafında ${max} tane oldu, bu kadarı yeter`,
     decorFullCats: 'İki kedi yeter, üçüncüsü kavga çıkarır',
+    decorFullCategory: (family: string, max: number) => `${family}: rafında en fazla ${max} tane olabilir. Yenisi için birini kaldır`,
     decorFullTotal: (max: number) => `Rafında ${max} süs oldu. Yenisini koymak için birini kaldır`,
     decorFullRoom: 'Rafta yer kalmadı. Bir süsü kaldır ya da bir kitabı koliye indir',
     paintingNoRoom: 'Rafta tabloya yer kalmadı. Bir şeyi kaldır ya da bir kitabı koliye indir',

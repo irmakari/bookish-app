@@ -7,8 +7,9 @@ import { useFinishedPaintings } from '@/features/year/finishedPaintings';
 import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { colors, radii, spacing, themed } from '@/theme';
 
-import { Decor, type DecorKind, decorLabel } from './decor';
-import { decorLimit, decorRefusal, type DecorRefusal, MAX_DECOR } from './decorLimits';
+import { Decor, decorCategoryLabel, decorLabel } from './decor';
+import { type DecorCategory, decorCategory, type DecorKind, decorKinds } from './decorKinds';
+import { categoryLimit, decorLimit, decorRefusal, type DecorRefusal, MAX_DECOR } from './decorLimits';
 import { addDecor, addPainting, placedDecor, resetShelf, useArrangement } from './shelfStore';
 import { t } from '@/i18n';
 import { tapFeedback } from '@/lib/haptics';
@@ -17,31 +18,23 @@ import { track } from '@/lib/track';
 // What the tray says when one more of `kind` will not fit, or null if it will.
 function fullNote(refusal: DecorRefusal | null, kind: DecorKind): string | null {
   if (refusal === 'kind') return t().shelf.decorFullKind(decorLabel[kind], decorLimit[kind]);
-  if (refusal === 'cats') return t().shelf.decorFullCats;
+  if (refusal === 'category') {
+    const category = decorCategory[kind];
+    if (category === 'cats') return t().shelf.decorFullCats;
+    return t().shelf.decorFullCategory(decorCategoryLabel[category], categoryLimit[category]);
+  }
   if (refusal === 'total') return t().shelf.decorFullTotal(MAX_DECOR);
   if (refusal === 'room') return t().shelf.decorFullRoom;
   return null;
 }
 
-export const decorKinds: DecorKind[] = [
-  'plant',
-  'candle',
-  'cat',
-  'tabby',
-  'ginger',
-  'blackcat',
-  'tuxedo',
-  'coffee',
-  'ivy',
-  'globe',
-  'hourglass',
-  'inkwell',
-  'glasses',
-  'snowglobe',
-  'nazar',
-  'mug',
-  'frame',
-];
+// The tray's families, each with its kinds.
+const decorGroups = decorKinds.reduce<{ category: DecorCategory; kinds: DecorKind[] }[]>((groups, kind) => {
+  const last = groups[groups.length - 1];
+  if (last?.category === decorCategory[kind]) last.kinds.push(kind);
+  else groups.push({ category: decorCategory[kind], kinds: [kind] });
+  return groups;
+}, []);
 
 // What the shelf can be dressed with while it is being arranged: the
 // ornaments, the paintings the reader earned, and a way back to the start.
@@ -55,40 +48,52 @@ export function DecorTray() {
   return (
     <View style={styles.tray}>
       <SectionHeader title={t().shelf.addDecor} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.items}>
-        {decorKinds.map((kind) => {
-          const count = placed.filter((each) => each === kind).length;
-          const full = fullNote(decorRefusal(placed, kind), kind);
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.groups}>
+        {decorGroups.map(({ category, kinds }) => {
+          const inFamily = placed.filter((each) => decorCategory[each] === category).length;
           return (
-            // A full one still answers a tap, to say why nothing was added.
-            <Pressable
-              key={kind}
-              accessibilityRole="button"
-              accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
-              accessibilityHint={full ?? undefined}
-              onPress={() => {
-                tapFeedback();
-                const refusal = addDecor(kind);
-                if (!refusal) return;
-                showToast(fullNote(refusal, kind) ?? '');
-                track('decor_limit', { kind, reason: refusal });
-              }}
-              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
-            >
-              <View style={[styles.art, full !== null && styles.full]}>
-                <Decor kind={kind} lit edge={false} />
-              </View>
-              <Text variant="caption" color="textSecondary" style={full !== null && styles.full}>
-                {decorLabel[kind]}
+            <View key={category} style={styles.group}>
+              <Text variant="caption" color="textSecondary">
+                {inFamily ? `${decorCategoryLabel[category]} · ${inFamily}/${categoryLimit[category]}` : decorCategoryLabel[category]}
               </Text>
-              {count ? (
-                <View style={styles.count}>
-                  <Text variant="caption" color="textOnAccent">
-                    {`${count}/${decorLimit[kind]}`}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
+              <View style={styles.groupItems}>
+                {kinds.map((kind) => {
+                  const count = placed.filter((each) => each === kind).length;
+                  const full = fullNote(decorRefusal(placed, kind), kind);
+                  return (
+                    // A full one still answers a tap, to say why nothing was added.
+                    <Pressable
+                      key={kind}
+                      accessibilityRole="button"
+                      accessibilityLabel={t().shelf.addDecorLabel(decorLabel[kind])}
+                      accessibilityHint={full ?? undefined}
+                      onPress={() => {
+                        tapFeedback();
+                        const refusal = addDecor(kind);
+                        if (!refusal) return;
+                        showToast(fullNote(refusal, kind) ?? '');
+                        track('decor_limit', { kind, reason: refusal });
+                      }}
+                      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+                    >
+                      <View style={[styles.art, full !== null && styles.full]}>
+                        <Decor kind={kind} lit edge={false} />
+                      </View>
+                      <Text variant="caption" color="textSecondary" style={full !== null && styles.full}>
+                        {decorLabel[kind]}
+                      </Text>
+                      {count ? (
+                        <View style={styles.count}>
+                          <Text variant="caption" color="textOnAccent">
+                            {`${count}/${decorLimit[kind]}`}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           );
         })}
       </ScrollView>
@@ -151,8 +156,21 @@ const styles = themed(() => ({
     marginBottom: -spacing.sm,
   },
   items: {
+    flexDirection: 'row',
     gap: spacing.sm,
     paddingHorizontal: spacing.screen,
+  },
+  groups: {
+    gap: spacing.lg,
+    paddingHorizontal: spacing.screen,
+  },
+  group: {
+    gap: spacing.xs,
+  },
+  // A family's own row, inside the scroller's padding.
+  groupItems: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   item: {
     width: 96,

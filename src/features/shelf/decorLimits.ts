@@ -1,10 +1,10 @@
-import type { DecorKind } from './decor';
+import { type DecorCategory, decorCategory, type DecorKind } from '@/features/shelf/decorKinds';
 
 // How many of each thing a shelf holds: one of what a home keeps one of,
-// two of what comes in pairs, three candles, since candles stand in groups.
+// two of what comes in pairs.
 export const decorLimit: Record<DecorKind, number> = {
   plant: 2,
-  candle: 3,
+  candle: 2,
   cat: 1,
   tabby: 1,
   ginger: 1,
@@ -22,28 +22,32 @@ export const decorLimit: Record<DecorKind, number> = {
   frame: 2,
 };
 
-const cats: DecorKind[] = ['cat', 'tabby', 'ginger', 'blackcat', 'tuxedo'];
+// And how many of a family, whatever their kinds. Two cats at most, whatever
+// their coats: more and the shelf is a shelter, and each one keeps its own
+// animations running.
+export const categoryLimit: Record<DecorCategory, number> = {
+  cats: 2,
+  plants: 3,
+  light: 2,
+  drinks: 3,
+  vintage: 3,
+  wall: 2,
+  seasonal: 1,
+};
 
-// Two cats at most, whatever their coats: more and the shelf is a shelter,
-// and each one keeps its own animations running.
-export const MAX_CATS = 2;
-
-// The books are what the shelf is for. Paintings are earned, so they are
-// not counted here.
-export const MAX_DECOR = 10;
+// The books are what the shelf is for: three boards leave room for about
+// half a board of decorations. Paintings are earned, so they are not counted.
+export const MAX_DECOR = 6;
 
 // 'room' is said by the shelf, not here: the three boards are full.
-export type DecorRefusal = 'kind' | 'cats' | 'total' | 'room';
-
-export function isCat(kind: DecorKind): boolean {
-  return cats.includes(kind);
-}
+export type DecorRefusal = 'kind' | 'category' | 'total' | 'room';
 
 // Why one more of `kind` cannot go on a shelf already holding `placed`, or
 // null when it can. What is already there stays; only adding is held back.
 export function decorRefusal(placed: DecorKind[], kind: DecorKind): DecorRefusal | null {
   if (placed.filter((each) => each === kind).length >= decorLimit[kind]) return 'kind';
-  if (isCat(kind) && placed.filter(isCat).length >= MAX_CATS) return 'cats';
+  const category = decorCategory[kind];
+  if (placed.filter((each) => decorCategory[each] === category).length >= categoryLimit[category]) return 'category';
   if (placed.length >= MAX_DECOR) return 'total';
   return null;
 }

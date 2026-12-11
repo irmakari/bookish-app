@@ -6,26 +6,11 @@ import { colors } from '@/theme';
 import { CAT_WIDTH, ShelfCat, ShelfTabby, TABBY_WIDTH } from './ShelfCat';
 import { localized } from '@/i18n';
 
+import type { DecorCategory, DecorKind } from './decorKinds';
+
 // The things people keep between their books. Drawn flat and warm, so they
 // sit with the spines instead of competing with them.
-export type DecorKind =
-  | 'plant'
-  | 'globe'
-  | 'candle'
-  | 'cat'
-  | 'tabby'
-  | 'ginger'
-  | 'blackcat'
-  | 'tuxedo'
-  | 'mug'
-  | 'frame'
-  | 'coffee'
-  | 'hourglass'
-  | 'inkwell'
-  | 'glasses'
-  | 'snowglobe'
-  | 'ivy'
-  | 'nazar';
+export type { DecorCategory, DecorKind } from './decorKinds';
 
 export const decorWidth: Record<DecorKind, number> = {
   plant: 58,
@@ -62,6 +47,8 @@ const decorHeight: Record<Exclude<DecorKind, 'cat' | 'tabby' | 'ginger' | 'black
 };
 
 export const decorLabel: Record<DecorKind, string> = localized((strings) => strings.decor);
+
+export const decorCategoryLabel: Record<DecorCategory, string> = localized((strings) => strings.decorCategory);
 
 // Whether a thing hangs from the board above instead of standing on the shelf.
 export function hangs(kind: DecorKind): boolean {

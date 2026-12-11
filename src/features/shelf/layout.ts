@@ -3,7 +3,8 @@ import type { Painting } from '@/data/paintings';
 import { paintingById } from '@/data/specialPaintings';
 
 import type { Footing } from './boards';
-import { decorWidth, type DecorKind } from './decor';
+import { decorWidth } from './decor';
+import { type DecorKind, isDecorKind } from './decorKinds';
 
 export { place, type Placement } from './boards';
 
@@ -51,7 +52,7 @@ export function shelfItems(arrangement: ShelfEntry[]): ShelfItem[] {
       const book = bookById(entry);
       if (book && !book.hobby) item = { kind: 'book', book, index, shelf };
     } else if ('decor' in entry) {
-      item = { kind: 'decor', decor: entry.decor, index, shelf };
+      if (isDecorKind(entry.decor)) item = { kind: 'decor', decor: entry.decor, index, shelf };
     } else if ('painting' in entry) {
       const painting = paintingById(entry.painting);
       if (painting) item = { kind: 'painting', painting, above: !!entry.above, index, shelf };

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { BOARD_INNER, booksOnBoards, fitIn, swapIn, type Trimmed, trimToBoards, withoutBook } from './boards';
-import type { DecorKind } from './decor';
+import { type DecorKind, isDecorKind } from './decorKinds';
 import { decorRefusal, type DecorRefusal } from './decorLimits';
 import { footings, type ShelfEntry } from './layout';
 import { supabase } from '@/lib/supabase';
@@ -125,7 +125,7 @@ function putOnShelf(entry: ShelfEntry, { arrive = true } = {}): boolean {
 
 // The decorations standing on the shelf, one for each.
 export function placedDecor(entries: ShelfEntry[]): DecorKind[] {
-  return entries.flatMap((entry) => (typeof entry === 'object' && 'decor' in entry ? [entry.decor] : []));
+  return entries.flatMap((entry) => (typeof entry === 'object' && 'decor' in entry && isDecorKind(entry.decor) ? [entry.decor] : []));
 }
 
 // Puts one more on the shelf, unless the shelf already holds as many as it

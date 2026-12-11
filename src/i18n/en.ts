@@ -117,6 +117,16 @@ export const en: Strings = {
     nazar: 'Evil eye bead',
   },
 
+  decorCategory: {
+    cats: 'Cats',
+    plants: 'Plants',
+    light: 'Light',
+    drinks: 'Coffee and tea',
+    vintage: 'Vintage and stationery',
+    wall: 'On the wall',
+    seasonal: 'Seasonal',
+  },
+
   confirm: {
     leaveTitle: 'Unsaved changes',
     leaveMessage: 'If you leave now, your changes will be lost.',
@@ -150,6 +160,7 @@ export const en: Strings = {
     decorFullKind: (name, max) =>
       max === 1 ? `${name} is already on your shelf, and one is enough` : `${name}: ${max} on your shelf is enough`,
     decorFullCats: 'Two cats are plenty. A third would start a fight',
+    decorFullCategory: (family, max) => `${family}: ${max} on your shelf at most. Take one off to add another`,
     decorFullTotal: (max) => `Your shelf holds ${max} decorations. Take one off to add another`,
     decorFullRoom: 'There’s no room left on your shelf. Take a decoration off or move a book into the box',
     paintingNoRoom: 'There’s no room for a painting. Take something off or move a book into the box',

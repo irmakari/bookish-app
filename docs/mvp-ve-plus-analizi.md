@@ -11,7 +11,7 @@ Kaynak: "Bookish — MVP ve Monetizasyon Ürün Kararları" dokümanı. Her madd
 2. **Kulüplerde kişi başı limit ve arşiv yok.** _(Limit eklendi, arşivsiz: en fazla 2 kurma, 5 katılma; `docs/taslak/kulup_limiti.sql`, 2026-12-11.)_ Kulübün kendi kapasitesi (5/10/20/30) ve açık/davetli türü var. Ama bir kişinin kaç kulüp kurup kaçına katılabileceği hiç kontrol edilmiyor ve kulübün "aktif/arşiv" durumu yok.
 3. **Post-it limiti dokümandan gevşek ve atlatılabilir.** _(Atlatma ve düzenlemede kayıp düzeltildi: `docs/taslak/postit_kotasi.sql`, 2026-12-11. Limit günde 10, aynı arkadaşa 3: `docs/taslak/postit_limiti.sql`.)_ Bugün günde 30. Sayım silinmemiş satırlar üzerinden yapıldığı için alıcı notu silince kota geri açılıyor. Not düzenleme "önce sil, sonra ekle" diye çalıştığı için limite takılan bir düzenlemede eski not kayboluyor.
 4. **Monetizasyon için hiçbir altyapı yok, ölçüm altyapısı da yok.** Plan, yetki, satın alma tablosu yok, analitik SDK'sı yok. Kullanıcı aktivitesinde yalnızca "son görülme" var. Bu yüzden D1/D7/D30 retention geriye dönük hesaplanamıyor. Retention verisi toplanmaya ne kadar erken başlarsa o kadar iyi.
-5. **Dekorasyonlarda kategori ve sahiplik kavramı yok.** 17 tür var ve hepsi herkese açık. Limitler tür bazında (bugün commit `396f9cf` ile yayında: türüne göre 1–3, en fazla 2 kedi, toplam 10). Dokümandaki 10 kategorinin 3'ü için hiç obje yok. "Mobilya" bir raf satırına fiziksel olarak sığmıyor.
+5. **Dekorasyonlarda kategori ve sahiplik kavramı yok.** *(Güncelleme: kategoriler eklendi. Tür limitleri duruyor, üstüne kategori limiti geldi: kediler 2, bitkiler 3, ışık 2, kahve-çay 3, vintage ve kırtasiye 3, duvar 2, mevsimlik 1. Toplam 10'dan 6'ya, mum 3'ten 2'ye indi. Tepsi kategorilere göre gruplu. Bilinmeyen dekor türü artık çizilmeden atlanıyor; [decorKinds.ts](../src/features/shelf/decorKinds.ts).)* 17 tür var ve hepsi herkese açık. Limitler tür bazında (bugün commit `396f9cf` ile yayında: türüne göre 1–3, en fazla 2 kedi, toplam 10). Dokümandaki 10 kategorinin 3'ü için hiç obje yok. "Mobilya" bir raf satırına fiziksel olarak sığmıyor.
 
 ---
 
@@ -291,7 +291,7 @@ src/lib/limits.ts → useLimit('shelves')   ← arayüz "3/3 raf" gösterir, dü
 ## 8. Karar bekleyen sorular
 
 1. ~~"Raf" ne demek?~~ Karar verildi: 3 tahta + koli; 3'ten fazla tahtası olanlarda taşanlar koliye iner (1.1.1).
-2. **Dekor limitleri:** Dokümandaki kategori tablosuna mı geçilsin, yoksa bugünkü tür bazlı limitler korunup üstüne kategori limiti mi eklensin? 3 tahtaya göre toplam 10 düşürülsün mü (öneri: ~6 ya da tahta başına 2–3)? Mum 3'ten 2'ye inmeli mi?
+2. ~~**Dekor limitleri:**~~ Karar verildi: tür limitleri + kategori limitleri, toplam 6, mum 2 (bulgu 5).
 3. **Aktif kulüp tanımı:** Arşivlemeyi yalnızca kulüp sahibi mi yapar? Kurulan kulüpler katılım limitine de sayılır mı?
 4. **Post-it:** Düzenleme kotadan yesin mi? (Öneri: hayır.)
 5. **Ölçüm:** Kendi `events` tablomuz mu, yoksa bir SDK mı? (Öneri: kendi tablomuz.)
