@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
+import { BOARD_INNER, booksOnBoards, fitIn, swapIn, type Trimmed, trimToBoards, withoutBook } from './boards';
 import type { DecorKind } from './decor';
 import { decorRefusal, type DecorRefusal } from './decorLimits';
-import { roomFor, type ShelfEntry } from './layout';
+import { footings, type ShelfEntry } from './layout';
 import { supabase } from '@/lib/supabase';
 
 // A new reader's shelf: empty but for a plant and the reading candle.
@@ -15,11 +16,15 @@ let arrangement: ShelfEntry[] = starterArrangement;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const cacheKey = (id: string) => `bookish.shelf.${id}`;
 
-function save(next: ShelfEntry[]) {
+// Every change is kept to the three boards: what falls past the last one
+// goes into the box (see boards.ts). Says what went.
+function save(wanted: ShelfEntry[]): Trimmed {
+  const trimmed = trimToBoards(wanted, footings, BOARD_INNER);
+  const next = trimmed.entries;
   arrangement = next;
   listeners.forEach((listener) => listener());
   const owner = userId;
-  if (!owner) return;
+  if (!owner) return trimmed;
   try {
     localStorage.setItem(cacheKey(owner), JSON.stringify(next));
   } catch {
@@ -35,7 +40,10 @@ function save(next: ShelfEntry[]) {
         if (error) console.warn('Shelf not saved', error.message);
       });
   }, 600);
+  return trimmed;
 }
+
+const nothingMoved: Trimmed = { entries: [], boxed: [], dropped: 0 };
 
 // Swaps in the signed-in reader's arrangement: the phone's copy at once,
 // then the account's.
@@ -78,21 +86,15 @@ export function useArrangement(): ShelfEntry[] {
 }
 
 // Writes down a new arrangement, after the reader has moved something.
-export function arrangeShelf(next: ShelfEntry[]) {
-  save(next);
+// Says what a move pushed past the last board into the box.
+export function arrangeShelf(next: ShelfEntry[]): Trimmed {
+  return save(next);
 }
 
-// How wide the shelves are drawn, for finding room for something new. The
-// tab and the exhibition can both have a shelf open; the narrower one
-// decides, so what fits there fits on both.
-const shelfWidths = new Map<symbol, number>();
-
-export function reportShelfWidth(inner: number) {
-  const key = Symbol('shelf');
-  shelfWidths.set(key, inner);
-  return () => {
-    shelfWidths.delete(key);
-  };
+// The books standing on the boards of an arrangement. Everything else of
+// the library is in the box.
+export function booksOnShelf(entries: ShelfEntry[]): Set<string> {
+  return booksOnBoards(footings(entries), BOARD_INNER);
 }
 
 // The place of what was just put on the shelf from the tray, for a moment,
@@ -104,17 +106,21 @@ export function arrivalIndex(): number | null {
   return arrival;
 }
 
-// Onto the lowest shelf with room for it, rather than always last, where it
-// could open a shelf of its own out of sight below the case.
-function putOnShelf(entry: ShelfEntry) {
-  const inner = shelfWidths.size ? Math.min(...shelfWidths.values()) : 0;
-  const at = inner > 0 ? roomFor(arrangement, entry, inner) : arrangement.length;
-  clearTimeout(arrivalTimer);
-  arrival = at;
-  arrivalTimer = setTimeout(() => {
-    arrival = null;
-  }, 1500);
-  save([...arrangement.slice(0, at), entry, ...arrangement.slice(at)]);
+// Onto the lowest board with room for it, without moving anything already
+// there. False when the three boards are full.
+function putOnShelf(entry: ShelfEntry, { arrive = true } = {}): boolean {
+  const next = fitIn(arrangement, entry, footings, BOARD_INNER);
+  if (!next) return false;
+  if (arrive) {
+    const at = next.findIndex((each, index) => each !== arrangement[index]);
+    clearTimeout(arrivalTimer);
+    arrival = at < 0 ? next.length - 1 : at;
+    arrivalTimer = setTimeout(() => {
+      arrival = null;
+    }, 1500);
+  }
+  save(next);
+  return true;
 }
 
 // The decorations standing on the shelf, one for each.
@@ -127,13 +133,12 @@ export function placedDecor(entries: ShelfEntry[]): DecorKind[] {
 export function addDecor(decor: DecorKind): DecorRefusal | null {
   const refusal = decorRefusal(placedDecor(arrangement), decor);
   if (refusal) return refusal;
-  putOnShelf({ decor });
-  return null;
+  return putOnShelf({ decor }) ? null : 'room';
 }
 
-// Stands a finished painting on the shelf.
-export function addPainting(id: string) {
-  putOnShelf({ painting: id });
+// Stands a finished painting on the shelf. False when there is no room.
+export function addPainting(id: string): boolean {
+  return putOnShelf({ painting: id });
 }
 
 export function removeEntry(index: number) {
@@ -155,40 +160,59 @@ export function useHasBook(id: string): boolean {
 
 // Shelf placement only. Use the library's setStatus/removeFromLibrary, which
 // keep the reader's state and the shelf in step.
-export function toggleBookEntry(id: string) {
-  if (hasBook(id)) {
-    save(
-      arrangement
-        .filter((entry) => entry !== id)
-        .map((entry) =>
-          typeof entry === 'object' && 'stack' in entry ? { stack: entry.stack.filter((b) => b !== id) } : entry,
-        )
-        .filter((entry) => !(typeof entry === 'object' && 'stack' in entry && entry.stack.length === 0)),
-    );
-  } else save([...withoutTrailingBreaks(arrangement), id]);
+
+// Puts a book on the shelf where there is room. False when the boards are
+// full: the book then waits in the box.
+export function shelveBook(id: string): boolean {
+  if (hasBook(id)) return true;
+  return putOnShelf(id, { arrive: false });
 }
 
-// Many books at once, after an import: saved as one change.
-export function addBooksToShelf(ids: string[]) {
-  const fresh = ids.filter((id) => !hasBook(id));
-  if (fresh.length) save([...withoutTrailingBreaks(arrangement), ...fresh]);
+// Takes a book off the shelf, into the box (or out of the library, as the
+// caller has it).
+export function unshelveBook(id: string) {
+  if (hasBook(id)) save(withoutBook(arrangement, id));
 }
 
-// A new book goes next to the last thing on the shelves. Taking books off
-// leaves behind the breaks that started their shelves; one at the end
-// would start a shelf of its own for the next book, under a half empty one.
-function withoutTrailingBreaks(entries: ShelfEntry[]): ShelfEntry[] {
-  let end = entries.length;
-  while (end > 0) {
-    const entry = entries[end - 1];
-    if (typeof entry === 'object' && 'break' in entry) end -= 1;
-    else break;
+// Many books at once, after an import: saved as one change. Says how many
+// went into the box for want of room.
+export function addBooksToShelf(ids: string[]): number {
+  let next = arrangement;
+  let boxed = 0;
+  for (const id of ids) {
+    if (next.some((entry) => entry === id || (typeof entry === 'object' && 'stack' in entry && entry.stack.includes(id)))) continue;
+    const fitted = fitIn(next, id, footings, BOARD_INNER);
+    if (fitted) next = fitted;
+    else boxed += 1;
   }
-  return end === entries.length ? entries : entries.slice(0, end);
+  if (next !== arrangement) save(next);
+  return boxed;
+}
+
+// Books off the shelf, into the box.
+export function boxBooks(ids: string[]) {
+  const next = ids.reduce(withoutBook, arrangement);
+  if (next !== arrangement) save(next);
+}
+
+// A book from the box onto the shelf, where there is room.
+export function unboxBook(id: string): boolean {
+  return putOnShelf(id);
+}
+
+// A book from the box onto the shelf in the place of one there, which goes
+// into the box. Says what went into the box: that one, and whatever a
+// thicker book pushed past the last board.
+export function swapBooks(outId: string, inId: string): Trimmed {
+  if (!hasBook(outId) || hasBook(inId)) return nothingMoved;
+  const swapped = swapIn(arrangement, outId, inId, footings, BOARD_INNER);
+  save(swapped.entries);
+  return swapped;
 }
 
 // Back to how the shelf was first set out: every book in the order it was
 // added, the plant and the candle first.
+// Only as many books as the three boards hold; the rest wait in the box.
 export function resetShelf(bookIds: string[]) {
   save([...starterArrangement, ...bookIds]);
 }

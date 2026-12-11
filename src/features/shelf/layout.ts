@@ -2,7 +2,10 @@ import { type Book, type BookFormat, bookById } from '@/data/books';
 import type { Painting } from '@/data/paintings';
 import { paintingById } from '@/data/specialPaintings';
 
+import type { Footing } from './boards';
 import { decorWidth, type DecorKind } from './decor';
+
+export { place, type Placement } from './boards';
 
 // What stands on the shelves, in order: books, short stacks of books lying
 // flat, the things people keep between them, and the small framed paintings
@@ -138,84 +141,15 @@ export function itemGap(item: ShelfItem): number {
   return BOOK_GAP + (item.kind === 'book' ? 0 : 6);
 }
 
-// `lifts` is 1 for a thing standing on top of the one before it.
-export type Placement = { xs: number[]; rows: number[]; lifts: number[]; count: number };
-
-// Fills shelves left to right. Each thing stands on the shelf the reader put
-// it on, so a shelf can be left half empty; what does not fit there moves to
-// the front of the next one. Leftover room stays at the end of a shelf, as
-// it does on a real one. The small paintings can go two high: `pairs` is 1
-// for a painting and 2 for one put on top of the painting before it, where
-// it takes no room of its own. Works from widths alone, so a drag can refill
-// the shelves on the UI thread as the book moves.
-export function place(
-  widths: number[],
-  gaps: number[],
-  shelves: number[],
-  pairs: number[],
-  width: number,
-): Placement {
-  'worklet';
-  const xs: number[] = [];
-  const rows: number[] = [];
-  const lifts: number[] = [];
-  let row = 0;
-  let used = 0;
-  for (let i = 0; i < widths.length; i++) {
-    if (shelves[i] > row) {
-      row = shelves[i];
-      used = 0;
-    }
-    if (i > 0 && pairs[i] === 2 && pairs[i - 1] >= 1 && rows[i - 1] === row && lifts[i - 1] === 0) {
-      xs.push(xs[i - 1]);
-      rows.push(row);
-      lifts.push(1);
-      continue;
-    }
-    lifts.push(0);
-    const gap = used > 0 ? gaps[i] : 0;
-    if (used > 0 && used + gap + widths[i] > width) {
-      row += 1;
-      xs.push(0);
-    } else {
-      xs.push(used + gap);
-    }
-    rows.push(row);
-    used = xs[i] + widths[i];
-  }
-  return { xs, rows, lifts, count: row + 1 };
-}
-
-// Where a new thing goes on shelves `inner` wide: at the end of the lowest
-// shelf with room for it, the one nearest the tray it was picked from, and
-// without moving anything already there. Past the end, which opens a shelf
-// of its own below, only when no shelf has room. Gives the place in
-// `entries` to put it at.
-export function roomFor(entries: ShelfEntry[], added: ShelfEntry, inner: number): number {
-  const laid = (list: ShelfEntry[]) => {
-    const items = shelfItems(list);
-    return {
-      items,
-      placed: place(
-        items.map(itemWidth),
-        items.map(itemGap),
-        items.map((item) => item.shelf),
-        items.map(itemPairs),
-        inner,
-      ),
-    };
-  };
-  const before = laid(entries);
-  for (let row = before.placed.count - 1; row >= 0; row--) {
-    const last = before.placed.rows.lastIndexOf(row);
-    if (last < 0) continue;
-    const at = before.items[last].index + 1;
-    const after = laid([...entries.slice(0, at), added, ...entries.slice(at)]);
-    const fresh = after.items.findIndex((item) => item.index === at);
-    if (fresh < 0 || after.placed.count !== before.placed.count || after.placed.rows[fresh] !== row) continue;
-    // Everything else stays on the shelf it was on.
-    const kept = after.placed.rows.filter((_, position) => position !== fresh);
-    if (kept.every((shelfRow, position) => shelfRow === before.placed.rows[position])) return at;
-  }
-  return entries.length;
+// One footing per thing that can be shown, for working out what fits on the
+// boards (see boards.ts).
+export function footings(entries: ShelfEntry[]): Footing[] {
+  return shelfItems(entries).map((item) => ({
+    index: item.index,
+    width: itemWidth(item),
+    gap: itemGap(item),
+    shelf: item.shelf,
+    pair: itemPairs(item),
+    books: item.kind === 'book' ? [item.book.id] : item.kind === 'stack' ? item.books.map((book) => book.id) : [],
+  }));
 }

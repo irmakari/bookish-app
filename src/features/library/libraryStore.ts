@@ -3,7 +3,8 @@ import { AppState } from 'react-native';
 
 import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
-import { addBooksToShelf, loadShelf, hasBook, toggleBookEntry } from '@/features/shelf/shelfStore';
+import { tellNoRoom } from '@/features/shelf/makeRoom';
+import { addBooksToShelf, loadShelf, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { isReadingMood, type ReadingMood } from '@/data/readingMoods';
 import { everyRow } from '@/lib/everyRow';
@@ -446,8 +447,10 @@ export function setStatus(id: string, status: Entry['status'], options: { finish
   const custom = baseBook(id) || state.custom[id] ? state.custom : { ...state.custom, [id]: book };
   commit({ ...state, custom, entries: { ...state.entries, [id]: next } });
   saveEntry(id);
-  // A puzzle book stands on the hobby shelf, not in the bookcase.
-  if (!hasBook(id) && !next.hobby) toggleBookEntry(id);
+  // A new book goes on the shelf, or into the box under it when the three
+  // boards are full. A book already in the library stays where it is, on
+  // the shelf or in the box. A puzzle book stands on the hobby shelf.
+  if (!existing && !next.hobby && !shelveBook(id)) void tellNoRoom(id, book.title);
 }
 
 export function removeFromLibrary(id: string) {
@@ -457,7 +460,7 @@ export function removeFromLibrary(id: string) {
   // The days read stay: they are the reader's, whatever is on the shelf
   // now, so the candle, the calendar, the paintings and the stats keep them.
   commit({ ...state, entries });
-  if (hasBook(id)) toggleBookEntry(id);
+  unshelveBook(id);
   // Notes, quotes and the journal for this book go with it, and so do the
   // pictures: the journal's photos and the reader's own cover, which is in
   // a public bucket.
@@ -543,7 +546,7 @@ export function setHobby(id: string, details: PuzzleDetails) {
     };
   });
   // Off the bookcase: the hobby shelf under it shows puzzle books.
-  if (hasBook(id)) toggleBookEntry(id);
+  unshelveBook(id);
 }
 
 // Takes a puzzle book back to the reading shelf. Its puzzle count meant
@@ -557,7 +560,7 @@ export function unsetHobby(id: string) {
     page: entry.status === 'read' && book ? book.pages : 0,
     touchedAt: todayIso(),
   }));
-  if (!hasBook(id)) toggleBookEntry(id);
+  if (book && !shelveBook(id)) void tellNoRoom(id, book.title);
 }
 
 export function touch(id: string) {
@@ -839,7 +842,8 @@ export function importBooks(items: ImportItem[]): number {
   }
   if (!added.length) return 0;
   commit({ ...state, entries, custom });
-  addBooksToShelf(added.map((book) => book.id));
+  const boxed = addBooksToShelf(added.map((book) => book.id));
+  if (boxed) showToast(t().box.importBoxed(boxed));
   write('import', async (userId) => {
     for (let start = 0; start < added.length; start += CHUNK) {
       const books = added.slice(start, start + CHUNK);

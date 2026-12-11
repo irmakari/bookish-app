@@ -19,6 +19,8 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -32,6 +34,7 @@ import { PaintingCanvas } from '@/features/year/MonthPainting';
 import { slideFeedback, tapFeedback } from '@/lib/haptics';
 import { colors, radii, shade, themed } from '@/theme';
 
+import { BOARDS, boardInner } from './boards';
 import { BookSpine } from './BookSpine';
 import { Decor, hangs } from './decor';
 import { FairyLights } from './FairyLights';
@@ -50,7 +53,7 @@ import {
   spineHeight,
   STACK_WIDTH,
 } from './layout';
-import { arrivalIndex, reportShelfWidth } from './shelfStore';
+import { arrivalIndex } from './shelfStore';
 import { t } from '@/i18n';
 
 const SHELF_HEIGHT = 138;
@@ -70,8 +73,8 @@ const ROW = STAND + BOARD;
 // How far up a painting stands when it is on top of another: a painting's
 // height and a little air.
 const RISE = 61;
-// Empty shelves kept ready under the last, for a drag that needs one more.
-const SPARE = 2;
+// The case is always three boards tall, empty ones too.
+const CASE_HEIGHT = CROWN + FOOT + BOARDS * ROW;
 
 // Books stepping aside for the one in hand, and that one settling into place.
 const SHIFT = { mass: 0.5, damping: 16, stiffness: 240 };
@@ -89,8 +92,9 @@ type Order = { ids: string[]; widths: number[]; gaps: number[]; shelves: number[
 // shelf, and for a painting whether on top of the painting before it.
 type Slot = { to: number; shelf: number; lift: number };
 // A drag in progress: the shelves without the thing in hand, and what is in
-// hand. Everything stays on the shelf it was on when the drag began, and
-// `spare` is the empty shelf opened under the last for the drag.
+// hand. Everything stays on the shelf it was on when the drag began.
+// `spare` is the lowest shelf it may go to: the last board, or for a book
+// the box under the case (shelf BOARDS).
 type Plan = Order & {
   id: string;
   from: Slot;
@@ -101,6 +105,7 @@ type Plan = Order & {
   rows: number[];
   lifts: number[];
   spare: number;
+  boxable: boolean;
 };
 
 // What the shelf and the things on it share while one is being moved. It all
@@ -108,7 +113,6 @@ type Plan = Order & {
 type Shelf = {
   places: SharedValue<Record<string, Place>>;
   order: SharedValue<Order>;
-  rows: SharedValue<number>;
   plan: SharedValue<Plan | null>;
   slot: SharedValue<Slot>;
 };
@@ -132,8 +136,9 @@ function inserted(plan: Plan, slot: Slot): Order {
 // The place among the others that would stand the thing in hand nearest to
 // where it is being held. Between two things it can go on either one's
 // shelf, or on an empty shelf between them, and after the last it can start
-// the spare shelf. Putting it after a neighbour never moves that neighbour,
-// so each landing spot is known without refilling the shelves.
+// an empty board, or for a book go into the box under the case. Putting it
+// after a neighbour never moves that neighbour, so each landing spot is
+// known without refilling the shelves.
 function nearestSlot(plan: Plan, x: number, y: number): Slot {
   'worklet';
   const count = plan.ids.length;
@@ -153,6 +158,8 @@ function nearestSlot(plan: Plan, x: number, y: number): Slot {
           landX = 0;
           landRow += 1;
         }
+        // No room at the end of the last board: it does not drop off it.
+        if (landRow >= BOARDS) continue;
         // A painting held over another, with nothing on it yet, can go on top.
         if (plan.pair === 1 && plan.pairs[k - 1] >= 1 && plan.lifts[k - 1] === 0) {
           const over = Math.abs(plan.xs[k - 1] - x) + Math.abs(shelf * ROW - RISE - y) * 3;
@@ -162,7 +169,8 @@ function nearestSlot(plan: Plan, x: number, y: number): Slot {
           }
         }
       }
-      const score = Math.abs(landX - x) + Math.abs(landRow * ROW - y) * 3;
+      // The box takes a book wherever along the case it is let go.
+      const score = (landRow >= BOARDS ? 0 : Math.abs(landX - x)) + Math.abs(landRow * ROW - y) * 3;
       if (score < bestScore) {
         bestScore = score;
         best = { to: k, shelf, lift: 0 };
@@ -188,11 +196,12 @@ function arrange(shelf: Shelf, plan: Plan, slot: Slot) {
   const order = inserted(plan, slot);
   const placed = place(order.widths, order.gaps, order.shelves, order.pairs, order.inner);
   stand(shelf, order, placed);
-  shelf.rows.set(withTiming(Math.max(placed.count, plan.spare + 1), { duration: 220 }));
 }
 
 // Leaves the thing in hand at `slot` for good. Everything now belongs to the
-// shelf it ended up on, and a shelf left empty closes up. Returns those
+// shelf it ended up on, and a shelf left empty closes up. Whatever a move
+// pushed past the last board goes into the box once it is written down.
+// Returns those
 // shelves, and which paintings stand on another, in order, to be written
 // down.
 function settle(shelf: Shelf, plan: Plan, slot: Slot): { shelves: number[]; lifts: number[] } {
@@ -211,7 +220,6 @@ function settle(shelf: Shelf, plan: Plan, slot: Slot): { shelves: number[]; lift
   const placed = place(kept.widths, kept.gaps, kept.shelves, kept.pairs, kept.inner);
   stand(shelf, kept, placed);
   shelf.order.set(kept);
-  shelf.rows.set(withTiming(placed.count, { duration: 220 }));
   return { shelves, lifts: placed.lifts };
 }
 
@@ -234,6 +242,8 @@ type BookcaseProps = {
   editing?: boolean;
   onArrange?: (entries: ShelfEntry[]) => void;
   onRemove?: (index: number) => void;
+  // A book (or a stack's books) let go over the box under the case.
+  onBox?: (bookIds: string[]) => void;
   // The page's scroll view: it waits while a hold might turn into a drag.
   scrollRef?: RefObject<unknown>;
   // On the reader's own shelf, candles are the reading candle.
@@ -283,17 +293,24 @@ function Shelves({
   editing = false,
   onArrange,
   onRemove,
+  onBox,
   scrollRef,
   candle,
   width,
 }: BookcaseProps & { width: number }) {
-  const inner = width - FRAME * 2 - INSET * 2;
+  // As wide as on a 375 point phone, whatever this one is (see boards.ts).
+  const inner = boardInner(width - FRAME * 2 - INSET * 2);
   // The reader's own shelf can always be rearranged by holding a book;
   // edit mode adds removing decorations.
   const movable = !borrowed && !!onArrange;
   const matches = (book: Book) => !filter || book.status === filter;
 
-  const items = shelfItems(entries);
+  // Only what stands on the three boards. More can be in an arrangement
+  // saved before there were three, or by an older app; it is in the box,
+  // and goes from the arrangement with its next change.
+  const all = shelfItems(entries);
+  const allPlaced = place(all.map(itemWidth), all.map(itemGap), all.map((item) => item.shelf), all.map(itemPairs), inner);
+  const items = all.filter((_, position) => allPlaced.rows[position] < BOARDS);
   const { ids, move } = useStableIds(items);
   const widths = items.map(itemWidth);
   const gaps = items.map(itemGap);
@@ -303,10 +320,9 @@ function Shelves({
 
   const places = useSharedValue<Record<string, Place>>({});
   const order = useSharedValue<Order>({ ids: [], widths: [], gaps: [], shelves: [], pairs: [], inner: 0 });
-  const rows = useSharedValue(placed.count);
   const plan = useSharedValue<Plan | null>(null);
   const slot = useSharedValue<Slot>({ to: 0, shelf: 0, lift: 0 });
-  const shelf = useMemo<Shelf>(() => ({ places, order, rows, plan, slot }), [places, order, rows, plan, slot]);
+  const shelf = useMemo<Shelf>(() => ({ places, order, plan, slot }), [places, order, plan, slot]);
 
   // Hands the arrangement to the UI thread whenever it changes. After a drag
   // this repeats what the drag already left there, so nothing moves twice.
@@ -324,13 +340,10 @@ function Shelves({
     });
     order.set({ ids: now.ids, widths: now.widths, gaps: now.gaps, shelves: now.shelves, pairs: now.pairs, inner: now.inner });
     places.set(next);
-    rows.set(withTiming(now.placed.count, { duration: 220 }));
-  }, [signature, order, places, rows]);
+  }, [signature, order, places]);
 
-  // The tray puts new things where there is room on these shelves, and the
-  // page scrolls to show one that landed out of sight (a shelf of its own,
-  // below the screen's edge).
-  useEffect(() => (movable ? reportShelfWidth(inner) : undefined), [movable, inner]);
+  // The page scrolls to show something the tray just put on a board out of
+  // sight, below the screen's edge.
   const arrived = arrivalIndex();
   const arrivedAt = arrived === null ? -1 : items.findIndex((item) => item.index === arrived);
   const arrivedRow = arrivedAt < 0 ? -1 : placed.rows[arrivedAt];
@@ -365,14 +378,24 @@ function Shelves({
     [move, onArrange],
   );
 
-  const tall = useAnimatedStyle(() => ({ height: CROWN + FOOT + rows.value * ROW }));
+  // A book or a stack let go over the box: its books leave the shelf.
+  const box = useCallback(
+    (id: string) => {
+      const now = latest.current;
+      const item = now.items[now.ids.indexOf(id)];
+      if (!item) return;
+      if (item.kind === 'book') onBox?.([item.book.id]);
+      else if (item.kind === 'stack') onBox?.(item.books.map((book) => book.id));
+    },
+    [onBox],
+  );
 
   return (
-    <Animated.View ref={caseRef} style={[styles.case, tall]}>
+    <View ref={caseRef} style={styles.case}>
       <View style={[styles.frame, StyleSheet.absoluteFill]}>
         <Upright side="left" />
         <Upright side="right" />
-        {Array.from({ length: placed.count + SPARE }, (_, index) => (
+        {Array.from({ length: BOARDS }, (_, index) => (
           <View key={index}>
             <View style={styles.back}>
               <Back width={width - FRAME * 2} lit={lit} />
@@ -382,7 +405,6 @@ function Shelves({
           </View>
         ))}
         <Rail width={width} place="crown" />
-        {/* The foot of the case, over the spare shelves waiting below it. */}
         <Rail width={width} place="foot" />
         {/* A dashed line round the case says it can be rearranged. */}
         {editing ? <View style={styles.frameEditing} pointerEvents="none" /> : null}
@@ -420,6 +442,8 @@ function Shelves({
               hung={hung}
               editing={editing}
               onDrop={drop}
+              onBox={box}
+              boxable={!!onBox && (item.kind === 'book' || item.kind === 'stack')}
               scrollRef={scrollRef}
               removable={editing && (item.kind === 'decor' || item.kind === 'painting')}
               arriving={item.index === arrived}
@@ -452,7 +476,7 @@ function Shelves({
           );
         })}
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -603,6 +627,9 @@ type DraggableProps = {
   scrollRef?: RefObject<unknown>;
   children: ReactNode;
   onDrop: (id: string, to: number, shelves: number[], lifts: number[]) => void;
+  // A book can be let go over the box under the case, off the shelf.
+  boxable: boolean;
+  onBox: (id: string) => void;
   removable: boolean;
   onRemove?: (index: number) => void;
   // Just put on the shelf from the tray: it grows into place, so the eye
@@ -627,6 +654,8 @@ function Draggable({
   scrollRef,
   children,
   onDrop,
+  boxable,
+  onBox,
   removable,
   onRemove,
   arriving = false,
@@ -648,6 +677,8 @@ function Draggable({
   const downX = useSharedValue(0);
   const downY = useSharedValue(0);
   const grow = useSharedValue(arriving ? 0.3 : 1);
+  // 1 while it goes into the box, until the shelf lets it go.
+  const gone = useSharedValue(0);
   useEffect(() => {
     if (grow.value < 1) grow.set(withSpring(1, ARRIVE));
   }, [grow]);
@@ -685,7 +716,6 @@ function Draggable({
         // Everything else stays on the shelf it stands on now, so taking one
         // book away never pulls the next shelf's books up after it.
         const others: Order = { ids: [], widths: [], gaps: [], shelves: [], pairs: [], inner: all.inner };
-        let spare = own.row + 1;
         for (let i = 0; i < all.ids.length; i++) {
           if (i === at) continue;
           const row = standing[all.ids[i]]?.row ?? 0;
@@ -697,7 +727,6 @@ function Draggable({
           const up = standing[all.ids[i]]?.lift === 1 && !(i === at + 1 && own.lift === 0);
           others.pairs.push(all.pairs[i] === 0 ? 0 : up ? 2 : 1);
           others.shelves.push(row);
-          spare = Math.max(spare, row + 1);
         }
         const rest = place(others.widths, others.gaps, others.shelves, others.pairs, others.inner);
         const from = { to: at, shelf: own.row, lift: own.lift };
@@ -711,11 +740,10 @@ function Draggable({
           xs: rest.xs,
           rows: rest.rows,
           lifts: rest.lifts,
-          spare,
+          spare: boxable ? BOARDS : BOARDS - 1,
+          boxable,
         });
         shelf.slot.set(from);
-        // An empty shelf opens under the last, to start a new one on.
-        shelf.rows.set(withTiming(spare + 1, { duration: 220 }));
         cancelAnimation(restX);
         cancelAnimation(restY);
         held.set(true);
@@ -762,16 +790,21 @@ function Draggable({
         held.set(false);
         const current = shelf.plan.value;
         const to = shelf.slot.value;
+        const boxed = !!current && current.boxable && to.shelf >= BOARDS;
         const moved =
           !!current &&
+          !boxed &&
           (to.to !== current.from.to || to.shelf !== current.from.shelf || to.lift !== current.from.lift);
-        // The shelves close up round where it was left, or go back as they were.
+        // The shelves close up round where it was left, or go back as they
+        // were; when it went into the box, they close up once it has gone.
         const settled = current && moved ? settle(shelf, current, to) : null;
         if (current && !moved) {
           const back = shelf.order.value;
           stand(shelf, back, place(back.widths, back.gaps, back.shelves, back.pairs, back.inner));
-          shelf.rows.set(withTiming(current.spare, { duration: 220 }));
         }
+        // Into the box: it fades where it was let go. Should it still be on
+        // the shelf a moment later, it shows again in its place.
+        if (boxed) gone.set(withSequence(withTiming(1, { duration: 140 }), withDelay(1200, withTiming(0, { duration: 0 }))));
         // From wherever the finger left it, into the place kept open for it.
         const home = shelf.places.value[id];
         restX.set(restX.value + dragX.value);
@@ -796,7 +829,8 @@ function Draggable({
         shelf.plan.set(null);
         if (!current) return;
         scheduleOnRN(tapFeedback);
-        if (settled) scheduleOnRN(onDrop, id, to.to, settled.shelves, settled.lifts);
+        if (boxed) scheduleOnRN(onBox, id);
+        else if (settled) scheduleOnRN(onDrop, id, to.to, settled.shelves, settled.lifts);
       });
     if (scrollRef) drag = drag.blocksExternalGesture(scrollRef as never);
     if (!onTap) return Gesture.Simultaneous(hold, drag);
@@ -806,13 +840,18 @@ function Draggable({
         if (success) scheduleOnRN(onTap);
       });
     return Gesture.Simultaneous(tap, hold, drag);
-  }, [id, shelf, onTap, onDrop, scrollRef, restX, restY, goalX, goalRow, goalLift, dragX, dragY, lift, lean, held, above, downX, downY]);
+  }, [id, shelf, onTap, onDrop, onBox, boxable, scrollRef, restX, restY, goalX, goalRow, goalLift, dragX, dragY, lift, lean, held, above, downX, downY, gone]);
 
   // Only transforms change while it moves, so each frame stays cheap.
   const standing = useAnimatedStyle(() => ({
     transform: [{ translateX: restX.value + dragX.value }, { translateY: restY.value + dragY.value }],
   }));
-  const raised = useAnimatedStyle(() => ({ zIndex: above.value ? 30 : 0 }));
+  // Pushed past the last board while something else is moved, it is on
+  // its way into the box, and fades.
+  const raised = useAnimatedStyle(() => ({
+    zIndex: above.value ? 30 : 0,
+    opacity: gone.value > 0 ? 1 - gone.value : withTiming(!held.value && goalRow.value >= BOARDS ? 0 : 1, { duration: 160 }),
+  }));
   const inHand = useAnimatedStyle(() => ({
     transform: [
       { translateY: lift.value * -8 },
@@ -1018,12 +1057,12 @@ function Rail({ width, place: where }: { width: number; place: 'crown' | 'foot' 
 }
 
 const styles = themed(() => ({
-  // The case keeps its height by itself, growing a shelf when a drag needs one.
   case: {
     zIndex: 1,
+    height: CASE_HEIGHT,
   },
   waiting: {
-    height: CROWN + FOOT + ROW,
+    height: CASE_HEIGHT,
   },
   frame: {
     paddingTop: CROWN,

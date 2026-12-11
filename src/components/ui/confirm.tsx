@@ -15,6 +15,7 @@ type Question = {
   message: string;
   action: string;
   destructive: boolean;
+  cancel?: string;
   resolve: (answer: boolean) => void;
 };
 
@@ -43,11 +44,18 @@ function subscribe(listener: () => void) {
 
 // Asks before something that cannot be undone, in the app's own card rather
 // than the system dialog. Resolves true only when the action is chosen.
-export function confirm(title: string, message: string, action: string, destructive = true): Promise<boolean> {
+// `cancel` names the other button, where "Vazgeç" would not fit.
+export function confirm(
+  title: string,
+  message: string,
+  action: string,
+  destructive = true,
+  cancel?: string,
+): Promise<boolean> {
   return new Promise((resolve) => {
     // A newer question replaces one still open; the old one counts as "no".
     current?.resolve(false);
-    set({ id: Date.now(), title, message, action, destructive, resolve });
+    set({ id: Date.now(), title, message, action, destructive, cancel, resolve });
   });
 }
 
@@ -93,7 +101,7 @@ export function ConfirmHost() {
             variant={question.destructive ? 'danger' : 'primary'}
             onPress={() => answer(true)}
           />
-          <Button label={t().common.cancel} variant="secondary" onPress={() => answer(false)} />
+          <Button label={question.cancel ?? t().common.cancel} variant="secondary" onPress={() => answer(false)} />
         </View>
       </Animated.View>
     </View>

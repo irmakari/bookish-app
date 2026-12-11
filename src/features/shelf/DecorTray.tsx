@@ -18,6 +18,7 @@ function fullNote(refusal: DecorRefusal | null, kind: DecorKind): string | null 
   if (refusal === 'kind') return t().shelf.decorFullKind(decorLabel[kind], decorLimit[kind]);
   if (refusal === 'cats') return t().shelf.decorFullCats;
   if (refusal === 'total') return t().shelf.decorFullTotal(MAX_DECOR);
+  if (refusal === 'room') return t().shelf.decorFullRoom;
   return null;
 }
 
@@ -104,7 +105,7 @@ export function DecorTray() {
                 disabled={onShelf}
                 onPress={() => {
                   tapFeedback();
-                  addPainting(painting.id);
+                  if (!addPainting(painting.id)) showToast(t().shelf.paintingNoRoom);
                 }}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed, onShelf && styles.onShelf]}
               >

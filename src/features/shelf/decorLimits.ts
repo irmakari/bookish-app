@@ -32,7 +32,8 @@ export const MAX_CATS = 2;
 // not counted here.
 export const MAX_DECOR = 10;
 
-export type DecorRefusal = 'kind' | 'cats' | 'total';
+// 'room' is said by the shelf, not here: the three boards are full.
+export type DecorRefusal = 'kind' | 'cats' | 'total' | 'room';
 
 export function isCat(kind: DecorKind): boolean {
   return cats.includes(kind);
