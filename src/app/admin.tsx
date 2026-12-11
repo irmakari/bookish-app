@@ -1,6 +1,7 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import {
   Avatar,
@@ -33,6 +34,8 @@ import {
   resolveReport,
   type AdminReport,
   fetchUsers,
+  removeAvatar,
+  removeBookCover,
   useIsAdmin,
 } from '@/features/admin/adminApi';
 import { signOut } from '@/features/auth/authApi';
@@ -172,6 +175,19 @@ function Status({ loading, error, empty }: { loading: boolean; error?: string; e
   return null;
 }
 
+// Asks, takes the photo away and says how it went. True when it was taken.
+async function takePhoto(title: string, message: string, remove: () => Promise<boolean>): Promise<boolean> {
+  if (!(await confirm(title, message, 'Kaldır'))) return false;
+  try {
+    const done = await remove();
+    showToast(done ? 'Fotoğraf kaldırıldı' : 'Kaldırılacak fotoğraf yok');
+    return done;
+  } catch (failure) {
+    showToast((failure as Error).message);
+    return false;
+  }
+}
+
 function Overview({ onReload }: TabProps) {
   const { data, error, loading, reload } = useLoad<AdminOverview | null>(fetchOverview, 'overview');
   useReloadOnPull(onReload, reload);
@@ -225,11 +241,31 @@ function Users({ onReload }: TabProps) {
           <Text variant="caption" color="textMuted">
             {data.length === 300 ? 'İlk 300 kişi' : `${number(data.length)} kişi`} · en son görülen en üstte
           </Text>
+          <Text variant="caption" color="textMuted">
+            Uygunsuz bir profil fotoğrafını kaldırmak için fotoğrafa dokun.
+          </Text>
           <ListGroup>
             {data.map((user) => (
               <ListRow
                 key={user.id}
-                leading={<Avatar uri={user.avatarUri} name={user.name || user.handle} size={40} />}
+                leading={
+                  user.avatarUri ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Profil fotoğrafını kaldır"
+                      hitSlop={6}
+                      onPress={async () => {
+                        const who = user.name || (user.handle ? `@${user.handle}` : 'Bu okur');
+                        const asked = 'Dosya silinir, hesap ve diğer her şey yerinde kalır.';
+                        if (await takePhoto(`${who} için profil fotoğrafı kaldırılsın mı?`, asked, () => removeAvatar(user.id))) await reload();
+                      }}
+                    >
+                      <Avatar uri={user.avatarUri} name={user.name || user.handle} size={40} />
+                    </Pressable>
+                  ) : (
+                    <Avatar uri={null} name={user.name || user.handle} size={40} />
+                  )
+                }
                 title={`${user.name || 'Adsız'}${user.admin ? ' · yönetici' : ''}`}
                 subtitle={[
                   [user.handle ? `@${user.handle}` : 'kullanıcı adı yok', `${user.books} kitap`, `${user.posts} gönderi`, `${user.clubs} kulüp`].join(' · '),
@@ -283,7 +319,7 @@ function Clubs({ onReload }: TabProps) {
 
 // What readers reported, oldest first: the reported words as they were when
 // reported, who wrote them, why. Removing deletes the item; a profile report
-// only closes (the account stays).
+// keeps the account, but its photo can be taken away (which closes it too).
 function Reports({ onReload }: TabProps) {
   const { data, error, loading, reload } = useLoad<AdminReport[]>(fetchReports, 'reports');
   useReloadOnPull(onReload, reload);
@@ -298,6 +334,17 @@ function Reports({ onReload }: TabProps) {
     try {
       const done = await resolveReport(report.id, action);
       showToast(done ? (action === 'remove' ? 'Kaldırıldı' : 'Kapatıldı') : 'Yapılamadı');
+    } catch (failure) {
+      showToast((failure as Error).message);
+    }
+    await reload();
+  };
+
+  const takeAvatar = async (report: AdminReport) => {
+    const asked = 'Dosya silinir, hesap yerinde kalır. Bu profile gelen şikâyetler kapanır.';
+    if (!(await takePhoto('Profil fotoğrafı kaldırılsın mı?', asked, () => removeAvatar(report.targetId)))) return;
+    try {
+      await resolveReport(report.id, 'remove');
     } catch (failure) {
       showToast((failure as Error).message);
     }
@@ -323,7 +370,14 @@ function Reports({ onReload }: TabProps) {
               {reportKinds[report.kind]} · {reportReasons[report.reason] ?? report.reason}
               {report.count > 1 ? ` · ${report.count} şikâyet` : ''}
             </Text>
-            <Text variant="bodyStrong">{who}</Text>
+            {report.kind === 'profile' ? (
+              <View style={styles.reportWho}>
+                <Avatar uri={report.reportedAvatarUri} name={who} size={56} />
+                <Text variant="bodyStrong">{who}</Text>
+              </View>
+            ) : (
+              <Text variant="bodyStrong">{who}</Text>
+            )}
             <Text>{report.excerpt || '(yazısız)'}</Text>
             {report.details ? (
               <Text variant="small" color="textSecondary">
@@ -334,9 +388,11 @@ function Reports({ onReload }: TabProps) {
               {report.reporterHandle ? `@${report.reporterHandle}` : 'Bir okur'} · {timeAgo(report.createdAt)}
             </Text>
             <View style={styles.reportActions}>
-              {report.kind === 'profile' ? null : (
+              {report.kind !== 'profile' ? (
                 <Button size="sm" variant="danger" label="Kaldır" onPress={() => act(report, 'remove')} />
-              )}
+              ) : report.reportedAvatarUri ? (
+                <Button size="sm" variant="danger" label="Fotoğrafı kaldır" onPress={() => takeAvatar(report)} />
+              ) : null}
               <Button size="sm" variant="secondary" label="Kapat" onPress={() => act(report, 'dismiss')} />
             </View>
           </Card>
@@ -393,13 +449,38 @@ function Books({ onReload }: TabProps) {
           {data.map((book, index) => (
             <ListRow
               key={book.id}
-              leading={handAdded ? 'book' : <Text variant="bodyStrong" color="textMuted" style={styles.rank}>{index + 1}</Text>}
+              leading={
+                handAdded ? (
+                  book.coverUri ? (
+                    <Image source={{ uri: book.coverUri }} style={styles.cover} contentFit="cover" />
+                  ) : (
+                    'book'
+                  )
+                ) : (
+                  <Text variant="bodyStrong" color="textMuted" style={styles.rank}>
+                    {index + 1}
+                  </Text>
+                )
+              }
               title={book.title}
               subtitleLines={3}
               subtitle={
                 handAdded
                   ? [book.author || 'yazar yok', `${book.readers} okur`, `ekleyen ${book.addedBy ?? '—'}`, day(book.createdAt)].join(' · ')
                   : [book.author || 'yazar yok', `${book.readers} rafta`, `${book.reading} okuyor`].join(' · ')
+              }
+              trailing={
+                handAdded && book.coverPath ? (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    label="Kapağı kaldır"
+                    onPress={async () => {
+                      const asked = 'Fotoğraf silinir, kitap katalogda ve raflarda kalır.';
+                      if (await takePhoto(`“${book.title}” kapağı kaldırılsın mı?`, asked, () => removeBookCover(book.id))) await reload();
+                    }}
+                  />
+                ) : undefined
               }
             />
           ))}
@@ -429,6 +510,11 @@ const styles = themed(() => ({
   report: {
     gap: spacing.xs,
   },
+  reportWho: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.md,
+  },
   reportActions: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -437,6 +523,11 @@ const styles = themed(() => ({
   swatch: {
     width: 28,
     height: 28,
+    borderRadius: radii.frame,
+  },
+  cover: {
+    width: 32,
+    height: 46,
     borderRadius: radii.frame,
   },
   rank: {

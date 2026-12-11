@@ -69,6 +69,9 @@ export type AdminBook = {
   reading: number;
   addedBy: string | null;
   createdAt: string;
+  // The hand-added cover photo everyone sees, if there is one.
+  coverPath: string | null;
+  coverUri: string | null;
 };
 
 // Rows come straight from the database functions, untyped.
@@ -79,6 +82,7 @@ async function call<T>(fn: string, args: Record<string, unknown> | undefined, ma
 }
 
 const avatarUri = (path: string | null) => (path ? supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl : null);
+const coverUri = (path: string | null) => (path ? supabase.storage.from('covers').getPublicUrl(path).data.publicUrl : null);
 
 export async function fetchOverview(): Promise<AdminOverview | null> {
   const rows = await call('admin_overview', undefined, (r) => ({
@@ -151,6 +155,7 @@ export type AdminReport = {
   excerpt: string;
   reportedName: string;
   reportedHandle: string | null;
+  reportedAvatarUri: string | null;
   reporterHandle: string | null;
   createdAt: string;
   // How many open reports there are on the same item.
@@ -168,6 +173,7 @@ export function fetchReports(): Promise<AdminReport[]> {
     excerpt: r.excerpt,
     reportedName: r.reported_name,
     reportedHandle: r.reported_handle,
+    reportedAvatarUri: avatarUri(r.reported_avatar_path),
     reporterHandle: r.reporter_handle,
     createdAt: r.created_at,
     count: r.reports_on_same,
@@ -191,7 +197,33 @@ export function fetchBooks(handAdded: boolean): Promise<AdminBook[]> {
     reading: r.reading,
     addedBy: r.added_by,
     createdAt: r.created_at,
+    coverPath: r.cover_path ?? null,
+    coverUri: coverUri(r.cover_path ?? null),
   }));
+}
+
+// Takes away a photo other readers see: a reader's profile photo or a
+// hand-added book's cover. The database empties the column and hands back the
+// file's path (null when there was nothing to take or the caller is not an
+// admin); the file itself can only be deleted through Storage. The public
+// link may still be cached for a while after.
+async function removePicture(fn: string, args: Record<string, unknown>, bucket: 'avatars' | 'covers'): Promise<boolean> {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  const path = data as string | null;
+  if (!path) return false;
+  const removed = await supabase.storage.from(bucket).remove([path]);
+  // The photo is already gone from the app; a file left behind is only clutter.
+  if (removed.error) console.warn('Picture file not removed', removed.error.message);
+  return true;
+}
+
+export function removeAvatar(readerId: string): Promise<boolean> {
+  return removePicture('admin_remove_avatar', { reader: readerId }, 'avatars');
+}
+
+export function removeBookCover(bookId: string): Promise<boolean> {
+  return removePicture('admin_remove_book_cover', { book: bookId }, 'covers');
 }
 
 // Whether the signed-in account is an admin. Undefined while asking. Decides
