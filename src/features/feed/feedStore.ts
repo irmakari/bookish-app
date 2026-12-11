@@ -598,38 +598,38 @@ export function hidePost(id: string) {
 
 export const postitColors = ['#F7DC7C', '#F4B6C2', '#A9D3E8', '#BFE0A8'];
 
-// One post-it per book per friend: a new one replaces the last.
+// One post-it per book per friend. Writing again on the same book changes
+// that post-it in place: the database edits it, or leaves a new one if there
+// is none (leave_postit), in one step, so a refused edit never loses the old
+// words, and an edit does not count toward the day's limit.
 export function leavePostIt(note: { to: string; bookId: string; text: string; color: string }) {
   const owner = state.userId;
   if (!owner) return;
-  const replaced = state.postits.filter((p) => p.from === owner && p.to === note.to && p.bookId === note.bookId);
-  const postit: PostIt = { id: newId(), from: owner, createdAt: new Date().toISOString(), ...note };
-  commit({ ...state, postits: [...state.postits.filter((p) => !replaced.includes(p)), postit] });
+  const old = state.postits.find((p) => p.from === owner && p.to === note.to && p.bookId === note.bookId);
+  const postit: PostIt = old
+    ? { ...old, text: note.text, color: note.color }
+    : { id: newId(), from: owner, createdAt: new Date().toISOString(), ...note };
+  commit({
+    ...state,
+    postits: old ? state.postits.map((p) => (p === old ? postit : p)) : [...state.postits, postit],
+  });
   write(
     'post-it',
     supabase
-      .from('postits')
-      .delete()
-      .in(
-        'id',
-        replaced.map((p) => p.id),
-      )
-      .then(() =>
-        supabase
-          .from('postits')
-          .insert({
-            id: postit.id,
-            from_user: owner,
-            to_user: note.to,
-            book_id: note.bookId,
-            body: note.text,
-            color: note.color,
-          })
-          .then((result) => {
-            if (!result.error) flushPush();
-            return result;
-          }),
-      ),
+      .rpc('leave_postit', {
+        note_id: postit.id,
+        to_reader: note.to,
+        book: note.bookId,
+        words: note.text,
+        colour: note.color,
+      })
+      .then((result) => {
+        if (result.error) return result;
+        if (!old) flushPush();
+        // This phone did not know the post-it the server edited: load it again.
+        if (result.data !== postit.id) setTimeout(refreshSocial);
+        return result;
+      }),
     (error) =>
       error.code === '42501'
         ? t().postitPage.friendsOnlyError
