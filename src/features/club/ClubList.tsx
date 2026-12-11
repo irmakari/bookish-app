@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Avatar, Card, EmptyState, Icon, ListGroup, ListRow, Text } from '@/components/ui';
+import { Avatar, Card, EmptyState, Icon, ListGroup, ListRow, showToast, Text } from '@/components/ui';
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { useLibrary } from '@/features/library/libraryStore';
 import { colors, radii, spacing, themed } from '@/theme';
 
 import { daysLeftLabel } from './clubDates';
-import { type Club, clubPerson, type OpenClub, pageOf, unreadIn, useClubs } from './clubStore';
+import { type Club, clubPerson, foundedClubs, MAX_FOUNDED_CLUBS, type OpenClub, pageOf, unreadIn, useClubs } from './clubStore';
 import { t } from '@/i18n';
+import { track } from '@/lib/track';
 
 export type ClubView = 'mine' | 'discover';
 
@@ -53,7 +54,15 @@ export function ClubList({ view }: { view: ClubView }) {
           leading="plus"
           title={t().clubs.create}
           subtitle={t().clubs.createDetail}
-          onPress={() => router.push('/club/new')}
+          onPress={() => {
+            // Said before the three steps, not after them.
+            if (foundedClubs(state) >= MAX_FOUNDED_CLUBS) {
+              track('club_limit', { per: 'found' });
+              showToast(t().club.tooManyFounded);
+              return;
+            }
+            router.push('/club/new');
+          }}
         />
         <ListRow
           leading="friends"

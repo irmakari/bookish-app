@@ -59,8 +59,9 @@ export default function NewClubScreen() {
       allowLeave();
       router.replace({ pathname: '/club/[id]', params: { id } });
     } catch (error) {
-      console.warn('Club not made', (error as Error).message);
-      showToast(words.createFailed);
+      const message = (error as Error).message;
+      console.warn('Club not made', message);
+      showToast(message.includes('Too many clubs founded') ? words.tooManyFounded : words.createFailed);
       setSaving(false);
     }
   };

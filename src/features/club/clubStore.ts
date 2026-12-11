@@ -118,6 +118,15 @@ export function isClubOwner(club: Club): boolean {
   return club.owner === state.userId;
 }
 
+// A reader founds at most 2 clubs and joins at most 5 founded by others; the
+// server keeps to it too. Leaving or deleting a club makes room again.
+export const MAX_FOUNDED_CLUBS = 2;
+export const MAX_JOINED_CLUBS = 5;
+
+export function foundedClubs(current: State = state): number {
+  return current.clubs.filter((club) => club.owner === current.userId).length;
+}
+
 export function clubPerson(id: string, current: State = state): Friend {
   if (id === current.userId) return me();
   return current.people[id] ?? { id, name: t().common.someone, handle: '' };

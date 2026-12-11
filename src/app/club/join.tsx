@@ -7,6 +7,7 @@ import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { type ClubPreview, joinClub, joinOpenClub, previewClub, useClubs } from '@/features/club/clubStore';
 import { successFeedback } from '@/lib/haptics';
+import { track } from '@/lib/track';
 import { inviteCodeFrom } from '@/lib/inviteCode';
 import { colors, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
@@ -63,7 +64,16 @@ export default function JoinClubScreen() {
       router.replace({ pathname: '/club/[id]', params: { id } });
     } catch (error) {
       const message = (error as Error).message;
-      showToast(message.includes('full') ? t().club.full : message.includes('No open club') ? t().club.noLongerOpen : t().club.joinFailed);
+      if (message.includes('Too many clubs joined')) track('club_limit', { per: 'join' });
+      showToast(
+        message.includes('Too many clubs joined')
+          ? t().club.tooManyJoined
+          : message.includes('full')
+            ? t().club.full
+            : message.includes('No open club')
+              ? t().club.noLongerOpen
+              : t().club.joinFailed,
+      );
       setJoining(false);
     }
   };

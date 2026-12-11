@@ -631,12 +631,19 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
         if (result.data !== postit.id) setTimeout(refreshSocial);
         return result;
       }),
-    (error) =>
-      error.code === '42501'
-        ? t().postitPage.friendsOnlyError
-        : error.message.includes('Too many post-its')
-          ? (track('postit_limit'), t().postitPage.tooMany)
-          : undefined,
+    (error) => {
+      if (error.code === '42501') return t().postitPage.friendsOnlyError;
+      // 10 a day in all, 3 a day to the same friend.
+      if (error.message.includes('Too many post-its to this reader')) {
+        track('postit_limit', { per: 'friend' });
+        return t().postitPage.tooManyForFriend;
+      }
+      if (error.message.includes('Too many post-its')) {
+        track('postit_limit', { per: 'day' });
+        return t().postitPage.tooMany;
+      }
+      return undefined;
+    },
   );
 }
 
