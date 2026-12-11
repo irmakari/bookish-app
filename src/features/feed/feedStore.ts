@@ -3,13 +3,14 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { showToast } from '@/components/ui';
 import { type Book, bookById } from '@/data/books';
 import type { Comment, FeedItem, Friend, PageNote } from '@/data/feed';
-import { entryOf, fetchUnknownBooks, newId } from '@/features/library/libraryStore';
+import { ensureInCatalogue, entryOf, fetchUnknownBooks, newId } from '@/features/library/libraryStore';
 import { fetchPlanners, noteUnshared, plannerById } from '@/features/planner/plannerStore';
 import { everyRow } from '@/lib/everyRow';
 import { currentProfile, type LibraryVisibility } from '@/features/profile/profileStore';
 import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
+import { isSuspendedError, suspendedOr } from '@/features/safety/suspension';
 import { supabase } from '@/lib/supabase';
 import { track } from '@/lib/track';
 import { t } from '@/i18n';
@@ -121,7 +122,7 @@ function write(
     ({ error }) => {
       if (!error) return;
       console.warn(`Not saved: ${label}`, error.message);
-      showToast(explain?.(error) ?? t().social.saveFailed);
+      showToast(explain?.(error) ?? suspendedOr(error, t().social.saveFailed));
       setTimeout(refreshSocial);
     },
     () => {},
@@ -539,30 +540,11 @@ export function publish(draft: Draft): string {
       write('post', supabase.from('posts').insert(row));
       return id;
     }
-    // The book is written first, in case it was added by hand and the
-    // catalogue on the server has not seen it.
+    // The book is put in the catalogue first, in case the server has not
+    // seen it (added by hand, or found online and not shelved).
     write(
       'post',
-      supabase
-        .from('books')
-        .upsert(
-          {
-            id: book.id,
-            title: book.title,
-            author: book.author,
-            pages: book.pages,
-            format: book.format,
-            spine: book.spine,
-            ink: book.ink,
-            spine_style: book.spineStyle,
-            year: book.year || null,
-            publisher: book.publisher || null,
-            moods: book.moods ?? [],
-            created_by: owner,
-          },
-          { onConflict: 'id', ignoreDuplicates: true },
-        )
-        .then(() => supabase.from('posts').insert(row)),
+      ensureInCatalogue(owner, book).then((ensured) => (ensured.error ? ensured : supabase.from('posts').insert(row))),
     );
   }
   return id;
@@ -632,6 +614,8 @@ export function leavePostIt(note: { to: string; bookId: string; text: string; co
         return result;
       }),
     (error) => {
+      // A suspended account is refused with the same code: say which it is.
+      if (isSuspendedError(error)) return t().safety.suspended;
       if (error.code === '42501') return t().postitPage.friendsOnlyError;
       // 10 a day in all, 3 a day to the same friend.
       if (error.message.includes('Too many post-its to this reader')) {

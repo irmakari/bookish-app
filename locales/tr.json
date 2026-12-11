@@ -2,6 +2,6 @@
   "ios": {
     "NSCameraUsageDescription": "Bookish, kitap kapağının ya da bir sayfanın fotoğrafını çekmen ve barkod okutman için kamerayı kullanır.",
     "NSPhotoLibraryUsageDescription": "Bookish, kitap kapağını ve sayfa fotoğraflarını eklemen için fotoğraflarına erişir.",
-    "NSMicrophoneUsageDescription": "Bookish ses kaydetmez. Bu izni kamera, video çekebildiği için sorar."
+    "NSPhotoLibraryAddUsageDescription": "Bookish, paylaşım kartını fotoğraflarına kaydedebilmen için fotoğraflarına ekleme yapar."
   }
 }

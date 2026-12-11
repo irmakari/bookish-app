@@ -6,6 +6,7 @@ import { Button, confirm, showToast } from '@/components/ui';
 import { successFeedback } from '@/lib/haptics';
 import { spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+import { suspendedOr } from '@/features/safety/suspension';
 
 import { acceptInvite, type ChallengeInvite, declineInvite } from './challengeStore';
 import { InviteTicket } from './InviteTicket';
@@ -28,7 +29,9 @@ export function InviteCard({ invite, replace = false }: { invite: ChallengeInvit
       else router.push(to);
     } catch (error) {
       const message = (error as Error).message;
-      showToast(message.includes('full') ? words.full : message.includes('over') ? words.ended : words.joinFailed);
+      showToast(
+        message.includes('full') ? words.full : message.includes('over') ? words.ended : suspendedOr({ message }, words.joinFailed),
+      );
       setBusy(false);
     }
   };

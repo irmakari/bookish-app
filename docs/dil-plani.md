@@ -59,7 +59,7 @@ Okurun gördüğü ekranların hepsi iki dilde; profil sekmeleri, tanıtım hik�
    - Widget ve canlı etkinlik metinleri `targets/widget/Words.swift` içinde. Uygulama seçili dili App Group'a `language` anahtarıyla yazıyor (`widgetSync.ts`), widget'lar ve canlı etkinlik o dili konuşuyor.
 2. **Katalog verisi:** `data/books.ts` içindeki kitap adları ve yayınevleri veri olduğu için çevrilmiyor. "Türk edebiyatının klasikleri" rafı iki dilde de aynı kitapları gösteriyor.
 
-Not: yönetim ve geliştirici ekranları (`admin.tsx`, `styleguide.tsx`, `TabPlaceholder`) okura görünmediği için Türkçe kalıyor.
+Not: yönetim ve geliştirici ekranları (`admin.tsx`, `styleguide.tsx`, `vitrin.tsx`) okura görünmediği için Türkçe kalıyor.
 
 Not: avatar ekranının altındaki “Şimdilik yalnız bu telefonda saklanıyor; kulüptekiler henüz görmüyor.” cümlesi artık doğru değil: avatar hesaba kaydediliyor ve kulüptekiler odada görüyor. Türkçesi değişmesin diye iki dilde de olduğu gibi çevrildi; metnin kendisi ayrıca düzeltilmeli.
 

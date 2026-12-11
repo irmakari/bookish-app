@@ -5,6 +5,7 @@ import { BackButton, Button, confirm, Screen, Section, showToast, Text } from '@
 import { successFeedback } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { t } from '@/i18n';
+import { suspendedOr } from '@/features/safety/suspension';
 import { spacing, themed } from '@/theme';
 
 import { acceptInvite, type ChallengeInvite, declineInvite, inviteStandings, refreshChallenges, useChallenges } from './challengeStore';
@@ -30,7 +31,9 @@ export function InvitePreview({ invite }: { invite: ChallengeInvite }) {
       showToast(words.joined(invite.title));
     } catch (error) {
       const message = (error as Error).message;
-      showToast(message.includes('full') ? words.full : message.includes('over') ? words.ended : words.joinFailed);
+      showToast(
+        message.includes('full') ? words.full : message.includes('over') ? words.ended : suspendedOr({ message }, words.joinFailed),
+      );
       setBusy(false);
     }
   };

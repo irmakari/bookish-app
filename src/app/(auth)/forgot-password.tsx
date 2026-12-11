@@ -50,14 +50,25 @@ export default function ForgotPasswordScreen() {
   const codeError = isEmailCode(code) ? undefined : s.codeMissing;
   const passwordError = password.length >= MIN_PASSWORD_LENGTH ? undefined : s.passwordTooShort(MIN_PASSWORD_LENGTH);
 
+  // Once at a time: the Return key reaches here even while the button is busy.
+  const busy = useRef(false);
   const run = async (check: string | undefined, action: () => Promise<{ ok: boolean; message?: string }>, next?: Step) => {
+    if (busy.current) return;
     setShowErrors(true);
     setFailure(null);
     setNotice(null);
     if (check) return;
+    busy.current = true;
     setSubmitting(true);
-    const result = await action();
-    setSubmitting(false);
+    let result: { ok: boolean; message?: string };
+    try {
+      result = await action();
+    } catch {
+      result = { ok: false };
+    } finally {
+      busy.current = false;
+      setSubmitting(false);
+    }
     if (!result.ok) {
       setFailure(result.message ?? s.errors.unknownShort);
       return;
@@ -95,11 +106,15 @@ export default function ForgotPasswordScreen() {
     );
 
   const sendAgain = async () => {
+    if (busy.current) return;
     setFailure(null);
     setNotice(null);
+    busy.current = true;
     setSubmitting(true);
-    const result = await requestPasswordReset(email);
-    setSubmitting(false);
+    const result = await requestPasswordReset(email).finally(() => {
+      busy.current = false;
+      setSubmitting(false);
+    });
     if (!result.ok && !result.maybeSent) {
       setFailure(result.message);
       return;

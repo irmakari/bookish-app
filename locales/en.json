@@ -2,6 +2,6 @@
   "ios": {
     "NSCameraUsageDescription": "Bookish uses the camera so you can photograph a book's cover or a page, and scan barcodes.",
     "NSPhotoLibraryUsageDescription": "Bookish uses your photos so you can add book covers and photos of pages.",
-    "NSMicrophoneUsageDescription": "Bookish doesn't record sound. The camera asks for this because it can also film video."
+    "NSPhotoLibraryAddUsageDescription": "Bookish adds to your photos so you can save a share card there."
   }
 }

@@ -1,12 +1,12 @@
 # Gizlilik Politikası
 
-Son güncelleme: 7 Aralık 2026
+Son güncelleme: 11 Aralık 2026
 
 Bookish bir okuma defteri: rafını, notlarını, okuma günlerini ve istersen bunları arkadaşlarınla paylaştığın bir uygulama. Bu sayfa, Bookish'i kullanırken hangi bilgilerinin toplandığını, nerede tutulduğunu, kimlerin görebildiğini ve bunlar üzerindeki haklarını anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamındaki aydınlatma metni de budur.
 
 Kısaca:
 
-- Reklam göstermiyoruz, verilerini satmıyoruz, seni izleyen bir analiz ya da takip aracı kullanmıyoruz.
+- Reklam göstermiyoruz, verilerini satmıyoruz, üçüncü taraf bir analiz ya da takip aracı kullanmıyoruz. Uygulamanın nasıl kullanıldığını yalnızca kendi sunucumuzda, sınırlı biçimde sayıyoruz (bkz. "Kullanım ölçümü").
 - Konumuna, rehberine ya da reklam kimliğine erişmiyoruz.
 - Yeni bir hesabın rafı başta yalnızca sana açıktır. Notların, sen paylaşmadıkça yalnızca sende kalır.
 - Hesabını uygulamanın içinden, istediğin an kalıcı olarak silebilirsin.
@@ -47,6 +47,7 @@ Bir kitabı rafına eklediğinde kitabın adı, yazarı, sayfa sayısı, yayıne
 
 - **Bildirim anahtarı:** Bildirimlere izin verirsen telefonuna bildirim gönderebilmemiz için cihazının bildirim anahtarı ve işletim sistemi (iOS ya da Android).
 - **Son açılış zamanı:** Uygulamayı en son ne zaman açtığın. Saat düzeyinde tutulur, hesapların hâlâ kullanılıp kullanılmadığını görmek için kullanılır ve başka okurlara gösterilmez.
+- **Kullanım ölçümü:** Uygulamayı hangi günler açtığın (gün düzeyinde, saat olmadan, İstanbul saatine göre) ve birkaç sabit olay: rafının dolması, raftan koliye kitap takası, post-it, dekor ya da kulüp sınırına takılman. Bir olayla birlikte en fazla küçük bir sayı ya da tür bilgisi tutulur (örneğin sınıra katılırken mi kurarken mi takıldığın). Okuduğun kitaplar, yazdıkların, aramaların ya da cihaz bilgilerin bu kayda girmez. Bu kayıtlar hesabınla ilişkilidir ve yalnızca bizim sunucumuzda (Supabase) tutulur; hiçbir üçüncü tarafa, reklam ya da analiz şirketine gönderilmez, seni başka uygulamalarda ya da sitelerde izlemek için kullanılmaz. Yönetici bunları tek tek değil, yalnızca toplam sayılar olarak görür (örneğin bir günde kaç okurun geldiği, yeni okurların kaçının bir hafta sonra geri döndüğü). Amaç, hangi özelliklerin işe yaradığını ve sınırların doğru olup olmadığını anlamak.
 - **Kitap aramaları:** Kitap ararken yazdığın metin, sunucumuz üzerinden Google Books'a ve Open Library'ye iletilir. Bu istek senin hesabınla ya da cihazınla ilişkilendirilmeden, sunucumuzdan gider.
 
 ### Telefonunda kalanlar
@@ -67,7 +68,8 @@ Konum, rehber, mikrofon, sağlık verisi, reklam kimliği. Uygulamada reklam yok
 | Hesabını açmak, girişini sağlamak, rafını ve notlarını saklamak, uygulamanın özelliklerini sunmak | Sözleşmenin kurulması ve ifası (m. 5/2-c) |
 | Doğrulama kodu ve şifre sıfırlama e-postası göndermek | Sözleşmenin ifası (m. 5/2-c) |
 | Arkadaşlarından ve kulüplerinden gelen bildirimleri göndermek (yalnızca izin verirsen; Ayarlar > Bildirimler'den tek tek kapatabilirsin) | Sözleşmenin ifası (m. 5/2-c) ve telefonundaki izin |
-| Şikâyetleri incelemek, kurallara aykırı içeriği kaldırmak, kötüye kullanımı ve güvenlik sorunlarını önlemek | Meşru menfaat (m. 5/2-f) |
+| Uygulamanın nasıl kullanıldığını toplam sayılarla anlamak ve geliştirmek (kullanım ölçümü) | Meşru menfaat (m. 5/2-f) |
+| Şikâyetleri incelemek, kurallara aykırı içeriği kaldırmak, kuralları çiğneyen hesapları askıya almak, kötüye kullanımı ve güvenlik sorunlarını önlemek | Meşru menfaat (m. 5/2-f) |
 | Yasal bir talep olursa yanıt vermek | Hukuki yükümlülük (m. 5/2-ç) |
 
 Bilgilerini reklam, profil çıkarma ya da satış için kullanmayız.
@@ -83,12 +85,15 @@ Bilgilerini reklam, profil çıkarma ya da satış için kullanmayız.
 | İstek listen, okuma oturumların, istatistiklerin | Yalnızca sen |
 | Gönderilerin ve yorumların | Bookish'e giriş yapmış herkes |
 | Post-it'lerin | Yalnızca bıraktığın kişi ve sen |
-| Kulüp mesajların ve okuma odasında oturman | O kulübün üyeleri |
+| Kulüp mesajların, kulüp notların ve okuma odasında oturman | O kulübün üyeleri |
+| Açık bir kulübün adı ve tanıtımı | Bookish'e giriş yapmış herkes |
 | E-posta adresin | Hiçbir okur görmez |
 
-Birini engellediğinde birbirinizin gönderilerini, yorumlarını, post-it'lerini, notlarını, rafını ve kulüp mesajlarını görmezsiniz. Adınız ve profil fotoğrafınız, örneğin kulüp üye listesinde, görünmeye devam eder.
+Birini engellediğinde birbirinizin gönderilerini, yorumlarını, beğenilerini, post-it'lerini, notlarını, kulüp notlarını, listelerini, takip listelerini, rafını ve kulüp mesajlarını görmezsiniz; birbirinizin gönderilerine yorum ya da beğeni bırakamazsınız. Adınız ve profil fotoğrafınız, örneğin kulüp üye listesinde, görünmeye devam eder.
 
-**Yönetici erişimi:** Şikâyetleri incelemek ve uygulamayı işletmek için yönetici şikâyet edilen içeriği, kullanıcı listesini, kitap ve kulüp listelerini ve son etkinlik zamanlarını görebilir. Yönetici ekranı e-posta adreslerini ve kulüp sohbetlerini göstermez. Teknik bir sorunu çözmek gerektiğinde veritabanına doğrudan erişim yalnızca veri sorumlusundadır.
+**Askıya alınan hesaplar:** Kurallara aykırı paylaşım yapan bir hesabı yönetici askıya alabilir. Askıdaki hesap giriş yapıp kendi rafını görebilir ama yeni bir şey paylaşamaz; paylaştıkları askı sürdükçe başkalarına gösterilmez. Askı kalkınca içerik yeniden görünür.
+
+**Yönetici erişimi:** Şikâyetleri incelemek ve uygulamayı işletmek için yönetici şikâyet edilen içeriği, kullanıcı listesini, kitap ve kulüp listelerini, son etkinlik zamanlarını ve kullanım ölçümünün toplam sayılarını görebilir. Yeni bir şikâyet geldiğinde yöneticiye bir bildirim gider; bildirimde yalnızca şikâyetin türü yazar, şikâyet edenin adı yazmaz. Yönetici ekranı e-posta adreslerini ve kulüp sohbetlerini göstermez. Teknik bir sorunu çözmek gerektiğinde veritabanına doğrudan erişim yalnızca veri sorumlusundadır.
 
 ## 5. Bilgilerini işleyen hizmet sağlayıcılar
 
@@ -114,8 +119,11 @@ Bilgilerini bunların dışında kimseyle paylaşmayız. Ancak yetkili bir makam
 ## 6. Ne kadar süre saklıyoruz
 
 - Hesabın açık olduğu sürece bilgilerin saklanır.
-- **Hesabını sildiğinde** profilin, rafın, notların, alıntıların, fotoğrafların, listelerin, okuma oturumların, gönderilerin, yorumların, post-it'lerin, takipleşmelerin ve bildirim anahtarların hemen silinir. Kurduğun kulüpler ve meydan okumalar herkes için kapanır.
+- **Hesabını sildiğinde** profilin, rafın, notların, alıntıların, fotoğrafların (ajanda fotoğrafları dahil), listelerin, okuma oturumların, gönderilerin, yorumların, post-it'lerin, takipleşmelerin, bildirim anahtarların ve kullanım ölçümü kayıtların hemen silinir. Uygulamanın telefonunda tuttuğu kopya da silinir. Kurduğun kulüpler ve meydan okumalar herkes için kapanır.
+- **Kullanım ölçümü** kayıtları (açtığın günler ve olaylar) hesabın açık olduğu sürece tutulur ve hesabını silince silinir.
+- **Çıkış yaptığında** uygulamanın o hesap için telefonunda tuttuğu kopya silinir; hesabın ve sunucudaki bilgilerin olduğu gibi kalır.
 - **Bildirim kutusundaki** kayıtlar 90 gün sonra kendiliğinden silinir.
+- **Askıya alınan hesaplar:** Kuralları çiğneyen bir hesabı askıya aldığımızda askı tarihi ve kısa bir sebep, askı kalkana ya da hesap silinene kadar tutulur.
 - **Şikâyetler:** Bir içerik şikâyet edildiğinde, şikâyet sırasında o içeriğin bir kopyası saklanır ki içerik sonradan silinse de inceleme yapılabilsin. Şikâyet edilen kişi hesabını silse bile bu kopya moderasyon kaydı olarak kalır. Senin gönderdiğin şikâyetler, hesabını silince silinir.
 - **Ortak kitap kataloğu:** Kataloğa eklediğin kitap bilgileri, hesabın silinse de katalogda kalır, ama artık seninle ilişkili değildir. Yüklediğin bir kapak fotoğrafını başka okurlar da kullanıyorsa o kapak kalır, kimse kullanmıyorsa silinir.
 - Silinen veriler sunucu yedeklerinden, yedeklerin saklama süresi dolunca kalıcı olarak silinir.

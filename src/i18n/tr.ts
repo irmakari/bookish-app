@@ -8,6 +8,14 @@ import { genitive, inWord, toNumber } from '@/lib/turkish';
 
 export const tr = {
   common: {
+    // The root error screen, when a page could not be drawn.
+    crashTitle: 'Bir şeyler ters gitti',
+    crashBody: 'Bu sayfa açılamadı. Kitapların ve notların yerinde; yeniden deneyebilirsin.',
+    crashRetry: 'Yeniden dene',
+    crashHome: 'Rafa dön',
+    // An address the app has no page for.
+    missingTitle: 'Bu sayfa yok',
+    missingBody: 'Bağlantı eskimiş ya da yanlış olabilir.',
     // When a shared text holds a word the content filter keeps out (lib/contentFilter).
     notAllowed: 'Bu metinde Bookish’te paylaşılamayacak bir ifade var. Değiştirip tekrar dene.',
     back: 'Geri',
@@ -728,7 +736,7 @@ export const tr = {
     removePhoto: 'Fotoğrafı kaldır',
     pagePhoto: 'Sayfanın fotoğrafı',
     fromGallery: 'Galeriden',
-    photoNote: 'Fotoğraf alıntının yanında saklanır. Metni otomatik okuma yakında; şimdilik altını çizdiğin satırı aşağıya yaz.',
+    photoNote: 'Fotoğraf alıntının yanında saklanır. Altını çizdiğin satırı aşağıya yaz.',
     quote: 'Alıntı',
     quotePlaceholder: 'Altını çizdiğin satır',
     saveQuote: 'Alıntıyı ekle',
@@ -1006,6 +1014,8 @@ export const tr = {
     leaveBody: 'Yeniden katılmak için davet kodu gerekir.',
     leaveConfirm: 'Ayrıl',
     failed: 'Olmadı. İnternetini kontrol et.',
+    // A club closed by the admin after a report: its name and openness stay.
+    moderated: 'Bu kulüp bir şikâyet üzerine kapatıldı. Adını ve tanıtımını değiştiremez, yeniden açamazsın.',
     youAt: (where: string, page: number) => `${where} · sen s. ${page}`,
     firstNote: 'İlk notu sen bırak. Bulunduğun sayfaya iğnelenir; geride kalanlar oraya gelince okur.',
     sealedNote: (page: number) => `Sayfa ${page}, mühürlü not`,
@@ -1340,7 +1350,15 @@ export const tr = {
   },
 
   safety: {
-    nouns: { post: 'gönderiyi', comment: 'yorumu', postit: "post-it'i", club_message: 'mesajı', profile: 'profili' },
+    nouns: {
+      post: 'gönderiyi',
+      comment: 'yorumu',
+      postit: "post-it'i",
+      club_message: 'mesajı',
+      profile: 'profili',
+      club: 'kulübü',
+      club_note: 'kulüp notunu',
+    },
     blockTitle: (name: string) => `${name} engellensin mi?`,
     blockBody:
       'Birbirinizin gönderilerini, yorumlarını, post-itlerini, notlarını, rafını ve kulüp mesajlarını görmezsiniz. Takip iki taraftan da kalkar. Engellendiğini ona söylemeyiz.',
@@ -1365,6 +1383,8 @@ export const tr = {
     tooMany: 'Bugün yeterince şikâyet gönderdin. Yarın yine gönderebilirsin.',
     goneContent: 'Bu içerik artık yok.',
     sendFailed: 'Gönderilemedi. İnternetini kontrol et.',
+    suspended: 'Hesabın askıya alındı, şu an bir şey paylaşamazsın. Bir yanlışlık olduğunu düşünüyorsan destek@bookishapp.online adresine yaz.',
+    reportClub: 'Kulübü şikâyet et',
   },
 
   social: {

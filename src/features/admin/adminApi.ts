@@ -148,8 +148,10 @@ export function fetchRecent(): Promise<AdminRecent[]> {
 
 export type AdminReport = {
   id: string;
-  kind: 'post' | 'comment' | 'postit' | 'club_message' | 'profile';
+  kind: 'post' | 'comment' | 'postit' | 'club_message' | 'profile' | 'club' | 'club_note';
   targetId: string;
+  // Who wrote what was reported; null once their account is gone.
+  reportedId: string | null;
   reason: string;
   details: string;
   excerpt: string;
@@ -168,6 +170,7 @@ export function fetchReports(): Promise<AdminReport[]> {
     id: r.id,
     kind: r.kind,
     targetId: r.target_id,
+    reportedId: r.reported ?? null,
     reason: r.reason,
     details: r.details,
     excerpt: r.excerpt,
@@ -188,18 +191,65 @@ export async function resolveReport(id: string, action: 'remove' | 'dismiss'): P
   return data === true;
 }
 
+const bookRow = (r: any): AdminBook => ({
+  id: r.id,
+  title: r.title,
+  author: r.author,
+  readers: r.readers,
+  reading: r.reading,
+  addedBy: r.added_by,
+  createdAt: r.created_at,
+  coverPath: r.cover_path ?? null,
+  coverUri: coverUri(r.cover_path ?? null),
+});
+
 export function fetchBooks(handAdded: boolean): Promise<AdminBook[]> {
-  return call('admin_books', { hand_added: handAdded }, (r) => ({
-    id: r.id,
-    title: r.title,
-    author: r.author,
-    readers: r.readers,
-    reading: r.reading,
-    addedBy: r.added_by,
-    createdAt: r.created_at,
-    coverPath: r.cover_path ?? null,
-    coverUri: coverUri(r.cover_path ?? null),
-  }));
+  return call('admin_books', { hand_added: handAdded }, bookRow);
+}
+
+// Any book in the catalogue whose title, author or id has `search` in it,
+// shelved or not, so a bad row nobody shelved can still be found.
+export function findBooks(search: string): Promise<AdminBook[]> {
+  return call('admin_find_books', { search }, bookRow);
+}
+
+// Puts a proper title and author in place of an unfit one. The book stays on
+// every shelf it is on.
+export async function fixBook(id: string, title: string, author: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_fix_book', { book: id, title, author });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
+// ── Suspending accounts ────────────────────────────────────────────────────
+// A suspended account can still sign in and see its own things, but can share
+// nothing, and what it wrote is hidden from everyone else. The database
+// enforces both; see supabase/migrations/20261212010000_moderasyon.sql.
+
+export async function suspendReader(readerId: string, reason: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_suspend', { reader: readerId, reason });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
+export async function unsuspendReader(readerId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_unsuspend', { reader: readerId });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
+// Suspended accounts and why, by id.
+export async function fetchSuspended(): Promise<Map<string, string>> {
+  const rows = await call('admin_suspended', undefined, (r) => [r.user_id as string, (r.reason as string) ?? ''] as const);
+  return new Map(rows);
+}
+
+// Empties a reader's name, bio and city, and with `handleToo` their username
+// (they pick a new one). Their photo goes separately, with removeAvatar.
+export async function clearProfile(readerId: string, handleToo: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_clear_profile', { reader: readerId, handle_too: handleToo });
+  if (error) throw new Error(error.message);
+  return data === true;
 }
 
 // Takes away a photo other readers see: a reader's profile photo or a

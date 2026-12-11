@@ -1,0 +1,38 @@
+import { Image } from 'expo-image';
+import { Directory, File as DiskFile, Paths } from 'expo-file-system';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+import { forgetLocalCopies } from '@/features/auth/localCopies';
+import { resetPercentMode } from '@/features/library/percentMode';
+import { resetDust } from '@/features/shelf/dustStore';
+
+// Everything of the account this phone still holds once it signs out, or the
+// account is deleted: the stored copies (localCopies.ts), the few choices
+// kept in memory without an id, the share cards left in the cache, pictures
+// of covers and readers in the image cache, and notifications still showing
+// in Notification Center. Runs on every sign-out, whatever caused it, and
+// never throws: signing out must not depend on any of it.
+export function forgetThisPhone(deleted = false) {
+  forgetLocalCopies(deleted);
+  resetPercentMode();
+  resetDust();
+  if (Platform.OS === 'web') return;
+  forgetShareCards();
+  Image.clearMemoryCache().catch(() => {});
+  Image.clearDiskCache().catch(() => {});
+  Notifications.dismissAllNotificationsAsync().catch(() => {});
+  Notifications.setBadgeCountAsync(0).catch(() => {});
+}
+
+// The pictures shareCard (features/share/shareImage.ts) leaves in the cache
+// folder, named after their card.
+function forgetShareCards() {
+  try {
+    for (const item of new Directory(Paths.cache).list()) {
+      if (item instanceof DiskFile && item.name.endsWith('.png')) item.delete();
+    }
+  } catch (error) {
+    console.warn('Share cards not removed', error instanceof Error ? error.message : error);
+  }
+}

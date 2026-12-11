@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { tellNoRoom } from '@/features/shelf/makeRoom';
+import { catalogueWrites, unknownSearchIds } from '@/features/library/catalogue';
 import { track } from '@/lib/track';
 import { addBooksToShelf, loadShelf, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
@@ -12,6 +13,7 @@ import { everyRow } from '@/lib/everyRow';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import { isHobby, isPuzzleKind, type PuzzleDetails, type PuzzleKind } from '@/features/hobby/hobby';
 import { flushPush } from '@/features/notifications/push';
+import { suspendedOr } from '@/features/safety/suspension';
 import { supabase } from '@/lib/supabase';
 import { isDarkColor } from '@/theme';
 import { t } from '@/i18n';
@@ -145,7 +147,7 @@ function write(label: string, run: (userId: string) => PromiseLike<{ error: { me
       console.warn(`Not saved: ${label}`, error.message);
       if (!warned) {
         warned = true;
-        showToast(t().common.saveFailed);
+        showToast(suspendedOr(error, t().common.saveFailed));
         setTimeout(() => (warned = false), 10000);
       }
     });
@@ -308,14 +310,21 @@ function bookRow(userId: string, book: Book, coverPath?: string | null) {
 // Books found online (their ids start isbn-, gb- or ol-) go into the
 // catalogue through the book-search function, which reads their title,
 // author and pages again from the source; the app only says how the spine
-// looks. Hand-added books and the built-in ones are written directly.
-const fromSearch = (book: Book) => /^(isbn|gb|ol)-/.test(book.id);
+// looks. Hand-added books and the built-in ones are written directly. See
+// catalogue.ts for why a search book is never written directly.
+// Search ids the catalogue is known to hold, so each is looked up once.
+const inCatalogue = new Set<string>();
 
 async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { message: string } | null }> {
-  const found = books.filter(fromSearch);
-  let direct = books.filter((book) => !fromSearch(book));
-  for (let start = 0; start < found.length; start += 40) {
-    const batch = found.slice(start, start + 40);
+  const unknown = unknownSearchIds(books, inCatalogue);
+  for (let start = 0; start < unknown.length; start += 100) {
+    const { data, error } = await supabase.from('books').select('id').in('id', unknown.slice(start, start + 100));
+    if (error) return { error };
+    (data ?? []).forEach((row: { id: string }) => inCatalogue.add(row.id));
+  }
+  const { viaSearch, direct } = catalogueWrites(books, inCatalogue);
+  for (let start = 0; start < viaSearch.length; start += 40) {
+    const batch = viaSearch.slice(start, start + 40);
     const { error } = await supabase.functions.invoke('book-search', {
       body: {
         save: batch.map((book) => ({
@@ -335,11 +344,17 @@ async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { me
         })),
       },
     });
-    // Until the function that can save is deployed, written as before.
-    if (error) direct = [...direct, ...batch];
+    // Tried again with the next write; the shelf keeps the book meanwhile.
+    if (error) return { error: { message: error.message || 'book-search failed' } };
+    batch.forEach((book) => inCatalogue.add(book.id));
   }
   if (!direct.length) return { error: null };
   return supabase.from('books').upsert(direct.map((book) => bookRow(userId, book)), { onConflict: 'id', ignoreDuplicates: true });
+}
+
+// Puts a book a post is about in the catalogue, the same way the shelf does.
+export function ensureInCatalogue(userId: string, book: Book) {
+  return ensureBooks(userId, [book]);
 }
 
 // The catalogue lives on the server too; a book is put there the first

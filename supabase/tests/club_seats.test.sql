@@ -1,14 +1,18 @@
--- A club's own member limit (20261207050000_kulup_uye_siniri.sql).
+-- A club's own member limit (20261207050000_kulup_uye_siniri.sql), with
+-- create_club as it stands since 20261211000000_acik_kulupler.sql and
+-- 20261211050000_kulup_limiti.sql: seats and openness both have defaults.
 --
 -- csela founds a club of three; csmert and csnur join; csoya finds it full.
+--
+-- This file never skips: every migration it needs is in supabase/migrations.
+-- If create_club changes shape again, it fails here instead of going quiet.
 
 do $$
 declare
   club uuid;
 begin
-  if to_regprocedure('public.create_club(text, text, text, text, date, int)') is null then
-    raise notice 'skip  club member limits are not applied';
-    return;
+  if to_regprocedure('public.create_club(text, text, text, text, date, int, boolean)') is null then
+    raise exception 'club_seats: create_club(text, text, text, text, date, int, boolean) is missing';
   end if;
   insert into tests.ids select h, tests.reader(h) from unnest(array['csela', 'csmert', 'csnur', 'csoya']) h;
   insert into public.books (id, title, pages) values ('cs1', 'Üç Kişilik Kitap', 150) on conflict do nothing;
@@ -25,9 +29,6 @@ declare
   p record;
   old uuid;
 begin
-  if to_regprocedure('public.create_club(text, text, text, text, date, int)') is null then
-    return;
-  end if;
   select invite_code into code from public.clubs where id = tests.id('csclub');
   perform tests.check((select max_members from public.clubs where id = tests.id('csclub')) = 3, 'the founder sets the limit');
 
@@ -80,5 +81,6 @@ begin
   old := public.create_club('Eski', '', '#2F4A3A', 'cs1', null);
   execute 'reset role';
   perform tests.check((select max_members from public.clubs where id = old) = 30, 'an old app still founds a club of 30');
+  perform tests.check(not (select is_public from public.clubs where id = old), 'an old app founds a club for the invited only');
 end;
 $$;

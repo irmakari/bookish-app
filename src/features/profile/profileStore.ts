@@ -5,6 +5,7 @@ import { showToast } from '@/components/ui';
 import { type Bookplate, bookplateFrom, DEFAULT_BOOKPLATE } from '@/features/bookplate/bookplate';
 import { isLocal, uploadPicture } from '@/features/library/libraryStore';
 import { refreshInbox } from '@/features/notifications/inboxStore';
+import { suspendedOr } from '@/features/safety/suspension';
 import { supabase } from '@/lib/supabase';
 import { currentLanguage, t, useLanguage } from '@/i18n';
 
@@ -162,7 +163,7 @@ export function updateProfile(change: Partial<Profile>) {
     supabase.from('profiles').update(row).eq('id', owner).then(({ error }) => {
       if (error) {
         console.warn('Profile not saved', error.message);
-        showToast(t().editProfile.changeNotSaved);
+        showToast(suspendedOr(error, t().editProfile.changeNotSaved));
       }
     });
   }

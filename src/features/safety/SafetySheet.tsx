@@ -13,7 +13,9 @@ import { t } from '@/i18n';
 // message or profile: report it, and block its writer. One sheet for every
 // place, so the words and the steps are the same everywhere.
 
-export type SafetyTarget = { kind: ReportKind; id: string; person: Friend };
+// `person` is whoever wrote it, offered for blocking too; an open club seen
+// from outside has no one to name.
+export type SafetyTarget = { kind: ReportKind; id: string; person?: Friend };
 
 
 // Asks, then blocks. Returns whether the reader went ahead.
@@ -72,7 +74,9 @@ export function SafetySheet({ target, onClose }: SafetySheetProps) {
     if (ok) setSent(true);
   };
 
-  const blocked = target ? isBlocked(target.person.id, state) : false;
+  // Nothing to offer blocking for when there is no one to block.
+  const person = target?.person;
+  const blocked = person ? isBlocked(person.id, state) : true;
 
   return (
     <Sheet
@@ -83,12 +87,12 @@ export function SafetySheet({ target, onClose }: SafetySheetProps) {
     >
       {target && sent ? (
         <View style={styles.body}>
-          {blocked ? null : (
+          {blocked || !person ? null : (
             <Button
               variant="secondary"
-              label={t().safety.blockToo(target.person.name)}
+              label={t().safety.blockToo(person.name)}
               onPress={async () => {
-                if (await confirmBlock(target.person)) close();
+                if (await confirmBlock(person)) close();
               }}
             />
           )}
@@ -115,9 +119,9 @@ export function SafetySheet({ target, onClose }: SafetySheetProps) {
             multiline
           />
           <Button label={t().safety.report} disabled={!reason} loading={sending} onPress={send} />
-          {target.kind !== 'profile' && !blocked ? (
+          {target.kind !== 'profile' && !blocked && person ? (
             <Text variant="caption" color="textMuted" align="center">
-              {t().safety.justBlock(target.person.name)}
+              {t().safety.justBlock(person.name)}
             </Text>
           ) : null}
         </View>

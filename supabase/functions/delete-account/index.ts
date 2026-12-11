@@ -1,8 +1,9 @@
 // Deletes the signed-in reader's account for good. Their files go first
-// (avatar, journal photos, cover photos nobody else needs), then the account
-// itself, which takes every row under it along (on delete cascade). If a
-// file cannot be removed the account is left as it is, so asking again
-// finishes the job instead of leaving files behind with no owner.
+// (avatar, journal and planner photos, cover photos nobody else needs), then
+// the account itself, which takes every row under it along (on delete
+// cascade). If a file cannot be removed the account is left as it is, so
+// asking again finishes the job instead of leaving files behind with no
+// owner.
 //
 // Runs with the service role (SUPABASE_SERVICE_ROLE_KEY, set by Supabase
 // for every function), which the app never sees. The caller is known only
@@ -61,8 +62,9 @@ Deno.serve(async (req) => {
   const uid = auth.user.id;
 
   try {
-    // Their own pictures: the avatar and every journal photo.
-    for (const bucket of ['avatars', 'journal']) {
+    // Their own pictures: the avatar, every journal photo and every planner
+    // photo (a planner's cover and pages, shared ones too).
+    for (const bucket of ['avatars', 'journal', 'planners']) {
       await remove(admin, bucket, await filesUnder(admin, bucket, uid));
     }
 

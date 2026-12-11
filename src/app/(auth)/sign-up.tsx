@@ -74,7 +74,19 @@ export default function SignUpScreen() {
           ? s.handleFree(handle)
           : s.handleNote;
 
+  // Once at a time: the Return key reaches here even while the button is busy.
+  const busy = useRef(false);
   const submit = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await trySubmit();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const trySubmit = async () => {
     setShowErrors(true);
     setFailure(null);
     if (nameError || handleError || emailError || passwordError) return;

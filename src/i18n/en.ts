@@ -13,6 +13,12 @@ const ordinal = (n: number) => {
 
 export const en: Strings = {
   common: {
+    crashTitle: 'Something went wrong',
+    crashBody: 'This page couldn’t open. Your books and notes are safe; you can try again.',
+    crashRetry: 'Try again',
+    crashHome: 'Back to the shelf',
+    missingTitle: 'This page isn’t here',
+    missingBody: 'The link may be out of date or mistyped.',
     notAllowed: 'This text has language that can’t be shared on Bookish. Change it and try again.',
     back: 'Back',
     close: 'Close',
@@ -729,7 +735,7 @@ export const en: Strings = {
     removePhoto: 'Remove photo',
     pagePhoto: 'Photo of the page',
     fromGallery: 'From your photos',
-    photoNote: 'The photo is kept with the quote. Reading the text automatically is coming soon; for now, type the line you underlined below.',
+    photoNote: 'The photo is kept with the quote. Type the line you underlined below.',
     quote: 'Quote',
     quotePlaceholder: 'The line you underlined',
     saveQuote: 'Add quote',
@@ -1007,6 +1013,7 @@ export const en: Strings = {
     leaveBody: 'You’ll need the invite code to join again.',
     leaveConfirm: 'Leave',
     failed: 'That didn’t work. Check your internet connection.',
+    moderated: 'This club was closed after a report. Its name and description can’t be changed, and it can’t be opened again.',
     youAt: (where, page) => `${where} · you’re on p. ${page}`,
     firstNote: 'Leave the first note. It’s pinned to the page you’re on; those behind you read it when they get there.',
     sealedNote: (page) => `Page ${page}, sealed note`,
@@ -1336,7 +1343,15 @@ export const en: Strings = {
   },
 
   safety: {
-    nouns: { post: 'post', comment: 'comment', postit: 'post-it', club_message: 'message', profile: 'profile' },
+    nouns: {
+      post: 'post',
+      comment: 'comment',
+      postit: 'post-it',
+      club_message: 'message',
+      profile: 'profile',
+      club: 'club',
+      club_note: 'club note',
+    },
     blockTitle: (name) => `Block ${name}?`,
     blockBody:
       'You won’t see each other’s posts, comments, post-its, notes, shelves or club messages. Follows are removed on both sides. We don’t tell them they’ve been blocked.',
@@ -1361,6 +1376,8 @@ export const en: Strings = {
     tooMany: 'You’ve sent enough reports for today. You can send more tomorrow.',
     goneContent: 'This content is no longer there.',
     sendFailed: 'Couldn’t send. Check your internet connection.',
+    suspended: 'Your account has been suspended, so you can’t share anything right now. If you think this is a mistake, write to destek@bookishapp.online.',
+    reportClub: 'Report this club',
   },
 
   social: {

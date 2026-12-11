@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 
@@ -29,7 +30,12 @@ import { colors, type ColorName, radii, spacing, themed, type TextVariant, typog
 const variants = Object.keys(typography) as TextVariant[];
 const roles = Object.keys(colors) as ColorName[];
 
+// A developer page: in a release build the link goes to the shelf instead.
 export default function StyleGuideScreen() {
+  return __DEV__ ? <StyleGuide /> : <Redirect href="/" />;
+}
+
+function StyleGuide() {
   const [side, setSide] = useState<'a' | 'b'>('a');
   const [tab, setTab] = useState('all');
   const [chip, setChip] = useState('read');

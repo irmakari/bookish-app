@@ -4,6 +4,7 @@ import { forgetPushToken } from '@/features/notifications/push';
 import { supabase } from '@/lib/supabase';
 
 import { holdSignIn, releaseSignIn } from './AuthProvider';
+import { forgetThisPhone } from './forgetThisPhone';
 import { fetchFailure, isEmailLogin } from './rules';
 import { t } from '@/i18n';
 
@@ -149,19 +150,25 @@ export async function cancelPasswordReset(): Promise<void> {
 // Signs out of this device only; the reader stays signed in on their others.
 // Works offline too: the session here is dropped even if the server cannot
 // be told. The phone stops getting the account's notifications first, if
-// the server answers in time.
+// the server answers in time. It forgets its copy of the account the moment
+// the session goes (AuthProvider), and once more here, after any write that
+// was still on its way has landed.
 export async function signOut(): Promise<AuthResult> {
   await Promise.race([forgetPushToken(), new Promise((resolve) => setTimeout(resolve, 3000))]);
   const { error } = await supabase.auth.signOut({ scope: 'local' });
-  return error ? { ok: false, message: describe(error) } : { ok: true, value: undefined };
+  forgetThisPhone();
+  if (error) return { ok: false, message: describe(error) };
+  return { ok: true, value: undefined };
 }
 
 // Removes the account and everything kept under it, for good: the files
 // in storage too, which only the delete-account function on the server can
 // reach. If anything is left it fails as a whole and can simply be retried.
+// The phone's copy of the account goes with it.
 export async function deleteAccount(): Promise<AuthResult> {
   const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
   if (error) return { ok: false, message: t().auth.errors.deleteFailed };
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  forgetThisPhone(true);
   return { ok: true, value: undefined };
 }

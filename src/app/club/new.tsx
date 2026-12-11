@@ -8,6 +8,7 @@ import { AccessPicker } from '@/features/club/AccessPicker';
 import { BookPicker, deadlineFrom, DeadlinePicker } from '@/features/club/BookPicker';
 import { createClub, MAX_SEATS } from '@/features/club/clubStore';
 import { SeatPicker } from '@/features/club/SeatPicker';
+import { suspendedOr } from '@/features/safety/suspension';
 import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
@@ -61,7 +62,7 @@ export default function NewClubScreen() {
     } catch (error) {
       const message = (error as Error).message;
       console.warn('Club not made', message);
-      showToast(message.includes('Too many clubs founded') ? words.tooManyFounded : words.createFailed);
+      showToast(message.includes('Too many clubs founded') ? words.tooManyFounded : suspendedOr({ message }, words.createFailed));
       setSaving(false);
     }
   };

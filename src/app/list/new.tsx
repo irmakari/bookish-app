@@ -11,6 +11,7 @@ import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+import { suspendedOr } from '@/features/safety/suspension';
 
 const visibilities: LibraryVisibility[] = ['private', 'friends', 'public'];
 
@@ -53,8 +54,8 @@ export default function ListFormScreen() {
         allowLeave();
         router.replace({ pathname: '/list/[id]', params: { id: made } });
       }
-    } catch {
-      showToast(t().lists.saveFailed);
+    } catch (error) {
+      showToast(suspendedOr(error as Error, t().lists.saveFailed));
       setSaving(false);
     }
   };

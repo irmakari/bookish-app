@@ -1,13 +1,16 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { type ErrorBoundaryProps, type Href, router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ConfirmHost, ToastHost } from '@/components/ui';
+import { Button, ConfirmHost, Text, ToastHost } from '@/components/ui';
 import { useMarkSeen } from '@/features/admin/adminApi';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { keepInvite, takeInvite } from '@/features/auth/pendingInvite';
 import { BookOpenHost } from '@/features/book/BookOpenHost';
 import { useServerProfile } from '@/features/profile/profileStore';
 // Registers the reader's library over the catalogue before any screen reads it.
@@ -28,10 +31,65 @@ import { useStillReadingReminder } from '@/features/club/stillReading';
 import { useReadingActivity } from '@/features/club/readingActivity';
 import { useReminderSync } from '@/features/reminders/reminders';
 import { useTheme } from '@/features/theme';
-import { colors, fontAssets, isDarkTheme } from '@/theme';
-import { useLanguage } from '@/i18n';
+import { colors, fontAssets, isDarkTheme, spacing } from '@/theme';
+import { t, useLanguage } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync();
+
+// A page that throws while drawing shows this instead of a blank screen. Only
+// what is on the device is used here: no sign-in, no network.
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    console.warn('Page failed', error.message);
+    // The splash may still be up if the very first page failed.
+    SplashScreen.hideAsync();
+  }, [error]);
+  return (
+    <View
+      style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: spacing.xl, gap: spacing.md }}
+    >
+      <Text variant="heading" align="center">
+        {t().common.crashTitle}
+      </Text>
+      <Text color="textSecondary" align="center">
+        {t().common.crashBody}
+      </Text>
+      {/* Trying again draws the app anew from its first page. */}
+      <Button label={t().common.crashRetry} onPress={retry} />
+    </View>
+  );
+}
+
+// An invite link opened while signed out is kept and opened after sign-in
+// (the signed-out side has no club or challenge pages to land on).
+function usePendingInvite(signedIn: boolean, loading: boolean, ready: boolean) {
+  const signedOut = useRef(false);
+  useEffect(() => {
+    signedOut.current = !loading && !signedIn;
+  }, [loading, signedIn]);
+  // The link the app was opened with, once it is known who is signed in
+  // (while sign-in loads, the reader may well be signed in already). Asked
+  // once: signing out later must not bring back an old link.
+  const askedFirst = useRef(false);
+  useEffect(() => {
+    if (loading || askedFirst.current) return;
+    askedFirst.current = true;
+    if (!signedIn) Linking.getInitialURL().then(keepInvite, () => {});
+  }, [loading, signedIn]);
+  // Every link opened while the app runs, the same one twice included.
+  useEffect(() => {
+    const listener = Linking.addEventListener('url', ({ url }) => {
+      if (signedOut.current) keepInvite(url);
+    });
+    return () => listener.remove();
+  }, []);
+  useEffect(() => {
+    if (!ready || !signedIn) return;
+    const path = takeInvite();
+    // After the signed-in pages are in place.
+    if (path) setTimeout(() => router.push(path as Href));
+  }, [ready, signedIn]);
+}
 
 export default function RootLayout() {
   return (
@@ -70,6 +128,7 @@ function RootNavigator() {
   useReadingActivity();
   // Once the pages are there to open.
   usePushTaps(signedIn && ready);
+  usePendingInvite(signedIn, loading, ready);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -160,6 +219,20 @@ function RootNavigator() {
           <Stack.Screen name="journal/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="wrapped" options={{ animation: 'fade' }} />
           <Stack.Screen name="admin" />
+          {/* Every page of the signed-in side is named here: one left out
+              would be reachable signed out, through a link. */}
+          <Stack.Screen name="add/planner" />
+          <Stack.Screen name="planner/[id]" />
+          <Stack.Screen name="goal" />
+          <Stack.Screen name="lists" />
+          <Stack.Screen name="list/[id]" />
+          <Stack.Screen name="list/new" />
+          <Stack.Screen name="challenge/index" />
+          <Stack.Screen name="challenge/[id]" />
+          <Stack.Screen name="challenge/new" />
+          <Stack.Screen name="challenge/join" />
+          <Stack.Screen name="challenge/invite" />
+          <Stack.Screen name="challenge/invites" />
           </Stack.Protected>
         </Stack>
         <BookOpenHost />

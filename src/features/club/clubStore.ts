@@ -7,6 +7,7 @@ import { me, personFromRow } from '@/features/feed/feedStore';
 import { fetchUnknownBooks, libraryState, newId, saveToCatalogue, setStatus } from '@/features/library/libraryStore';
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
+import { suspendedOr } from '@/features/safety/suspension';
 import { supabase } from '@/lib/supabase';
 import { t } from '@/i18n';
 
@@ -534,7 +535,7 @@ export function addClubNote(clubBookId: string, page: number, text: string) {
     .then(({ error }) => {
       if (!error) return;
       console.warn('Not saved: club note', error.message);
-      showToast(t().club.noteFailed);
+      showToast(suspendedOr(error, t().club.noteFailed));
       refreshNotes(clubBookId);
     });
 }
@@ -691,7 +692,7 @@ export function sendClubMessage(club: Club, text: string, replyTo?: string) {
         return;
       }
       console.warn('Not sent: club message', error.message);
-      showToast(t().club.messageFailed);
+      showToast(suspendedOr(error, t().club.messageFailed));
       commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });
     });
 }

@@ -15,7 +15,7 @@ Metinlerdeki iç bağlantılar (`gizlilik-politikasi`, `privacy-policy` vb.) bu 
 - Veri sorumlusu: Irmak Arı.
 - Adres: yalnızca "İstanbul, Türkiye". KVKK tam adres istiyor. Avukata sorulacak, gerekirse bir iş adresi ya da sanal ofis adresiyle değiştirilecek.
 - Supabase bölgesi: eu-central-1 (Frankfurt). Resend ise eu-west-1 (İrlanda).
-- Tarih: 7 Aralık 2026. Yayından önce metin değişirse tarih de güncellenmeli.
+- Tarih: 11 Aralık 2026 (gizlilik politikası; kullanım ölçümü, askıya alma ve silme ayrıntıları eklendi). Yayından önce metin değişirse tarih de güncellenmeli. **Web sitesindeki sayfalar da bu metinle güncellenmeli.**
 
 ## Karar ve kontrol gerektirenler
 
@@ -32,4 +32,6 @@ Metinlerdeki iç bağlantılar (`gizlilik-politikasi`, `privacy-policy` vb.) bu 
 - Şikâyetler içeriğin bir kopyasını (`excerpt`) tutar. Şikâyet edilen kişi silinince `reported` boşalır ama kopya kalır.
 - Bildirim kutusu 90 günden eski kayıtları siler.
 - Kitap araması sunucudan (Google Books, Open Library) yapılır. Open Library kapakları telefondan doğrudan yüklenir.
-- Analiz, reklam ya da takip aracı yok. Uygulama yeni bir veri türü toplamaya başlarsa gizlilik politikası ve App Store'daki gizlilik etiketi de güncellenmeli.
+- Üçüncü taraf analiz, reklam ya da takip aracı yok. Birinci taraf kullanım ölçümü var (`user_days`: açılan günler; `events`: shelf_full, shelf_swap, postit_limit, decor_limit, club_limit; `20261211030000_olcum.sql`, `src/lib/track.ts`). Kullanıcıya bağlı, takip için değil; App Store gizlilik etiketinde "Usage Data → Product Interaction → Analytics, Linked to You, Not used for tracking" olarak beyan edilir. Yeni bir olay adı ya da veri türü eklenirse politika ve etiket de güncellenmeli.
+- Hesap silme `avatars`, `journal`, `planners` ve `covers` (başkası kullanmıyorsa) kovalarını temizler; çıkış ve silmede telefondaki `bookish.*` kopyaları silinir.
+- Yönetici bir hesabı askıya alabilir (`public.suspensions` tablosu: kullanıcı, neden, tarih; hesap silinince kendiliğinden gider). Askıdaki hesabın içeriği başkalarına gösterilmez ve hesap yeni içerik paylaşamaz; bunu veritabanı uygular (`supabase/migrations/20261212010000_moderasyon.sql`).

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { View } from 'react-native';
 
 import { BackButton, Button, ListGroup, ListRow, PageHeader, Screen, Text } from '@/components/ui';
@@ -28,7 +28,8 @@ export default function ShowcaseScreen() {
   const userId = session?.user.id;
   const on = showcaseOn();
 
-  if (!__DEV__) return null;
+  // In a release build the link goes to the shelf instead.
+  if (!__DEV__) return <Redirect href="/" />;
 
   return (
     <Screen scroll contentStyle={styles.content}>

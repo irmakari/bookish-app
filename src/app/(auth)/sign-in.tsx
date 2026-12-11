@@ -28,7 +28,19 @@ export default function SignInScreen() {
   const loginError = isValidEmail(login) || isValidUsername(login) ? undefined : s.loginMissing;
   const passwordError = password ? undefined : s.passwordMissing;
 
+  // Once at a time: the Return key reaches here even while the button is busy.
+  const busy = useRef(false);
   const submit = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await trySubmit();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const trySubmit = async () => {
     setShowErrors(true);
     setFailure(null);
     if (loginError || passwordError) return;

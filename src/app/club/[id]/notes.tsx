@@ -16,6 +16,7 @@ import {
   useClubs,
 } from '@/features/club/clubStore';
 import { useLibrary } from '@/features/library/libraryStore';
+import { SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { sendOnEnter, useKeyboardVisible } from '@/lib/keyboard';
@@ -39,6 +40,8 @@ export default function ClubNotesScreen() {
   const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
   const { inputRef, text, onChangeText, take } = useComposer();
   const [page, setPage] = useState<string | null>(null);
+  // Someone else's note the reader is reporting.
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
   const notePage = Math.max(0, Math.min(book?.pages ?? 0, Number(page ?? myPage) || 0));
 
   useFocusEffect(
@@ -153,7 +156,17 @@ export default function ClubNotesScreen() {
                         {t().common.delete}
                       </Text>
                     </Pressable>
-                  ) : null}
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setReporting({ kind: 'club_note', id: note.id, person: note.friend })}
+                      hitSlop={6}
+                    >
+                      <Text variant="caption" color="textMuted">
+                        {t().safety.report}
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
               </View>
             </Pressable>
@@ -202,6 +215,7 @@ export default function ClubNotesScreen() {
           </Pressable>
         </View>
       )}
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
     </KeyboardAvoidingView>
   );
 }

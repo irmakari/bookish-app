@@ -1,6 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
+import { forgetThisPhone } from '@/features/auth/forgetThisPhone';
+import { leavesThisPhone } from '@/features/auth/localCopies';
 import { supabase } from '@/lib/supabase';
 
 type AuthState = {
@@ -35,7 +37,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     publishLatest = publish;
 
     // Fires once with the stored session, then on every sign-in and sign-out.
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // However the account left (signing out, offline too, or the server
+      // ending the session), the phone forgets its copy of it. Supabase
+      // drops the session here before it asks the server anything.
+      if (leavesThisPhone(event)) forgetThisPhone();
       latest = session;
       if (!held) publish();
     });

@@ -1,12 +1,12 @@
 # Privacy Policy
 
-Last updated: 7 December 2026
+Last updated: 11 December 2026
 
 Bookish is a reading journal. You keep your shelf, your notes and your reading days in it, and you can share them with friends if you want to. This page explains what information is collected when you use Bookish, where it is kept, who can see it, and what rights you have over it.
 
 In short:
 
-- There are no ads in Bookish. We do not sell your data, and we do not use any analytics or tracking tools that follow you.
+- There are no ads in Bookish. We do not sell your data, and we do not use any third-party analytics or tracking tools. We count how the app is used only on our own server, in a limited way (see "Usage measurement").
 - We do not access your location, your contacts or your advertising identifier.
 - A new account's shelf is visible only to you at first. Your notes stay with you unless you choose to share them.
 - You can delete your account permanently from inside the app at any time.
@@ -56,6 +56,7 @@ When you add a book to your shelf, its title, author, page count, publisher, ISB
 
 - **Push token:** If you allow notifications, we keep your device's push token and operating system (iOS or Android) so we can send notifications to your phone.
 - **Last opened:** When you last opened the app, to the nearest hour. We use it to see whether accounts are still in use. It is never shown to other readers.
+- **Usage measurement:** The days on which you open the app (the date only, no time of day, in Istanbul time) and a few fixed events: your shelf filling up, swapping a book from the shelf into the box, and reaching the post-it, decoration or club limit. An event carries at most a small number or kind (for example, whether you hit the club limit while joining or while founding one). The books you read, what you write, your searches and your device details are not part of these records. They are linked to your account and kept only on our own server (Supabase). They are never sent to any third party, advertiser or analytics company, and they are not used to track you across other apps or websites. The admin sees them only as totals, never one by one (for example, how many readers came on a given day, or how many new readers came back a week later). We use them to understand which features work and whether the limits are right.
 - **Book searches:** When you search for a book, the text you type is passed to Google Books and Open Library by our server. The request comes from our server and is not linked to your account or your device.
 
 ### What stays on your phone
@@ -76,7 +77,8 @@ We do not collect your location, contacts, microphone, health data or advertisin
 | Creating your account, signing you in, keeping your shelf and notes, and providing the app's features | Performance of a contract (KVKK art. 5/2-c; GDPR art. 6(1)(b)) |
 | Sending confirmation codes and password reset emails | Performance of a contract |
 | Sending notifications about your friends and clubs. This happens only if you allow notifications, and you can turn each kind off in Settings > Notifications. | Performance of a contract, and the permission you grant on your phone |
-| Reviewing reports, removing content that breaks the rules, and preventing abuse and security problems | Legitimate interests (KVKK art. 5/2-f; GDPR art. 6(1)(f)) |
+| Understanding and improving how the app is used, as totals (usage measurement) | Legitimate interests (KVKK art. 5/2-f; GDPR art. 6(1)(f)) |
+| Reviewing reports, removing content that breaks the rules, suspending accounts that break them, and preventing abuse and security problems | Legitimate interests (KVKK art. 5/2-f; GDPR art. 6(1)(f)) |
 | Responding to lawful requests | Legal obligation |
 
 We do not use your information for advertising or profiling, and we do not sell it.
@@ -92,12 +94,15 @@ We do not use your information for advertising or profiling, and we do not sell 
 | Your wish list, reading sessions and stats | Only you |
 | Your posts and comments | Everyone signed in to Bookish |
 | Your post-its | Only you and the person you left the post-it for |
-| Your club messages and reading room sittings | Members of that club |
+| Your club messages, club notes and reading room sittings | Members of that club |
+| An open club's name and description | Everyone signed in to Bookish |
 | Your email address | No other reader |
 
-When you block someone, neither of you sees the other's posts, comments, post-its, notes, shelf or club messages. Your names and profile photos still appear, for example in a club's member list.
+When you block someone, neither of you sees the other's posts, comments, likes, post-its, notes, club notes, lists, follow lists, shelf or club messages, and neither of you can comment on or like the other's posts. Your names and profile photos still appear, for example in a club's member list.
 
-**Admin access:** To review reports and run the app, the admin can see reported content, the list of users, the lists of books and clubs, and when accounts were last active. The admin screen does not show email addresses or club chats. Direct database access, for fixing technical problems, is limited to the data controller.
+**Suspended accounts:** The admin can suspend an account that shares content against the rules. A suspended account can still sign in and see its own shelf but cannot share anything new, and what it shared is hidden from others while the suspension lasts. Once it is lifted, the content shows again.
+
+**Admin access:** To review reports and run the app, the admin can see reported content, the list of users, the lists of books and clubs, when accounts were last active, and the totals of the usage measurement. When a new report arrives, the admin gets a notification that says only what kind of thing was reported, not who reported it. The admin screen does not show email addresses or club chats. Direct database access, for fixing technical problems, is limited to the data controller.
 
 ## 5. Service providers that process your data
 
@@ -123,8 +128,11 @@ We do not share your information with anyone else. The only exception is a lawfu
 ## 6. How long we keep it
 
 - **While your account exists,** we keep your information.
-- **When you delete your account,** the following are deleted immediately: your profile, shelf, notes, quotes, photos, lists, reading sessions, posts, comments, post-its, follows and push tokens. Clubs and challenges you created close for everyone.
+- **When you delete your account,** the following are deleted immediately: your profile, shelf, notes, quotes, photos (planner photos included), lists, reading sessions, posts, comments, post-its, follows, push tokens and usage measurement records. The copy the app keeps on your phone is deleted too. Clubs and challenges you created close for everyone.
+- **Usage measurement** records (the days you opened the app, and events) are kept while your account exists and are deleted with it.
+- **When you sign out,** the copy the app keeps on your phone for that account is deleted; your account and the information on our server stay as they are.
 - **Notifications inbox** entries are deleted automatically after 90 days.
+- **Suspended accounts:** When we suspend an account for breaking the rules, the date and a short reason are kept until the suspension is lifted or the account is deleted.
 - **Reports:** When content is reported, a copy of it is kept so the report can be reviewed even if the content is later deleted. This copy stays as a moderation record even if the reported person deletes their account. Reports you sent are deleted with your account.
 - **Shared book catalogue:** Book information you added stays in the catalogue after your account is deleted, but it is no longer linked to you. A cover photo you uploaded stays if other readers use it. If nobody uses it, it is deleted.
 - **Backups:** Deleted data is removed for good from server backups once their retention period ends.

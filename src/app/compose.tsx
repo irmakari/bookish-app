@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
 import {
@@ -112,9 +112,12 @@ export default function ComposeScreen() {
     },
   );
 
+  // Shared once: a second tap before the page has gone must not post twice.
+  const sent = useRef(false);
   const share = () => {
-    if (problem) return;
+    if (problem || sent.current) return;
     if (hasBlockedWord(text)) return showToast(t().common.notAllowed);
+    sent.current = true;
     allowLeave();
     if (editing) {
       editPost(editing.id, {

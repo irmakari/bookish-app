@@ -13,6 +13,7 @@ import { successFeedback, tapFeedback } from '@/lib/haptics';
 import { goBack, useConfirmLeave } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 import { locale, t } from '@/i18n';
+import { suspendedOr } from '@/features/safety/suspension';
 
 // A new challenge, one question at a time: who with, what counts, until
 // when and how many, and last what it is called, with names to pick from.
@@ -179,7 +180,7 @@ export default function NewChallengeScreen() {
       id = await createChallenge({ title: name, kind, target: amount, ...range });
     } catch (error) {
       console.warn('Challenge not made', (error as Error).message);
-      showToast(t().challenge.startFailed);
+      showToast(suspendedOr(error as Error, t().challenge.startFailed));
       setSaving(false);
       return;
     }

@@ -44,6 +44,17 @@ export function setPercentMode(bookId: string, on: boolean) {
   listeners.forEach((listener) => listener());
 }
 
+// Forgets the choices, on sign-out: they belong to the account that made them.
+export function resetPercentMode() {
+  books = new Set();
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing kept to remove.
+  }
+  listeners.forEach((listener) => listener());
+}
+
 // Whether this book is followed by percentage. A book whose page count is
 // unknown cannot be: there is no page to turn the percentage into.
 export function usePercentMode(bookId: string, pages: number): boolean {

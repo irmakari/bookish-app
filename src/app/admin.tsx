@@ -15,10 +15,13 @@ import {
   PageHeader,
   Screen,
   SearchField,
+  Sheet,
   showToast,
   StatTile,
   Tabs,
   Text,
+  TextField,
+  useAfterSheet,
 } from '@/components/ui';
 import {
   type AdminBook,
@@ -26,7 +29,11 @@ import {
   type AdminOverview,
   type AdminRecent,
   type AdminUser,
+  clearProfile,
   fetchBooks,
+  fetchSuspended,
+  findBooks,
+  fixBook,
   fetchClubs,
   fetchOverview,
   fetchRecent,
@@ -36,6 +43,8 @@ import {
   fetchUsers,
   removeAvatar,
   removeBookCover,
+  suspendReader,
+  unsuspendReader,
   useIsAdmin,
 } from '@/features/admin/adminApi';
 import { signOut } from '@/features/auth/authApi';
@@ -72,7 +81,30 @@ const reportKinds: Record<AdminReport['kind'], string> = {
   postit: 'Post-it',
   club_message: 'Kulüp mesajı',
   profile: 'Profil',
+  club: 'Kulüp',
+  club_note: 'Kulüp notu',
 };
+
+// What "Kaldır" does to each kind, said before it is done.
+const removeNote: Partial<Record<AdminReport['kind'], string>> = {
+  profile: 'Ad, tanıtım ve şehir silinir. Kullanıcı adı, fotoğraf ve hesap yerinde kalır.',
+  club: 'Kulübün adı “Kulüp” olur, tanıtımı silinir ve açık kulüpler listesinden çıkar. Üyeler ve sohbet kalır.',
+};
+
+// Asks, suspends and says how it went. True when it was done.
+async function suspend(readerId: string, who: string, reason: string): Promise<boolean> {
+  const asked =
+    'Gönderi, yorum, mesaj, not ve post-it paylaşamaz, kimseyi takip edemez, kulübe katılamaz; yazdıkları başkalarına görünmez. Giriş yapabilir ve kendi rafını görür. Sonra geri alınabilir.';
+  if (!(await confirm(`${who} askıya alınsın mı?`, asked, 'Askıya al'))) return false;
+  try {
+    const done = await suspendReader(readerId, reason);
+    showToast(done ? 'Askıya alındı' : 'Askıya alınamadı (yönetici hesabı ya da hesap yok)');
+    return done;
+  } catch (failure) {
+    showToast((failure as Error).message);
+    return false;
+  }
+}
 
 const reportReasons: Record<string, string> = {
   spam: 'spam',
@@ -107,9 +139,10 @@ function useLoad<T>(load: () => Promise<T>, key: string) {
 }
 
 // The admin's view over the whole app: who is here, the clubs, what is being
-// written and which books are shelved. Read-only. Admin accounts open here
-// instead of on the tabs; anyone else who finds the address sees nothing, as
-// the database answers them with nothing.
+// written and which books are shelved, and the moderation tools (reports,
+// suspending accounts, clearing profiles, fixing book titles). Admin accounts
+// open here instead of on the tabs; anyone else who finds the address sees
+// nothing, as the database answers them with nothing.
 export default function AdminScreen() {
   const admin = useIsAdmin();
   const [tab, setTab] = useState<Tab>('overview');
@@ -229,10 +262,91 @@ function Users({ onReload }: TabProps) {
   }, [search]);
 
   const { data, error, loading, reload } = useLoad<AdminUser[]>(() => fetchUsers(query), `users:${query}`);
-  useReloadOnPull(onReload, reload);
+  const suspended = useLoad<Map<string, string>>(fetchSuspended, 'suspended');
+  const reloadSuspended = suspended.reload;
+  const reloadAll = useCallback(async () => {
+    await Promise.all([reload(), reloadSuspended()]);
+  }, [reload, reloadSuspended]);
+  useReloadOnPull(onReload, reloadAll);
+  // The reader whose moderation choices are open. Kept while the sheet slides
+  // away, so its title and rows do not empty under the reader's eyes.
+  const [acting, setActing] = useState<AdminUser | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const choose = (user: AdminUser) => {
+    setActing(user);
+    setChoosing(true);
+  };
+  const { after, run } = useAfterSheet();
+  const actingWho = acting ? acting.name || (acting.handle ? `@${acting.handle}` : 'Bu okur') : '';
+  const actingSuspended = acting ? suspended.data?.has(acting.id) : false;
+
+  // Closes the sheet, then does `action` once it is out of sight (a confirm
+  // cannot open over a sheet on iOS).
+  const pick = (action: () => Promise<boolean>) => {
+    after(async () => {
+      if (await action()) await reloadAll();
+    });
+    setChoosing(false);
+  };
+
+  const clear = async (user: AdminUser, who: string, handleToo: boolean) => {
+    const asked = handleToo
+      ? 'Ad, tanıtım, şehir ve kullanıcı adı silinir; okur yeni bir kullanıcı adı seçer. Fotoğraf ve hesap yerinde kalır.'
+      : 'Ad, tanıtım ve şehir silinir. Kullanıcı adı, fotoğraf ve hesap yerinde kalır.';
+    if (!(await confirm(`${who} profil yazıları temizlensin mi?`, asked, 'Temizle'))) return false;
+    try {
+      const done = await clearProfile(user.id, handleToo);
+      showToast(done ? 'Temizlendi' : 'Yapılamadı');
+      return done;
+    } catch (failure) {
+      showToast((failure as Error).message);
+      return false;
+    }
+  };
+
+  const lift = async (user: AdminUser, who: string) => {
+    if (!(await confirm(`${who} için askı kalksın mı?`, 'Yeniden paylaşabilir; yazdıkları yeniden görünür.', 'Askıyı kaldır', false))) return false;
+    try {
+      const done = await unsuspendReader(user.id);
+      showToast(done ? 'Askı kaldırıldı' : 'Yapılamadı');
+      return done;
+    } catch (failure) {
+      showToast((failure as Error).message);
+      return false;
+    }
+  };
 
   return (
     <View style={styles.list}>
+      <Sheet
+        visible={choosing}
+        onClose={() => setChoosing(false)}
+        onHidden={run}
+        title={actingWho}
+        subtitle={acting && actingSuspended ? `Askıda: ${suspended.data?.get(acting.id) || 'neden yazılmamış'}` : undefined}
+      >
+        {acting ? (
+          <ListGroup>
+            <ListRow
+              title="Profili aç"
+              onPress={() => {
+                const id = acting.id;
+                pick(async () => {
+                  router.push({ pathname: '/friend/[id]', params: { id } });
+                  return false;
+                });
+              }}
+            />
+            {acting.admin ? null : actingSuspended ? (
+              <ListRow title="Askıyı kaldır" chevron={false} onPress={() => pick(() => lift(acting, actingWho))} />
+            ) : (
+              <ListRow title="Askıya al" chevron={false} onPress={() => pick(() => suspend(acting.id, actingWho, 'yönetici'))} />
+            )}
+            <ListRow title="Ad, tanıtım ve şehri temizle" chevron={false} onPress={() => pick(() => clear(acting, actingWho, false))} />
+            <ListRow title="Kullanıcı adını da temizle" chevron={false} onPress={() => pick(() => clear(acting, actingWho, true))} />
+          </ListGroup>
+        ) : null}
+      </Sheet>
       <SearchField value={search} onChangeText={setSearch} placeholder="Ad ya da kullanıcı adı" autoCapitalize="none" autoCorrect={false} />
       {loading || error || !data?.length ? (
         <Status loading={loading} error={error} empty={!data?.length && (query ? 'Kimse bulunamadı.' : 'Henüz okur yok.')} />
@@ -242,7 +356,7 @@ function Users({ onReload }: TabProps) {
             {data.length === 300 ? 'İlk 300 kişi' : `${number(data.length)} kişi`} · en son görülen en üstte
           </Text>
           <Text variant="caption" color="textMuted">
-            Uygunsuz bir profil fotoğrafını kaldırmak için fotoğrafa dokun.
+            Uygunsuz bir profil fotoğrafını kaldırmak için fotoğrafa dokun; askıya almak ya da profil yazılarını temizlemek için kişiye dokun.
           </Text>
           <ListGroup>
             {data.map((user) => (
@@ -266,7 +380,7 @@ function Users({ onReload }: TabProps) {
                     <Avatar uri={null} name={user.name || user.handle} size={40} />
                   )
                 }
-                title={`${user.name || 'Adsız'}${user.admin ? ' · yönetici' : ''}`}
+                title={`${user.name || 'Adsız'}${user.admin ? ' · yönetici' : ''}${suspended.data?.has(user.id) ? ' · askıda' : ''}`}
                 subtitle={[
                   [user.handle ? `@${user.handle}` : 'kullanıcı adı yok', `${user.books} kitap`, `${user.posts} gönderi`, `${user.clubs} kulüp`].join(' · '),
                   [
@@ -279,7 +393,7 @@ function Users({ onReload }: TabProps) {
                     .join(' · '),
                 ].join('\n')}
                 subtitleLines={6}
-                onPress={() => router.push({ pathname: '/friend/[id]', params: { id: user.id } })}
+                onPress={() => choose(user)}
               />
             ))}
           </ListGroup>
@@ -328,7 +442,7 @@ function Reports({ onReload }: TabProps) {
   const act = async (report: AdminReport, action: 'remove' | 'dismiss') => {
     const asked =
       action === 'remove'
-        ? await confirm('İçerik kaldırılsın mı?', report.excerpt || '(yazısız)', 'Kaldır')
+        ? await confirm('İçerik kaldırılsın mı?', removeNote[report.kind] ?? (report.excerpt || '(yazısız)'), 'Kaldır')
         : await confirm('Şikâyet kapatılsın mı?', 'İçerik yerinde kalır.', 'Kapat', false);
     if (!asked) return;
     try {
@@ -388,13 +502,28 @@ function Reports({ onReload }: TabProps) {
               {report.reporterHandle ? `@${report.reporterHandle}` : 'Bir okur'} · {timeAgo(report.createdAt)}
             </Text>
             <View style={styles.reportActions}>
-              {report.kind !== 'profile' ? (
-                <Button size="sm" variant="danger" label="Kaldır" onPress={() => act(report, 'remove')} />
-              ) : report.reportedAvatarUri ? (
+              <Button
+                size="sm"
+                variant="danger"
+                label={report.kind === 'profile' ? 'Yazıları temizle' : 'Kaldır'}
+                onPress={() => act(report, 'remove')}
+              />
+              {report.kind === 'profile' && report.reportedAvatarUri ? (
                 <Button size="sm" variant="danger" label="Fotoğrafı kaldır" onPress={() => takeAvatar(report)} />
               ) : null}
               <Button size="sm" variant="secondary" label="Kapat" onPress={() => act(report, 'dismiss')} />
             </View>
+            {report.reportedId ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                label="Yazanı askıya al"
+                onPress={async () => {
+                  const reportedId = report.reportedId;
+                  if (reportedId && (await suspend(reportedId, who, reportReasons[report.reason] ?? report.reason))) await reload();
+                }}
+              />
+            ) : null}
           </Card>
         );
       })}
@@ -427,64 +556,131 @@ function Recent({ onReload }: TabProps) {
   );
 }
 
+type BookList = 'top' | 'hand' | 'search';
+
 function Books({ onReload }: TabProps) {
-  const [handAdded, setHandAdded] = useState(false);
-  const { data, error, loading, reload } = useLoad<AdminBook[]>(() => fetchBooks(handAdded), `books:${handAdded}`);
+  const [list, setList] = useState<BookList>('top');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const handAdded = list === 'hand';
+
+  // Asks the server once typing pauses.
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const { data, error, loading, reload } = useLoad<AdminBook[]>(
+    () => (list === 'search' ? (query.length >= 2 ? findBooks(query) : Promise.resolve([])) : fetchBooks(handAdded)),
+    list === 'search' ? `books:search:${query}` : `books:${list}`,
+  );
   useReloadOnPull(onReload, reload);
+
+  // The book whose title and author are being put right.
+  const [fixing, setFixing] = useState<AdminBook | null>(null);
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [saving, setSaving] = useState(false);
+  const openFix = (book: AdminBook) => {
+    setTitle(book.title);
+    setAuthor(book.author);
+    setFixing(book);
+  };
+  const saveFix = async () => {
+    if (!fixing || !title.trim()) return;
+    setSaving(true);
+    try {
+      const done = await fixBook(fixing.id, title, author);
+      showToast(done ? 'Düzeltildi' : 'Yapılamadı');
+      if (done) {
+        setFixing(null);
+        await reload();
+      }
+    } catch (failure) {
+      showToast((failure as Error).message);
+    }
+    setSaving(false);
+  };
 
   return (
     <View style={styles.list}>
+      <Sheet
+        visible={!!fixing}
+        onClose={() => setFixing(null)}
+        title="Kitabı düzelt"
+        subtitle="Kitap rafta olduğu her yerde kalır; yalnızca adı ve yazarı değişir."
+      >
+        <View style={styles.list}>
+          <TextField label="Ad" value={title} onChangeText={setTitle} maxLength={200} />
+          <TextField label="Yazar" value={author} onChangeText={setAuthor} maxLength={120} />
+          <Button label="Kaydet" disabled={!title.trim()} loading={saving} onPress={saveFix} />
+        </View>
+      </Sheet>
       <Tabs
         options={[
-          { value: false, label: 'En çok eklenen' },
-          { value: true, label: 'Elle eklenen' },
+          { value: 'top' as const, label: 'En çok eklenen' },
+          { value: 'hand' as const, label: 'Elle eklenen' },
+          { value: 'search' as const, label: 'Ara' },
         ]}
-        value={handAdded}
-        onChange={setHandAdded}
+        value={list}
+        onChange={setList}
       />
+      {list === 'search' ? (
+        <SearchField value={search} onChangeText={setSearch} placeholder="Ad, yazar ya da kitap kimliği" autoCapitalize="none" autoCorrect={false} />
+      ) : null}
       {loading || error || !data?.length ? (
-        <Status loading={loading} error={error} empty={!data?.length && 'Kitap yok.'} />
+        <Status
+          loading={loading}
+          error={error}
+          empty={!data?.length && (list === 'search' ? (query.length >= 2 ? 'Kitap bulunamadı.' : 'En az iki harf yaz.') : 'Kitap yok.')}
+        />
       ) : (
-        <ListGroup>
-          {data.map((book, index) => (
-            <ListRow
-              key={book.id}
-              leading={
-                handAdded ? (
-                  book.coverUri ? (
-                    <Image source={{ uri: book.coverUri }} style={styles.cover} contentFit="cover" />
+        <>
+          <Text variant="caption" color="textMuted">
+            Uygunsuz bir adı ya da yazarı düzeltmek için kitaba dokun.
+          </Text>
+          <ListGroup>
+            {data.map((book, index) => (
+              <ListRow
+                key={book.id}
+                leading={
+                  list !== 'top' ? (
+                    book.coverUri ? (
+                      <Image source={{ uri: book.coverUri }} style={styles.cover} contentFit="cover" />
+                    ) : (
+                      'book'
+                    )
                   ) : (
-                    'book'
+                    <Text variant="bodyStrong" color="textMuted" style={styles.rank}>
+                      {index + 1}
+                    </Text>
                   )
-                ) : (
-                  <Text variant="bodyStrong" color="textMuted" style={styles.rank}>
-                    {index + 1}
-                  </Text>
-                )
-              }
-              title={book.title}
-              subtitleLines={3}
-              subtitle={
-                handAdded
-                  ? [book.author || 'yazar yok', `${book.readers} okur`, `ekleyen ${book.addedBy ?? '—'}`, day(book.createdAt)].join(' · ')
-                  : [book.author || 'yazar yok', `${book.readers} rafta`, `${book.reading} okuyor`].join(' · ')
-              }
-              trailing={
-                handAdded && book.coverPath ? (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    label="Kapağı kaldır"
-                    onPress={async () => {
-                      const asked = 'Fotoğraf silinir, kitap katalogda ve raflarda kalır.';
-                      if (await takePhoto(`“${book.title}” kapağı kaldırılsın mı?`, asked, () => removeBookCover(book.id))) await reload();
-                    }}
-                  />
-                ) : undefined
-              }
-            />
-          ))}
-        </ListGroup>
+                }
+                title={book.title}
+                subtitleLines={3}
+                subtitle={
+                  list !== 'top'
+                    ? [book.author || 'yazar yok', `${book.readers} okur`, `ekleyen ${book.addedBy ?? '—'}`, day(book.createdAt)].join(' · ')
+                    : [book.author || 'yazar yok', `${book.readers} rafta`, `${book.reading} okuyor`].join(' · ')
+                }
+                onPress={() => openFix(book)}
+                trailing={
+                  list !== 'top' && book.coverPath ? (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      label="Kapağı kaldır"
+                      onPress={async () => {
+                        const asked = 'Fotoğraf silinir, kitap katalogda ve raflarda kalır.';
+                        if (await takePhoto(`“${book.title}” kapağı kaldırılsın mı?`, asked, () => removeBookCover(book.id))) await reload();
+                      }}
+                    />
+                  ) : undefined
+                }
+              />
+            ))}
+          </ListGroup>
+        </>
       )}
     </View>
   );

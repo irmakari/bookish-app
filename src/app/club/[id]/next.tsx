@@ -9,6 +9,7 @@ import { clubById, isClubOwner, startNextBook, useClubs } from '@/features/club/
 import { successFeedback } from '@/lib/haptics';
 import { spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+import { suspendedOr } from '@/features/safety/suspension';
 
 // The owner moves the club on: the book being read counts as read together,
 // and the new one starts today.
@@ -39,7 +40,7 @@ export default function NextClubBookScreen() {
       router.back();
     } catch (error) {
       console.warn('Next book not started', (error as Error).message);
-      showToast(t().club.saveFailed);
+      showToast(suspendedOr(error as Error, t().club.saveFailed));
       setSaving(false);
     }
   };

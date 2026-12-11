@@ -120,8 +120,12 @@ begin
   perform tests.act_as(tests.id('hale'));
   insert into public.reports (kind, target_id, reason, details) values
     ('post', '00000000-0000-0000-0000-00000000a002', 'spam', 'reklam') returning id into rid;
+  -- Read as the database: once moderation is applied the reporter cannot
+  -- read the copy (moderation.test.sql checks that).
+  execute 'reset role';
   perform tests.check((select excerpt from public.reports where id = rid) = 'gül yazdı', 'report: the text is copied from the post');
   perform tests.check((select reported from public.reports where id = rid) = tests.id('gul'), 'report: the author is filled in');
+  perform tests.act_as(tests.id('hale'));
   begin
     insert into public.reports (kind, target_id, reason, excerpt, reported) values
       ('comment', gen_random_uuid(), 'spam', 'uydurma', tests.id('fatma')); ok := false;

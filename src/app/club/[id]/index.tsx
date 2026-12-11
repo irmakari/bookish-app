@@ -48,6 +48,8 @@ import { SeatPicker } from '@/features/club/SeatPicker';
 import { AccessPicker } from '@/features/club/AccessPicker';
 import { useMySitting, useRoom } from '@/features/club/roomStore';
 import { setStatus, useLibrary } from '@/features/library/libraryStore';
+import { SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
+import { suspendedOr } from '@/features/safety/suspension';
 import { goBack } from '@/lib/navigation';
 import { colors, radii, spacing, themed } from '@/theme';
 import { locale, t } from '@/i18n';
@@ -76,6 +78,8 @@ export default function ClubScreen() {
   const library = useLibrary();
   const club = clubById(id, state);
   const [inviting, setInviting] = useState(false);
+  // A member reporting the club's name or about.
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
 
   // Read again each time the screen comes into view.
   useFocusEffect(
@@ -263,14 +267,14 @@ export default function ClubScreen() {
             <SeatPicker
               value={club.maxMembers}
               least={club.members.length}
-              onChange={(seats) => setClubSeats(club.id, seats).catch(() => showToast(t().club.failed))}
+              onChange={(seats) => setClubSeats(club.id, seats).catch((error: Error) => showToast(clubRefusal(error)))}
             />
             <Text variant="label" color="textSecondary" style={styles.whoJoins}>
               {t().club.whoJoins}
             </Text>
             <AccessPicker
               open={club.isPublic}
-              onChange={(open) => setClubPublic(club.id, open).catch(() => showToast(t().club.failed))}
+              onChange={(open) => setClubPublic(club.id, open).catch((error: Error) => showToast(clubRefusal(error)))}
             />
           </View>
         ) : null}
@@ -471,9 +475,24 @@ export default function ClubScreen() {
             }
           }}
         />
+        {owner ? null : (
+          <Button
+            variant="quiet"
+            label={t().safety.reportClub}
+            onPress={() => setReporting({ kind: 'club', id: club.id, person: clubPerson(club.owner, state) })}
+          />
+        )}
       </View>
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
     </Screen>
   );
+}
+
+// Why the owner's change to the club was not saved, in their words: the
+// club was closed after a report, the account is suspended, or the network.
+function clubRefusal(error: Error) {
+  if (error.message?.includes('Club moderated')) return t().club.moderated;
+  return suspendedOr(error, t().club.failed);
 }
 
 // The café's own warm dark, for what sits on its picture.

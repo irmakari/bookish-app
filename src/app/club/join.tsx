@@ -6,6 +6,8 @@ import { BackButton, Button, Card, PageHeader, Screen, showToast, Text, TextFiel
 import { bookById } from '@/data/books';
 import { BookCover } from '@/features/book/BookCover';
 import { type ClubPreview, joinClub, joinOpenClub, previewClub, useClubs } from '@/features/club/clubStore';
+import { SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
+import { suspendedOr } from '@/features/safety/suspension';
 import { successFeedback } from '@/lib/haptics';
 import { track } from '@/lib/track';
 import { inviteCodeFrom } from '@/lib/inviteCode';
@@ -24,6 +26,8 @@ export default function JoinClubScreen() {
   const [preview, setPreview] = useState<{ code: string; club: ClubPreview | null } | null>(null);
   const [failed, setFailed] = useState(false);
   const [joining, setJoining] = useState(false);
+  // An open club's name or about, reported before joining.
+  const [reporting, setReporting] = useState<SafetyTarget | null>(null);
 
   // Looks the club up once a whole code is there.
   useEffect(() => {
@@ -72,7 +76,7 @@ export default function JoinClubScreen() {
             ? t().club.full
             : message.includes('No open club')
               ? t().club.noLongerOpen
-              : t().club.joinFailed,
+              : suspendedOr({ message }, t().club.joinFailed),
       );
       setJoining(false);
     }
@@ -163,6 +167,10 @@ export default function JoinClubScreen() {
           ) : null}
         </Card>
       ) : null}
+      {params.open && club && !club.joined ? (
+        <Button variant="quiet" label={t().safety.reportClub} onPress={() => setReporting({ kind: 'club', id: club.id })} />
+      ) : null}
+      <SafetySheet target={reporting} onClose={() => setReporting(null)} />
     </Screen>
   );
 }
