@@ -3,6 +3,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { monthNames, readOn, streakEndingOn } from '@/data/readingLog';
+import { bookById } from '@/data/books';
+import { clubReminder } from '@/features/club/clubDates';
+import { type Club, pageOf, useClubs } from '@/features/club/clubStore';
 import { STILL_READING_ID } from '@/features/club/stillReading';
 import { type Challenge, daysLeft, phaseOf, useChallenges, valueOf } from '@/features/challenges/challengeStore';
 import { useLibrary } from '@/features/library/libraryStore';
@@ -15,7 +18,9 @@ import { locale, t, useLanguage } from '@/i18n';
 // - the reading reminder, on days without reading yet;
 // - the candle, only on the day a run of reading days would go out;
 // - challenges: the day one starts, three days before it ends and its last
-//   day, while the target is not reached yet.
+//   day, while the target is not reached yet;
+// - clubs: three days before the club's date for its book and that day,
+//   while the reader has not finished it.
 // The next two weeks are laid out ahead each time the app is opened or the
 // reading or the challenges change.
 
@@ -81,8 +86,8 @@ export function setReminderTime(next: number) {
 
 // Which of the other reminders are on, kept on this phone. The reading
 // reminder itself is an account setting (notify_reminders).
-export type ReminderKinds = { candle: boolean; challenges: boolean };
-const DEFAULT_KINDS: ReminderKinds = { candle: false, challenges: true };
+export type ReminderKinds = { candle: boolean; challenges: boolean; clubs: boolean };
+const DEFAULT_KINDS: ReminderKinds = { candle: false, challenges: true, clubs: true };
 
 function loadKinds(): ReminderKinds {
   try {
@@ -179,12 +184,21 @@ function challengeMessage(challenge: Challenge, iso: string, userId: string): { 
   return null;
 }
 
+// A club's word for the day, with the reader's page as it stands now.
+function clubMessage(club: Club, iso: string, userId: string) {
+  const bookId = club.current?.bookId;
+  const book = bookId ? bookById(bookId) : undefined;
+  if (!bookId || !book) return null;
+  return clubReminder(club, { title: book.title, pages: book.pages ?? 0 }, pageOf(userId, bookId), iso);
+}
+
 let running: Promise<void> = Promise.resolve();
 
 type Plan = {
   daily: boolean;
   candle: boolean;
   challenges: Challenge[];
+  clubs: Club[];
   userId: string | null;
   at: number;
 };
@@ -197,7 +211,7 @@ async function layOut(plan: Plan) {
       .filter((each) => each.identifier !== STILL_READING_ID)
       .map((each) => Notifications.cancelScheduledNotificationAsync(each.identifier)),
   );
-  if (!plan.daily && !plan.candle && !plan.challenges.length) return;
+  if (!plan.daily && !plan.candle && !plan.challenges.length && !plan.clubs.length) return;
   if (!(await Notifications.getPermissionsAsync()).granted) return;
 
   const { at } = plan;
@@ -216,12 +230,15 @@ async function layOut(plan: Plan) {
     const iso = localIso(day);
     const unread = !(index === 0 && readToday);
 
-    // One a day, the most pressing first: a challenge's last day, the
-    // candle, a challenge ending soon or starting, then the plain nudge.
-    const fromChallenges = plan.userId
-      ? plan.challenges
-          .map((challenge) => challengeMessage(challenge, iso, plan.userId as string))
-          .filter((each) => !!each)
+    // One a day, the most pressing first: a challenge's or a club's last
+    // day, the candle, a challenge or club ending soon or a challenge
+    // starting, then the plain nudge.
+    const userId = plan.userId;
+    const fromChallenges = userId
+      ? [
+          ...plan.challenges.map((challenge) => challengeMessage(challenge, iso, userId)),
+          ...plan.clubs.map((club) => clubMessage(club, iso, userId)),
+        ].filter((each) => !!each)
       : [];
     const urgent = fromChallenges.find((each) => each.urgent);
     const candleDay = index === runDay && streak > 0 && unread;
@@ -252,25 +269,29 @@ export function useReminderSync(signedIn: boolean) {
   const at = useReminderTime();
   const chosen = useReminderKinds();
   const challengeState = useChallenges();
+  const clubState = useClubs();
   // The texts are written when laid out, so a new language lays them out again.
   const language = useLanguage();
   const daily = signedIn && profile.notifications.reminders;
   const candle = signedIn && chosen.candle;
   const live = signedIn && chosen.challenges ? challengeState.challenges.filter((c) => phaseOf(c) !== 'over') : [];
+  const today = localIso(new Date());
+  const clubs = signedIn && chosen.clubs ? clubState.clubs.filter((club) => !!club.current?.endsOn && club.current.endsOn >= today) : [];
   const userId = challengeState.userId;
 
-  const plan = useRef<Plan>({ daily, candle, challenges: live, userId, at });
+  const plan = useRef<Plan>({ daily, candle, challenges: live, clubs, userId, at });
   const challengeKey = live.map((c) => `${c.id}:${c.startsOn}:${c.endsOn}:${c.target}`).join(',');
+  const clubKey = clubs.map((club) => `${club.id}:${club.current?.bookId}:${club.current?.endsOn}`).join(',');
 
   useEffect(() => {
-    plan.current = { daily, candle, challenges: live, userId, at };
+    plan.current = { daily, candle, challenges: live, clubs, userId, at };
   });
 
   useEffect(() => {
     if (!supported) return;
     const timer = setTimeout(() => reschedule(plan.current), 600);
     return () => clearTimeout(timer);
-  }, [daily, candle, at, library, challengeKey, challengeState.picked, language]);
+  }, [daily, candle, at, library, challengeKey, clubKey, challengeState.picked, language]);
 
   // Back in the app on another day: lay the next two weeks out again.
   useEffect(() => {

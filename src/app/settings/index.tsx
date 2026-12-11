@@ -214,7 +214,16 @@ export default function SettingsScreen() {
             setReminderKind('challenges', value);
           }}
         />
-        {profile.notifications.reminders || reminderKinds.candle || reminderKinds.challenges ? (
+        <Toggle
+          label={s.clubs}
+          detail={s.clubsDetail}
+          value={reminderKinds.clubs}
+          onChange={async (value) => {
+            if (value && !(await askToRemind())) return;
+            setReminderKind('clubs', value);
+          }}
+        />
+        {profile.notifications.reminders || reminderKinds.candle || reminderKinds.challenges || reminderKinds.clubs ? (
           <ListRow
             title={s.reminderTime}
             subtitle={timeLabel(reminderTime)}

@@ -1966,6 +1966,8 @@ export const en: Strings = {
     candleDetail: 'Not every day; only when your streak is about to go out',
     challenges: 'Challenges',
     challengesDetail: 'First day, 3 days before the end and last day; quiet if you’ve hit your goal',
+    clubs: 'Clubs',
+    clubsDetail: '3 days before the club’s end date and the last day; quiet if you’ve finished the book',
     reminderTime: 'Reminder time',
     halfHourEarlier: 'Half an hour earlier',
     halfHourLater: 'Half an hour later',
@@ -2064,6 +2066,9 @@ export const en: Strings = {
     challengeLastDayTitle: (title) => `Last day: ${title}`,
     challengeLastDayBody: (left) => `${left} to go. Whatever you can manage.`,
     challengeThreeDays: (left) => `Three days left, and ${left} to go.`,
+    clubLastDayTitle: (name) => `Last day: ${name}`,
+    clubLastDayBody: (title, left) => (left ? `Today is the last day for ${title}, ${left} to go.` : `Today is the last day for ${title}.`),
+    clubThreeDays: (title, left) => (left ? `Three days left for ${title}, and ${left} to go.` : `Three days left for ${title}.`),
   },
 
   profile: {

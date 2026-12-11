@@ -1930,6 +1930,8 @@ export const tr = {
     candleDetail: 'Her gün değil; yalnızca serin sönmek üzereyken',
     challenges: 'Meydan okumalar',
     challengesDetail: 'Başladığı gün, bitmesine 3 gün kala ve son gün; hedefini tutturduysan sessiz',
+    clubs: 'Kulüpler',
+    clubsDetail: 'Kulübün bitiş tarihine 3 gün kala ve son gün; kitabı bitirdiysen sessiz',
     reminderTime: 'Hatırlatma saati',
     halfHourEarlier: 'Yarım saat önce',
     halfHourLater: 'Yarım saat sonra',
@@ -2028,6 +2030,11 @@ export const tr = {
     challengeLastDayTitle: (title: string) => `Son gün: ${title}`,
     challengeLastDayBody: (left: string) => `${left} kaldı. Ne kadar yetişirse.`,
     challengeThreeDays: (left: string) => `Bitmesine 3 gün var, ${left} daha.`,
+    clubLastDayTitle: (name: string) => `Son gün: ${name}`,
+    clubLastDayBody: (title: string, left: string | null) =>
+      left ? `${title} için bugün son gün, ${left} kaldı.` : `${title} için bugün son gün.`,
+    clubThreeDays: (title: string, left: string | null) =>
+      left ? `${title} için 3 gün kaldı, ${left} daha.` : `${title} için 3 gün kaldı.`,
   },
 
   // The reader's own profile: its tabs and the cards that are its own.
