@@ -4,6 +4,8 @@ import { AppState } from 'react-native';
 import { type Avatar, DEFAULT_AVATAR } from '@/features/avatar/avatar';
 import { noteRoomReading, today } from '@/features/library/libraryStore';
 import { flushPush } from '@/features/notifications/push';
+import { showcaseOn } from '@/features/showcase/showcase';
+import { showcaseRoom } from '@/features/showcase/showcaseData';
 import { localIso } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
@@ -78,7 +80,9 @@ type State = {
   known: boolean;
 };
 
-let state: State = { rooms: {}, avatars: {}, mine: null, known: false };
+// Nobody's room; the showcase (development only) seats its made-up readers.
+const emptyRoom = (): State => (showcaseOn() ? showcaseRoom() : { rooms: {}, avatars: {}, mine: null, known: false });
+let state: State = emptyRoom();
 const listeners = new Set<() => void>();
 
 function commit(next: State) {
@@ -194,7 +198,7 @@ export async function refreshMySitting() {
 export function useMySittingSync(userId: string | null) {
   useEffect(() => {
     if (!userId) {
-      commit({ rooms: {}, avatars: {}, mine: null, known: false });
+      commit(emptyRoom());
       return;
     }
     refreshMySitting();

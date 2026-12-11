@@ -122,6 +122,7 @@ function RootNavigator() {
           <Stack.Screen name="stats" />
           <Stack.Screen name="wheel" />
           <Stack.Screen name="styleguide" />
+          <Stack.Screen name="vitrin" />
           <Stack.Screen name="picks" />
           <Stack.Screen name="stamps" />
           <Stack.Screen name="inventory" />
