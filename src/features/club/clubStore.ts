@@ -524,20 +524,24 @@ export async function deleteClub(clubId: string) {
   commit({ ...state, clubs: state.clubs.filter((club) => club.id !== clubId) });
 }
 
-export function addClubNote(clubBookId: string, page: number, text: string) {
+// Resolves to whether the server took the note.
+export function addClubNote(clubBookId: string, page: number, text: string): Promise<boolean> {
   const owner = state.userId;
-  if (!owner) return;
+  if (!owner) return Promise.resolve(false);
   const note: ClubNote = { id: newId(), clubBookId, userId: owner, page, text, createdAt: new Date().toISOString() };
   commit({ ...state, notes: { ...state.notes, [clubBookId]: [...(state.notes[clubBookId] ?? []), note] } });
-  supabase
-    .from('club_notes')
-    .insert({ id: note.id, club_book_id: clubBookId, user_id: owner, page, body: text })
-    .then(({ error }) => {
-      if (!error) return;
+  return Promise.resolve(
+    supabase.from('club_notes').insert({ id: note.id, club_book_id: clubBookId, user_id: owner, page, body: text }),
+  ).then(
+    ({ error }) => {
+      if (!error) return true;
       console.warn('Not saved: club note', error.message);
       showToast(suspendedOr(error, t().club.noteFailed));
       refreshNotes(clubBookId);
-    });
+      return false;
+    },
+    () => false,
+  );
 }
 
 export function deleteClubNote(clubBookId: string, noteId: string) {
@@ -651,9 +655,11 @@ export function listenToChat(clubId: string): () => void {
 
 const unsent = new Set<string>();
 
-export function sendClubMessage(club: Club, text: string, replyTo?: string) {
+// Resolves to whether the server took the message; when it does not, the
+// message has left the chat again and a toast has said why.
+export function sendClubMessage(club: Club, text: string, replyTo?: string): Promise<boolean> {
   const owner = state.userId;
-  if (!owner) return;
+  if (!owner) return Promise.resolve(false);
   const clubBook = club.current;
   const message: ClubMessage = {
     id: newId(),
@@ -681,20 +687,28 @@ export function sendClubMessage(club: Club, text: string, replyTo?: string) {
   };
   const insert = (withReply: boolean) =>
     supabase.from('club_messages').insert(withReply && replyTo ? { ...row, reply_to: replyTo } : row);
-  insert(true)
+  const failed = (error: { message: string }) => {
+    console.warn('Not sent: club message', error.message);
+    showToast(suspendedOr(error, t().club.messageFailed));
+    commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });
+    return false;
+  };
+  return Promise.resolve(insert(true))
     // Until the replies migration is on the database, the answer still goes
     // out, only without its quote.
     .then((result) => (result.error && replyTo && /reply_to/.test(result.error.message) ? insert(false) : result))
-    .then(({ error }) => {
-      unsent.delete(message.id);
-      if (!error) {
+    .then(
+      ({ error }) => {
+        unsent.delete(message.id);
+        if (error) return failed(error);
         flushPush();
-        return;
-      }
-      console.warn('Not sent: club message', error.message);
-      showToast(suspendedOr(error, t().club.messageFailed));
-      commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });
-    });
+        return true;
+      },
+      () => {
+        unsent.delete(message.id);
+        return failed({ message: 'network' });
+      },
+    );
 }
 
 export function deleteClubMessage(clubId: string, messageId: string) {

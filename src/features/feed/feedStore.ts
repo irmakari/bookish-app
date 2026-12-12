@@ -112,22 +112,25 @@ let edits = 0;
 // `explain` may say why in the reader's words, for refusals that are not
 // the network's fault.
 type WriteError = { message: string; code?: string };
+// Resolves to whether the server took the change.
 function write(
   label: string,
   run: PromiseLike<{ error: WriteError | null }>,
   explain?: (error: WriteError) => string | undefined,
-) {
+): Promise<boolean> {
   edits += 1;
   const done = Promise.resolve(run).then(
     ({ error }) => {
-      if (!error) return;
+      if (!error) return true;
       console.warn(`Not saved: ${label}`, error.message);
       showToast(explain?.(error) ?? suspendedOr(error, t().social.saveFailed));
       setTimeout(refreshSocial);
+      return false;
     },
-    () => {},
+    () => false,
   );
   pending = Promise.all([pending, done]);
+  return done;
 }
 
 // A change the database may refuse without an error: row level security
@@ -460,12 +463,13 @@ export function toggleLike(id: string) {
 }
 
 // `parentId`: the comment this answers, itself never an answer.
-export function addComment(postId: string, text: string, parentId?: string) {
+// Resolves to whether the server took the comment.
+export function addComment(postId: string, text: string, parentId?: string): Promise<boolean> {
   const owner = state.userId;
-  if (!owner) return;
+  if (!owner) return Promise.resolve(false);
   const comment: Comment = { id: newId(), friend: me(), text, when: t().time.now, parentId, likes: 0, liked: false };
   commit({ ...state, comments: { ...state.comments, [postId]: [...(state.comments[postId] ?? []), comment] } });
-  write(
+  return write(
     'comment',
     supabase
       .from('comments')
@@ -509,7 +513,9 @@ type Draft =
   | { kind: 'update'; book: Book; page: number; text: string }
   | { kind: 'thought'; book?: Book; text: string };
 
-export function publish(draft: Draft): string {
+// Shows the post at once; resolves to whether the server took it (when it
+// does not, it has gone from the feed again and a toast has said why).
+export function publish(draft: Draft): Promise<boolean> {
   const id = newId();
   const owner = state.userId;
   const base = { id, friend: me(), when: t().time.now, likes: 0, comments: 0 };
@@ -536,18 +542,15 @@ export function publish(draft: Draft): string {
       ...(draft.kind === 'review' && draft.spoiler ? { spoiler: true } : {}),
     };
     const book = draft.book;
-    if (!book) {
-      write('post', supabase.from('posts').insert(row));
-      return id;
-    }
+    if (!book) return write('post', supabase.from('posts').insert(row));
     // The book is put in the catalogue first, in case the server has not
     // seen it (added by hand, or found online and not shelved).
-    write(
+    return write(
       'post',
       ensureInCatalogue(owner, book).then((ensured) => (ensured.error ? ensured : supabase.from('posts').insert(row))),
     );
   }
-  return id;
+  return Promise.resolve(true);
 }
 
 export function deletePost(id: string) {

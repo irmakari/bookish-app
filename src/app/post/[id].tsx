@@ -29,7 +29,7 @@ export default function PostScreen() {
   const state = useFeedState();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
-  const { inputRef, text, onChangeText, take, fill } = useComposer();
+  const { inputRef, text, onChangeText, take, fill, giveBack } = useComposer();
   const list = useRef<ScrollView>(null);
   // A comment held down: the reader's own to edit or delete; someone else's
   // to report, block its writer or, under the reader's own post, remove. The
@@ -135,13 +135,21 @@ export default function PostScreen() {
       inputRef.current?.blur();
       return;
     }
+    // Not saved (a suspended account, no connection): the words come back to the field.
     if (replying) {
-      addComment(post.id, clean, replying.id);
+      const answering = replying;
+      void addComment(post.id, clean, answering.id).then((saved) => {
+        if (saved) return;
+        giveBack(clean);
+        setReplying((now) => now ?? answering);
+      });
       setReplying(null);
       inputRef.current?.blur();
       return;
     }
-    addComment(post.id, clean);
+    void addComment(post.id, clean).then((saved) => {
+      if (!saved) giveBack(clean);
+    });
     // Show the comment just sent, at the end of the list.
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
   };

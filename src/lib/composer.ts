@@ -106,5 +106,15 @@ export function useComposer() {
     [update],
   );
 
-  return { inputRef, text, onChangeText, take, fill };
+  // Puts back text the server did not take, so it is not lost, unless the reader has started a new one meanwhile.
+  const giveBack = useCallback(
+    (value: string) => {
+      if (current.current.trim()) return;
+      sent.current = null;
+      update(value);
+    },
+    [update],
+  );
+
+  return { inputRef, text, onChangeText, take, fill, giveBack };
 }

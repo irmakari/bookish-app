@@ -38,7 +38,7 @@ export default function ClubNotesScreen() {
   const finished = clubBook?.status === 'done';
   const book = clubBook ? bookById(clubBook.bookId) : undefined;
   const myPage = book && state.userId ? pageOf(state.userId, book.id, state) : 0;
-  const { inputRef, text, onChangeText, take } = useComposer();
+  const { inputRef, text, onChangeText, take, giveBack } = useComposer();
   const [page, setPage] = useState<string | null>(null);
   // Someone else's note the reader is reporting.
   const [reporting, setReporting] = useState<SafetyTarget | null>(null);
@@ -67,7 +67,10 @@ export default function ClubNotesScreen() {
     const clean = take();
     if (!clean) return;
     tapFeedback();
-    addClubNote(clubBook.id, notePage, clean);
+    // Not saved (a suspended account, no connection): the words come back to the field.
+    void addClubNote(clubBook.id, notePage, clean).then((saved) => {
+      if (!saved) giveBack(clean);
+    });
     setPage(null);
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
   };

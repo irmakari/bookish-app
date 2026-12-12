@@ -114,11 +114,12 @@ export default function ComposeScreen() {
 
   // Shared once: a second tap before the page has gone must not post twice.
   const sent = useRef(false);
+  // Waiting for the server to take a new post.
+  const [sending, setSending] = useState(false);
   const share = () => {
     if (problem || sent.current) return;
     if (hasBlockedWord(text)) return showToast(t().common.notAllowed);
     sent.current = true;
-    allowLeave();
     if (editing) {
       editPost(editing.id, {
         text: text.trim(),
@@ -130,20 +131,31 @@ export default function ComposeScreen() {
       if (kind === 'review' && book && library.entries[book.id] && rating !== book.rating) setRating(book.id, rating);
       return done();
     }
-    if (kind === 'thought') publish({ kind, book, text: text.trim() });
-    else if (book && kind === 'quote') publish({ kind, book, page: pageNumber, quote: text.trim(), color });
+    let saved: Promise<boolean> | undefined;
+    if (kind === 'thought') saved = publish({ kind, book, text: text.trim() });
+    else if (book && kind === 'quote') saved = publish({ kind, book, page: pageNumber, quote: text.trim(), color });
     else if (book && kind === 'review') {
-      publish({ kind, book, rating: rating ?? 0, review: text.trim(), spoiler });
+      saved = publish({ kind, book, rating: rating ?? 0, review: text.trim(), spoiler });
       setRating(book.id, rating);
     } else if (book && kind === 'update') {
-      publish({ kind, book, page: pageNumber, text: text.trim() });
+      saved = publish({ kind, book, page: pageNumber, text: text.trim() });
       if (library.entries[book.id] && pageNumber !== book.page) setPage(book.id, pageNumber);
     }
-    done();
+    if (!saved) return done();
+    // The page stays until the server has the post. Refused (a suspended
+    // account, no connection), the words stay here to send again; the toast
+    // has said why.
+    setSending(true);
+    void saved.then((ok) => {
+      if (ok) return done();
+      sent.current = false;
+      setSending(false);
+    });
   };
 
   // After sharing or saving: back to the feed.
   function done() {
+    allowLeave();
     successFeedback();
     if (editing) {
       showToast(t().compose.saved);
@@ -308,7 +320,12 @@ export default function ComposeScreen() {
         ) : null}
 
         {/* Sharing comes before the preview, so it is in reach without scrolling past a large card. */}
-        <Button label={editing ? t().compose.save : t().compose.share} disabled={!!problem} onPress={share} />
+        <Button
+          label={editing ? t().compose.save : t().compose.share}
+          disabled={!!problem}
+          loading={sending}
+          onPress={share}
+        />
         {problem ? (
           <Text variant="caption" color="textMuted" align="center">
             {problem}

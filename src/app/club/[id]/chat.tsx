@@ -132,7 +132,7 @@ export default function ClubChatScreen() {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
   const list = useRef<ScrollView>(null);
-  const { inputRef, text, onChangeText, take } = useComposer();
+  const { inputRef, text, onChangeText, take, giveBack } = useComposer();
   const [shown, setShown] = useState<Set<string>>(new Set());
   const club = clubById(id, state);
   const clubBook = club?.current;
@@ -185,8 +185,14 @@ export default function ClubChatScreen() {
     const clean = take();
     if (!clean) return;
     tapFeedback();
-    sendClubMessage(club, clean, replyTo ?? undefined);
+    const answering = replyTo;
     setReplyTo(null);
+    // Not sent (a suspended account, no connection): the words come back to the field.
+    void sendClubMessage(club, clean, answering ?? undefined).then((sent) => {
+      if (sent) return;
+      giveBack(clean);
+      if (answering) setReplyTo((now) => now ?? answering);
+    });
   };
 
   return (

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import {
   Avatar,
@@ -342,6 +342,17 @@ function Users({ onReload }: TabProps) {
             ) : (
               <ListRow title="Askıya al" chevron={false} onPress={() => pick(() => suspend(acting.id, actingWho, 'yönetici'))} />
             )}
+            {acting.avatarUri ? (
+              <ListRow
+                title="Profil fotoğrafını kaldır"
+                chevron={false}
+                onPress={() => {
+                  const id = acting.id;
+                  const asked = 'Dosya silinir, hesap ve diğer her şey yerinde kalır.';
+                  pick(() => takePhoto(`${actingWho} için profil fotoğrafı kaldırılsın mı?`, asked, () => removeAvatar(id)));
+                }}
+              />
+            ) : null}
             <ListRow title="Ad, tanıtım ve şehri temizle" chevron={false} onPress={() => pick(() => clear(acting, actingWho, false))} />
             <ListRow title="Kullanıcı adını da temizle" chevron={false} onPress={() => pick(() => clear(acting, actingWho, true))} />
           </ListGroup>
@@ -356,30 +367,15 @@ function Users({ onReload }: TabProps) {
             {data.length === 300 ? 'İlk 300 kişi' : `${number(data.length)} kişi`} · en son görülen en üstte
           </Text>
           <Text variant="caption" color="textMuted">
-            Uygunsuz bir profil fotoğrafını kaldırmak için fotoğrafa dokun; askıya almak ya da profil yazılarını temizlemek için kişiye dokun.
+            Askıya almak, profil fotoğrafını kaldırmak ya da profil yazılarını temizlemek için kişiye dokun.
           </Text>
           <ListGroup>
             {data.map((user) => (
               <ListRow
                 key={user.id}
-                leading={
-                  user.avatarUri ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Profil fotoğrafını kaldır"
-                      hitSlop={6}
-                      onPress={async () => {
-                        const who = user.name || (user.handle ? `@${user.handle}` : 'Bu okur');
-                        const asked = 'Dosya silinir, hesap ve diğer her şey yerinde kalır.';
-                        if (await takePhoto(`${who} için profil fotoğrafı kaldırılsın mı?`, asked, () => removeAvatar(user.id))) await reload();
-                      }}
-                    >
-                      <Avatar uri={user.avatarUri} name={user.name || user.handle} size={40} />
-                    </Pressable>
-                  ) : (
-                    <Avatar uri={null} name={user.name || user.handle} size={40} />
-                  )
-                }
+                // A button inside the row's button breaks on the web, so the
+                // photo is removed from the reader's sheet.
+                leading={<Avatar uri={user.avatarUri ?? null} name={user.name || user.handle} size={40} />}
                 title={`${user.name || 'Adsız'}${user.admin ? ' · yönetici' : ''}${suspended.data?.has(user.id) ? ' · askıda' : ''}`}
                 subtitle={[
                   [user.handle ? `@${user.handle}` : 'kullanıcı adı yok', `${user.books} kitap`, `${user.posts} gönderi`, `${user.clubs} kulüp`].join(' · '),
@@ -581,6 +577,7 @@ function Books({ onReload }: TabProps) {
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [saving, setSaving] = useState(false);
+  const { after, run } = useAfterSheet();
   const openFix = (book: AdminBook) => {
     setTitle(book.title);
     setAuthor(book.author);
@@ -607,6 +604,7 @@ function Books({ onReload }: TabProps) {
       <Sheet
         visible={!!fixing}
         onClose={() => setFixing(null)}
+        onHidden={run}
         title="Kitabı düzelt"
         subtitle="Kitap rafta olduğu her yerde kalır; yalnızca adı ve yazarı değişir."
       >
@@ -614,6 +612,23 @@ function Books({ onReload }: TabProps) {
           <TextField label="Ad" value={title} onChangeText={setTitle} maxLength={200} />
           <TextField label="Yazar" value={author} onChangeText={setAuthor} maxLength={120} />
           <Button label="Kaydet" disabled={!title.trim()} loading={saving} onPress={saveFix} />
+          {fixing?.coverPath ? (
+            // A button inside the row's button breaks on the web, so the
+            // cover is removed from here. The question waits for the sheet
+            // to go (a confirm cannot open over a sheet on iOS).
+            <Button
+              variant="danger"
+              label="Kapağı kaldır"
+              onPress={() => {
+                const book = fixing;
+                after(async () => {
+                  const asked = 'Fotoğraf silinir, kitap katalogda ve raflarda kalır.';
+                  if (await takePhoto(`“${book.title}” kapağı kaldırılsın mı?`, asked, () => removeBookCover(book.id))) await reload();
+                });
+                setFixing(null);
+              }}
+            />
+          ) : null}
         </View>
       </Sheet>
       <Tabs
@@ -637,7 +652,7 @@ function Books({ onReload }: TabProps) {
       ) : (
         <>
           <Text variant="caption" color="textMuted">
-            Uygunsuz bir adı ya da yazarı düzeltmek için kitaba dokun.
+            Uygunsuz bir adı ya da yazarı düzeltmek, ya da elle eklenen bir kapağı kaldırmak için kitaba dokun.
           </Text>
           <ListGroup>
             {data.map((book, index) => (
@@ -664,19 +679,6 @@ function Books({ onReload }: TabProps) {
                     : [book.author || 'yazar yok', `${book.readers} rafta`, `${book.reading} okuyor`].join(' · ')
                 }
                 onPress={() => openFix(book)}
-                trailing={
-                  list !== 'top' && book.coverPath ? (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      label="Kapağı kaldır"
-                      onPress={async () => {
-                        const asked = 'Fotoğraf silinir, kitap katalogda ve raflarda kalır.';
-                        if (await takePhoto(`“${book.title}” kapağı kaldırılsın mı?`, asked, () => removeBookCover(book.id))) await reload();
-                      }}
-                    />
-                  ) : undefined
-                }
               />
             ))}
           </ListGroup>
