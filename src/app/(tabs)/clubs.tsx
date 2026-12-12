@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { SwipePages } from '@/components/navigation/SwipePages';
+import { SectionSlide, SwipePages } from '@/components/navigation/SwipePages';
 import { PageHeader, Screen, Tabs } from '@/components/ui';
 import { ClubList, type ClubView } from '@/features/club/ClubList';
 import { listenToClubChats, refreshClubs, refreshOpenClubs } from '@/features/club/clubStore';
@@ -35,7 +35,7 @@ export default function ClubsScreen() {
           onChange={setView}
           style={styles.tabs}
         />
-        <ClubList view={view} />
+        <SectionSlide index={VIEWS.indexOf(view)}>{(at) => <ClubList view={VIEWS[at] ?? 'mine'} />}</SectionSlide>
       </Screen>
     </SwipePages>
   );

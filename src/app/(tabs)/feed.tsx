@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { SwipePages } from '@/components/navigation/SwipePages';
-import { useCallback, useRef, useState } from 'react';
+import { SectionSlide, SwipePages } from '@/components/navigation/SwipePages';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import type { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 
@@ -34,17 +34,12 @@ export default function FeedScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   // Draws a hairline under the pinned bar once the page has moved under it.
   const [scrolled, setScrolled] = useState(false);
-  // Another filter or side starts at its top, not where the last one was left.
   const scrollRef = useRef<GestureScrollView>(null);
   const toTop = () => scrollRef.current?.scrollTo({ y: 0, animated: false });
-  const showFilter = (next: Filter) => {
-    setFilter(next);
-    toTop();
-  };
-  const showSide = (next: 'feed' | 'discover') => {
-    setSide(next);
-    toTop();
-  };
+  // How far down the page is, and how far it was when the last page was left:
+  // that one slides away from where it stood.
+  const scrollY = useRef(0);
+  const [leftAt, setLeftAt] = useState(0);
   // The feed's filters and Keşfet beside them, one after another, for the
   // sideways swipe: Tümü, Takip, Benim, Keşfet.
   const pages = [...filters.map((option) => option.value), 'discover' as const];
@@ -52,10 +47,20 @@ export default function FeedScreen() {
   const showPage = (index: number) => {
     const next = pages[index];
     if (!next) return;
-    if (next === 'discover') return showSide('discover');
+    // The page already open: back to its top.
+    if (index === page) return toTop();
+    setLeftAt(scrollY.current);
+    if (next === 'discover') return setSide('discover');
     setSide('feed');
-    showFilter(next);
+    setFilter(next);
   };
+  const showFilter = (next: Filter) => showPage(pages.indexOf(next));
+  const showSide = (next: 'feed' | 'discover') => showPage(next === 'discover' ? pages.length - 1 : pages.indexOf(filter));
+  // Another filter or side starts at its top, not where the last one was
+  // left; once it is drawn, so the one going out never jumps to its own top.
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [page]);
   const state = useFeedState();
   const library = useLibrary();
   const s = t().feed;
@@ -71,15 +76,15 @@ export default function FeedScreen() {
     .map(([id]) => ({ id, count: friendNotesFor(id, state).length }))
     .filter((book) => book.count > 0)
     .sort((a, b) => b.count - a.count)[0]?.id;
-  const items = allPosts(state).filter((item) => matches(item, filter, state.following));
+  const posts = allPosts(state);
   // Older posts are read on request, a page at a time; per filter, whether
   // there are none left.
   const [older, setOlder] = useState<{ loading: boolean; done: Partial<Record<Filter, boolean>> }>({ loading: false, done: {} });
-  const loadOlder = async () => {
+  const loadOlder = async (of: Filter) => {
     if (older.loading) return;
     setOlder((current) => ({ ...current, loading: true }));
-    const count = await loadOlderPosts(filter);
-    setOlder((current) => ({ loading: false, done: { ...current.done, [filter]: count === 0 } }));
+    const count = await loadOlderPosts(of);
+    setOlder((current) => ({ loading: false, done: { ...current.done, [of]: count === 0 } }));
   };
 
   return (
@@ -91,7 +96,10 @@ export default function FeedScreen() {
         stickyHeaderIndices={[0]}
         // Pulling the page down reads the feed again.
         onRefresh={refreshSocial}
-        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 4)}
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+          setScrolled(scrollY.current > 4);
+        }}
       >
         <PageHeader
           style={[styles.bar, scrolled && styles.barScrolled]}
@@ -109,40 +117,46 @@ export default function FeedScreen() {
           {side === 'feed' ? <Tabs options={filters.map((option) => ({ value: option.value, label: option.label() }))} value={filter} onChange={showFilter} /> : null}
         </PageHeader>
 
-        {side === 'discover' ? (
-          <DiscoverView />
-        ) : (
-          <>
-            {filter === 'all' && notesBookId ? (
-              <Section title={s.inYourBook}>
-                <PageNotes bookId={notesBookId} />
-              </Section>
-            ) : null}
+        <SectionSlide index={page} leftAt={leftAt} style={styles.content}>
+          {(at) => {
+            const open = pages[at];
+            if (!open) return null;
+            if (open === 'discover') return <DiscoverView />;
+            const items = posts.filter((item) => matches(item, open, state.following));
+            return (
+              <>
+                {open === 'all' && notesBookId ? (
+                  <Section title={s.inYourBook}>
+                    <PageNotes bookId={notesBookId} />
+                  </Section>
+                ) : null}
 
-            <View style={[styles.section, styles.posts]}>
-              {items.map((item) => (
-                <FeedCard key={item.id} item={item} />
-              ))}
-              {items.length === 0 ? (
-                // Until the first read comes back, nothing is known to be empty.
-                state.loaded ? (
-                  <FeedEmpty filter={filter} followsNobody={state.following.length === 0} />
-                ) : (
-                  <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
-                )
-              ) : null}
-              {items.length >= 10 ? (
-                older.done[filter] ? (
-                  <Text variant="small" color="textMuted" align="center">
-                    {s.noOlder}
-                  </Text>
-                ) : (
-                  <Button variant="quiet" label={s.older} loading={older.loading} onPress={loadOlder} />
-                )
-              ) : null}
-            </View>
-          </>
-        )}
+                <View style={[styles.section, styles.posts]}>
+                  {items.map((item) => (
+                    <FeedCard key={item.id} item={item} />
+                  ))}
+                  {items.length === 0 ? (
+                    // Until the first read comes back, nothing is known to be empty.
+                    state.loaded ? (
+                      <FeedEmpty filter={open} followsNobody={state.following.length === 0} />
+                    ) : (
+                      <ActivityIndicator color={colors.textSecondary} style={styles.loading} />
+                    )
+                  ) : null}
+                  {items.length >= 10 ? (
+                    older.done[open] ? (
+                      <Text variant="small" color="textMuted" align="center">
+                        {s.noOlder}
+                      </Text>
+                    ) : (
+                      <Button variant="quiet" label={s.older} loading={older.loading} onPress={() => loadOlder(open)} />
+                    )
+                  ) : null}
+                </View>
+              </>
+            );
+          }}
+        </SectionSlide>
       </Screen>
     </SwipePages>
   );
