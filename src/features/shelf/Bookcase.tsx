@@ -73,8 +73,12 @@ const ROW = STAND + BOARD;
 // How far up a painting stands when it is on top of another: a painting's
 // height and a little air.
 const RISE = 61;
-// The case is always three boards tall, empty ones too.
-const CASE_HEIGHT = CROWN + FOOT + BOARDS * ROW;
+// The case is as tall as the boards in use, one to three. A drag opens one
+// more empty board under the last, if there is room for one.
+function caseHeight(boards: number) {
+  'worklet';
+  return CROWN + FOOT + boards * ROW;
+}
 
 // Books stepping aside for the one in hand, and that one settling into place.
 const SHIFT = { mass: 0.5, damping: 16, stiffness: 240 };
@@ -93,8 +97,9 @@ type Order = { ids: string[]; widths: number[]; gaps: number[]; shelves: number[
 type Slot = { to: number; shelf: number; lift: number };
 // A drag in progress: the shelves without the thing in hand, and what is in
 // hand. Everything stays on the shelf it was on when the drag began.
-// `spare` is the lowest shelf it may go to: the last board, or for a book
-// the box under the case (shelf BOARDS).
+// `open` is how many boards the case shows while it is in hand, `before`
+// how many it showed until then. `spare` is the lowest shelf it may go to:
+// the last board, or for a book the box under the case (shelf `open`).
 type Plan = Order & {
   id: string;
   from: Slot;
@@ -105,6 +110,8 @@ type Plan = Order & {
   rows: number[];
   lifts: number[];
   spare: number;
+  open: number;
+  before: number;
   boxable: boolean;
 };
 
@@ -115,7 +122,19 @@ type Shelf = {
   order: SharedValue<Order>;
   plan: SharedValue<Plan | null>;
   slot: SharedValue<Slot>;
+  // How many boards the case shows, and its height in boards, which follows
+  // that number a moment later.
+  boards: SharedValue<number>;
+  rows: SharedValue<number>;
 };
+
+// The case grows or closes up to `count` boards.
+function showBoards(shelf: Shelf, count: number) {
+  'worklet';
+  const boards = Math.max(1, Math.min(count, BOARDS));
+  shelf.boards.set(boards);
+  shelf.rows.set(withTiming(boards, { duration: 220 }));
+}
 
 // The order with the thing in hand put back at `slot`.
 function inserted(plan: Plan, slot: Slot): Order {
@@ -159,7 +178,7 @@ function nearestSlot(plan: Plan, x: number, y: number): Slot {
           landRow += 1;
         }
         // No room at the end of the last board: it does not drop off it.
-        if (landRow >= BOARDS) continue;
+        if (landRow >= plan.open) continue;
         // A painting held over another, with nothing on it yet, can go on top.
         if (plan.pair === 1 && plan.pairs[k - 1] >= 1 && plan.lifts[k - 1] === 0) {
           const over = Math.abs(plan.xs[k - 1] - x) + Math.abs(shelf * ROW - RISE - y) * 3;
@@ -170,7 +189,7 @@ function nearestSlot(plan: Plan, x: number, y: number): Slot {
         }
       }
       // The box takes a book wherever along the case it is let go.
-      const score = (landRow >= BOARDS ? 0 : Math.abs(landX - x)) + Math.abs(landRow * ROW - y) * 3;
+      const score = (landRow >= plan.open ? 0 : Math.abs(landX - x)) + Math.abs(landRow * ROW - y) * 3;
       if (score < bestScore) {
         bestScore = score;
         best = { to: k, shelf, lift: 0 };
@@ -220,6 +239,7 @@ function settle(shelf: Shelf, plan: Plan, slot: Slot): { shelves: number[]; lift
   const placed = place(kept.widths, kept.gaps, kept.shelves, kept.pairs, kept.inner);
   stand(shelf, kept, placed);
   shelf.order.set(kept);
+  showBoards(shelf, placed.count);
   return { shelves, lifts: placed.lifts };
 }
 
@@ -322,7 +342,12 @@ function Shelves({
   const order = useSharedValue<Order>({ ids: [], widths: [], gaps: [], shelves: [], pairs: [], inner: 0 });
   const plan = useSharedValue<Plan | null>(null);
   const slot = useSharedValue<Slot>({ to: 0, shelf: 0, lift: 0 });
-  const shelf = useMemo<Shelf>(() => ({ places, order, plan, slot }), [places, order, plan, slot]);
+  const boards = useSharedValue(Math.min(placed.count, BOARDS));
+  const rows = useSharedValue(Math.min(placed.count, BOARDS));
+  const shelf = useMemo<Shelf>(
+    () => ({ places, order, plan, slot, boards, rows }),
+    [places, order, plan, slot, boards, rows],
+  );
 
   // Hands the arrangement to the UI thread whenever it changes. After a drag
   // this repeats what the drag already left there, so nothing moves twice.
@@ -340,7 +365,8 @@ function Shelves({
     });
     order.set({ ids: now.ids, widths: now.widths, gaps: now.gaps, shelves: now.shelves, pairs: now.pairs, inner: now.inner });
     places.set(next);
-  }, [signature, order, places]);
+    showBoards(shelf, now.placed.count);
+  }, [signature, order, places, shelf]);
 
   // The page scrolls to show something the tray just put on a board out of
   // sight, below the screen's edge.
@@ -390,8 +416,10 @@ function Shelves({
     [onBox],
   );
 
+  const tall = useAnimatedStyle(() => ({ height: caseHeight(rows.value) }));
+
   return (
-    <View ref={caseRef} style={styles.case}>
+    <Animated.View ref={caseRef} style={[styles.case, tall]}>
       <View style={[styles.frame, StyleSheet.absoluteFill]}>
         <Upright side="left" />
         <Upright side="right" />
@@ -476,7 +504,7 @@ function Shelves({
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -730,6 +758,9 @@ function Draggable({
         }
         const rest = place(others.widths, others.gaps, others.shelves, others.pairs, others.inner);
         const from = { to: at, shelf: own.row, lift: own.lift };
+        // An empty board opens under the last, to start a new one on.
+        const before = shelf.boards.value;
+        const open = Math.min(before + 1, BOARDS);
         shelf.plan.set({
           ...others,
           id,
@@ -740,10 +771,13 @@ function Draggable({
           xs: rest.xs,
           rows: rest.rows,
           lifts: rest.lifts,
-          spare: boxable ? BOARDS : BOARDS - 1,
+          spare: boxable ? open : open - 1,
+          open,
+          before,
           boxable,
         });
         shelf.slot.set(from);
+        showBoards(shelf, open);
         cancelAnimation(restX);
         cancelAnimation(restY);
         held.set(true);
@@ -790,7 +824,7 @@ function Draggable({
         held.set(false);
         const current = shelf.plan.value;
         const to = shelf.slot.value;
-        const boxed = !!current && current.boxable && to.shelf >= BOARDS;
+        const boxed = !!current && current.boxable && to.shelf >= current.open;
         const moved =
           !!current &&
           !boxed &&
@@ -801,6 +835,7 @@ function Draggable({
         if (current && !moved) {
           const back = shelf.order.value;
           stand(shelf, back, place(back.widths, back.gaps, back.shelves, back.pairs, back.inner));
+          showBoards(shelf, current.before);
         }
         // Into the box: it fades where it was let go. Should it still be on
         // the shelf a moment later, it shows again in its place.
@@ -1059,10 +1094,9 @@ function Rail({ width, place: where }: { width: number; place: 'crown' | 'foot' 
 const styles = themed(() => ({
   case: {
     zIndex: 1,
-    height: CASE_HEIGHT,
   },
   waiting: {
-    height: CASE_HEIGHT,
+    height: caseHeight(1),
   },
   frame: {
     paddingTop: CROWN,
