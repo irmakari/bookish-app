@@ -275,7 +275,7 @@ src/lib/limits.ts → useLimit('shelves')   ← arayüz "3/3 raf" gösterir, dü
 
 | Risk | Nerede | Önlem |
 |---|---|---|
-| **Eski sürüm, yeni raf yapısını ezer** | `shelf_layouts.entries`'e yeni bir öğe türü (ör. `{shelf: …}`) eklenirse eski sürümdeki `shelfItems` onu `stack` sanıp `entry.stack.map` çağırır ve **çöker** ([layout.ts](../src/features/shelf/layout.ts), son `else` dalı). Eski sürüm kaydederken de yeni bilgiyi silebilir. | Bölüm bilgisini `entries`'e değil, ayrı `shelves` sütununa koy. Eski sürüm `entries`'i bugünkü gibi okur ve yazar, `shelves` sütununa dokunmaz. Yeni sürüm, bölüm sınırı `entries` uzunluğunu aşarsa düzeltir. |
+| **Eski sürüm, yeni raf yapısını ezer** *(Çökme kısmı giderildi: `shelfItems` tanımadığı öğeyi atlıyor ve dizilimde bırakıyor. Ayrı `shelves` sütunu önerisi Plus için geçerli.)* | `shelf_layouts.entries`'e yeni bir öğe türü (ör. `{shelf: …}`) eklenirse eski sürümdeki `shelfItems` onu `stack` sanıp `entry.stack.map` çağırır ve **çöker** ([layout.ts](../src/features/shelf/layout.ts), son `else` dalı). Eski sürüm kaydederken de yeni bilgiyi silebilir. | Bölüm bilgisini `entries`'e değil, ayrı `shelves` sütununa koy. Eski sürüm `entries`'i bugünkü gibi okur ve yazar, `shelves` sütununa dokunmaz. Yeni sürüm, bölüm sınırı `entries` uzunluğunu aşarsa düzeltir. |
 | Telefon önbelleği | `localStorage` `bookish.shelf.<id>` | Önbellek biçimi de geriye uyumlu kalmalı; yeni alan opsiyonel olmalı. |
 | Mevcut kullanıcı limitin üstünde | 3'ten fazla bölüm (yeni olduğu için yok), 2/5'ten fazla kulüp, dekorlar | Limit yalnızca eklemeyi durdurur, var olan hiçbir şey kaldırılmaz. Dekorlar bugün zaten böyle. Kulüplerde mevcut üyelikler korunur. |
 | 3 tahtaya geçişte dizilim kaybı | 3'ten fazla tahtası olan kullanıcılar | İlk 3 tahta aynen kalır; sonrakiler sırasıyla koliye iner. `user_books`'a hiç dokunulmaz, kitap, not, günlük ve istatistik kaybolmaz. Değişiklik kullanıcıya bir kerelik söylenir. |
@@ -283,7 +283,7 @@ src/lib/limits.ts → useLimit('shelves')   ← arayüz "3/3 raf" gösterir, dü
 | Adlandırılmış bölümler (Plus) | `entries`'e yeni öğe türü | Ayrı `shelves` sütunu; yukarıdaki ilk satır. |
 | Post-it düzenlerken not kaybı | `leavePostIt` sil-ekle sırası | Düzenleme `update` olmalı; bu limit değişikliğinden **önce** düzeltilmeli. |
 | Eski sürümün RPC çağrıları | `create_club`, `join_club` | Yeni parametreler default değerli olmalı (projede zaten böyle yapılıyor). Limit hatası eski sürümde genel bir hata olarak görünür, kabul edilebilir. |
-| Dekor türü kaldırma | `DecorKind` | Bir tür asla silinmemeli. Eski kayıtlarda bilinmeyen tür bugün `decorWidth[undefined]` ile sorun çıkarır; yeni türler eklenirken eski sürümlerin bilinmeyen türü atlaması sağlanmalı. Bugün atlamıyor, bu da bir OTA ile önceden düzeltilmeli. |
+| Dekor türü kaldırma | `DecorKind` | Bir tür asla silinmemeli. Eski kayıtlarda bilinmeyen tür bugün `decorWidth[undefined]` ile sorun çıkarır; yeni türler eklenirken eski sürümlerin bilinmeyen türü atlaması sağlanmalı. *(Giderildi: bilinmeyen tür çizilmeden atlanıyor, kayıttan silinmiyor; `decorKinds.ts`.)* |
 | Ölçüm ve gizlilik | `events` | Gizlilik politikası ve App Store gizlilik etiketi güncellenmeden toplanmamalı. |
 
 ---
@@ -292,6 +292,6 @@ src/lib/limits.ts → useLimit('shelves')   ← arayüz "3/3 raf" gösterir, dü
 
 1. ~~"Raf" ne demek?~~ Karar verildi: 3 tahta + koli; 3'ten fazla tahtası olanlarda taşanlar koliye iner (1.1.1).
 2. ~~**Dekor limitleri:**~~ Karar verildi: tür limitleri + kategori limitleri, toplam 6, mum 2 (bulgu 5).
-3. **Aktif kulüp tanımı:** Arşivlemeyi yalnızca kulüp sahibi mi yapar? Kurulan kulüpler katılım limitine de sayılır mı?
-4. **Post-it:** Düzenleme kotadan yesin mi? (Öneri: hayır.)
-5. **Ölçüm:** Kendi `events` tablomuz mu, yoksa bir SDK mı? (Öneri: kendi tablomuz.)
+3. ~~**Aktif kulüp tanımı:**~~ Karar verildi: arşiv yok. En fazla 2 kulüp kurulur ve kendi kurmadığın en fazla 5 kulübe katılınır; kurulanlar katılım limitine sayılmaz (bulgu 2).
+4. ~~**Post-it:**~~ Karar verildi: düzenleme kotadan yemiyor; silmek de kotayı geri vermiyor. Günde 10, aynı arkadaşa 3 (bulgu 3).
+5. ~~**Ölçüm:**~~ Karar verildi: kendi `user_days` ve `events` tablolarımız; üçüncü taraf SDK yok. Gizlilik politikasına "Kullanım ölçümü" bölümü eklendi (`docs/yasal`).

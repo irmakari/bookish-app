@@ -41,6 +41,9 @@ export function shelfItems(arrangement: ShelfEntry[]): ShelfItem[] {
   let shelf = 0;
   let broken = false;
   arrangement.forEach((entry, index) => {
+    // A newer version may save an entry this one does not know: it is
+    // skipped here and kept in the arrangement, not dropped.
+    if (entry === null || (typeof entry !== 'string' && typeof entry !== 'object')) return;
     if (isBreak(entry)) {
       broken = items.length > 0;
       return;
@@ -56,7 +59,7 @@ export function shelfItems(arrangement: ShelfEntry[]): ShelfItem[] {
     } else if ('painting' in entry) {
       const painting = paintingById(entry.painting);
       if (painting) item = { kind: 'painting', painting, above: !!entry.above, index, shelf };
-    } else {
+    } else if ('stack' in entry && Array.isArray(entry.stack)) {
       const books = entry.stack.map(bookById).filter((book): book is Book => !!book && !book.hobby);
       if (books.length) item = { kind: 'stack', books, index, shelf };
     }
