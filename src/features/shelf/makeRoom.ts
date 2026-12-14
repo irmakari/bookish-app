@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 
 import { confirm, showToast } from '@/components/ui';
 import { type Book, bookById } from '@/data/books';
 import { t } from '@/i18n';
+import { goToTab } from '@/lib/navigation';
 import { track } from '@/lib/track';
 
 import { swapBooks } from './shelfStore';
@@ -59,5 +59,5 @@ export async function tellNoRoom(id: string, title: string) {
   track('shelf_full', { made_room: makeRoom });
   if (!makeRoom) return;
   waitForRoom(id);
-  router.navigate('/');
+  goToTab('/');
 }

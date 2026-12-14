@@ -19,6 +19,15 @@ export function finishFlow(href: Href) {
   router.push(href);
 }
 
+// Shows one of the tabs (the shelf, the feed) from a page opened on top of
+// them: the pages on top are closed first. Going to a tab without closing
+// them lays a second set of tabs over the page, and going back from there
+// lands on screens the reader thought they had left.
+export function goToTab(href: Href) {
+  if (router.canDismiss()) router.dismissAll();
+  router.navigate(href);
+}
+
 type LeaveQuestion = { title: string; message: string; confirmLabel: string };
 
 // Asks before leaving a screen with unsaved work, however the reader leaves:

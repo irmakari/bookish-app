@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
@@ -6,6 +5,7 @@ import { BackButton, EmptyState, PageHeader, Screen, Section, Tabs } from '@/com
 import { everyFinish, type Finished } from '@/data/stats';
 import { useLibrary } from '@/features/library/libraryStore';
 import { Stamp } from '@/features/stats/Stamp';
+import { goToTab } from '@/lib/navigation';
 import { useToday } from '@/lib/today';
 import { contentColumn, spacing, themed } from '@/theme';
 import { locale, t } from '@/i18n';
@@ -42,7 +42,7 @@ export default function StampsScreen() {
         <EmptyState
           title={t().stats.noStamps}
           body={t().stats.noStampsBody}
-          action={{ label: t().book.backToShelf, onPress: () => router.navigate('/') }}
+          action={{ label: t().book.backToShelf, onPress: () => goToTab('/') }}
         />
       ) : (
         <>

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/
 import { useComposer } from '@/lib/composer';
 import { tapFeedback } from '@/lib/haptics';
 import { useKeyboardVisible } from '@/lib/keyboard';
+import { goToTab } from '@/lib/navigation';
 import { colors, radii, spacing, themed, typography } from '@/theme';
 import { t } from '@/i18n';
 
@@ -82,7 +83,7 @@ export default function PostScreen() {
           <EmptyState
             title={t().comments.gone}
             body={t().comments.goneBody}
-            action={{ label: t().comments.backToFeed, onPress: () => router.navigate('/feed') }}
+            action={{ label: t().comments.backToFeed, onPress: () => goToTab('/feed') }}
           />
         </View>
       </View>

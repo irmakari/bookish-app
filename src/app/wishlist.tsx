@@ -19,6 +19,7 @@ import { myBooks, useLibrary } from '@/features/library/libraryStore';
 import { removeFromWishlist, useWishlist } from '@/features/wishlist/wishlistStore';
 import { spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+import { goToTab } from '@/lib/navigation';
 import { fold } from '@/lib/turkish';
 
 
@@ -51,7 +52,7 @@ export default function WishlistScreen() {
         <EmptyState
           title={t().wishlist.empty}
           body={t().wishlist.emptyBody}
-          action={{ label: t().wishlist.browse, onPress: () => router.navigate('/feed') }}
+          action={{ label: t().wishlist.browse, onPress: () => goToTab('/feed') }}
         />
       ) : (
         <>

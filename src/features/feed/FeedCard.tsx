@@ -15,6 +15,7 @@ import { setStatus, useLibrary } from '@/features/library/libraryStore';
 import { confirmBlock, SafetySheet, type SafetyTarget } from '@/features/safety/SafetySheet';
 import { isAhead, sealedLine } from '@/features/spoiler/spoiler';
 import { tapFeedback } from '@/lib/haptics';
+import { goToTab } from '@/lib/navigation';
 import { colors, fonts, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -24,7 +25,7 @@ const openedSeals = new Set<string>();
 const openBook = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 const openPost = (item: FeedItem) => router.push({ pathname: '/post/[id]', params: { id: item.id } });
 export const visit = (friend: Friend) =>
-  isMe(friend.id) ? router.navigate('/profile') : router.push({ pathname: '/friend/[id]', params: { id: friend.id } });
+  isMe(friend.id) ? goToTab('/profile') : router.push({ pathname: '/friend/[id]', params: { id: friend.id } });
 
 // On its own page a post is the main thing on screen, so it reads larger.
 const scale = (detail: boolean) =>
@@ -432,7 +433,9 @@ function Shell({
                 if (await confirm(t().post.deleteTitle, t().post.deleteBody, t().common.delete)) {
                   deletePost(item.id);
                   showToast(t().post.deleted);
-                  if (router.canGoBack() && router.canDismiss?.()) router.back();
+                  // In the feed the reader stays where they are; only the
+                  // post's own page has nothing left to show.
+                  if (detail && router.canGoBack()) router.back();
                 }
               }}
             />

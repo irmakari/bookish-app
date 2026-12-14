@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
@@ -28,7 +28,7 @@ import { editPost, me, postById, publish } from '@/features/feed/feedStore';
 import { myBooks, setPage, setRating, useLibrary } from '@/features/library/libraryStore';
 import { hasBlockedWord } from '@/lib/contentFilter';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
-import { goBack, useConfirmLeave } from '@/lib/navigation';
+import { goBack, goToTab, useConfirmLeave } from '@/lib/navigation';
 import { fold } from '@/lib/turkish';
 import { colors, radii, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
@@ -163,8 +163,7 @@ export default function ComposeScreen() {
       return;
     }
     showToast(t().compose.shared);
-    if (router.canGoBack()) router.back();
-    router.navigate('/feed');
+    goToTab('/feed');
   }
 
   return (

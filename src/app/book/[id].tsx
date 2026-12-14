@@ -53,6 +53,7 @@ import { StatusSheet } from '@/features/library/StatusSheet';
 import { PuzzleBookPage } from '@/features/hobby/PuzzleBookPage';
 import { SpineSheet } from '@/features/book/SpineSheet';
 import { wipeDust } from '@/features/shelf/dustStore';
+import { goToTab } from '@/lib/navigation';
 import { colors, radii, sizes, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -147,7 +148,7 @@ export default function BookScreen() {
         <EmptyState
           title={t().book.notFoundTitle}
           body={t().book.notFoundBody}
-          action={{ label: t().book.backToShelf, onPress: () => router.replace('/') }}
+          action={{ label: t().book.backToShelf, onPress: () => goToTab('/') }}
         />
       </Screen>
     );

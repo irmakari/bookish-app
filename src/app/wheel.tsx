@@ -11,6 +11,7 @@ import { BookCover } from '@/features/book/BookCover';
 import { myBooks, setStatus, useLibrary } from '@/features/library/libraryStore';
 import { removeFromWishlist, useWishlist } from '@/features/wishlist/wishlistStore';
 import { successFeedback, tapFeedback } from '@/lib/haptics';
+import { goToTab } from '@/lib/navigation';
 import { colors, fonts, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
 
@@ -106,7 +107,7 @@ export default function WheelScreen() {
           title={t().wheel.needTwo}
           subtitle={t().wheel.needTwoHint}
         />
-        <Button label={t().wheel.discover} onPress={() => router.replace('/feed')} />
+        <Button label={t().wheel.discover} onPress={() => goToTab('/feed')} />
       </Screen>
     );
   }
