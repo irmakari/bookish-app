@@ -782,7 +782,7 @@ export const en: Strings = {
     postitFrom: (name) => `${name} left this note on your shelf. You can move it, but not delete it.`,
     noneTitle: 'This book has no journal',
     noneBody: 'Add the book to your shelf and its journal opens.',
-    cameraDenied: 'Camera access wasn’t allowed',
+    cameraDenied: 'Camera access wasn’t allowed. You can turn it on in Settings',
     noCamera: 'This device has no camera. You can choose from your photos',
     kinds: { note: 'Note', quote: 'Quote', photo: 'Photo', sticker: 'Sticker', postit: 'Post-it' },
     deleteTitle: (kind) => `Delete this ${kind.toLowerCase()}?`,

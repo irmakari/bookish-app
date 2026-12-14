@@ -9,16 +9,18 @@ import { resetDust } from '@/features/shelf/dustStore';
 
 // Everything of the account this phone still holds once it signs out, or the
 // account is deleted: the stored copies (localCopies.ts), the few choices
-// kept in memory without an id, the share cards left in the cache, pictures
-// of covers and readers in the image cache, and notifications still showing
-// in Notification Center. Runs on every sign-out, whatever caused it, and
-// never throws: signing out must not depend on any of it.
+// kept in memory without an id, the share cards left in the cache, the
+// copies of pictures the reader took or chose, pictures of covers and readers
+// in the image cache, and notifications still showing in Notification
+// Center. Runs on every sign-out, whatever caused it, and never throws:
+// signing out must not depend on any of it.
 export function forgetThisPhone(deleted = false) {
   forgetLocalCopies(deleted);
   resetPercentMode();
   resetDust();
   if (Platform.OS === 'web') return;
   forgetShareCards();
+  forgetPickedPictures();
   Image.clearMemoryCache().catch(() => {});
   Image.clearDiskCache().catch(() => {});
   Notifications.dismissAllNotificationsAsync().catch(() => {});
@@ -34,5 +36,24 @@ function forgetShareCards() {
     }
   } catch (error) {
     console.warn('Share cards not removed', error instanceof Error ? error.message : error);
+  }
+}
+
+// The copies the photo picker, the camera and the cropper leave in the cache
+// folder of every picture the reader took or chose: a page of their journal,
+// a cover, their own face. What was saved is on the server by now; these are
+// only what is left over on the phone. The folders stay, their owners expect
+// them.
+const PICKED = ['ImagePicker', 'ImageManipulator'];
+
+function forgetPickedPictures() {
+  for (const name of PICKED) {
+    try {
+      const folder = new Directory(Paths.cache, name);
+      if (!folder.exists) continue;
+      for (const item of folder.list()) item.delete();
+    } catch (error) {
+      console.warn('Picked pictures not removed', error instanceof Error ? error.message : error);
+    }
   }
 }

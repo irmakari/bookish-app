@@ -783,7 +783,7 @@ export const tr = {
     postitFrom: (name: string) => `${name} bu notu rafına bıraktı. Taşıyabilirsin ama silinemez.`,
     noneTitle: 'Bu kitabın defteri yok',
     noneBody: 'Kitabı rafına ekleyince defteri açılır.',
-    cameraDenied: 'Kamera izni verilmedi',
+    cameraDenied: 'Kamera izni verilmedi. Ayarlar’dan açabilirsin',
     noCamera: 'Bu cihazda kamera yok. Galeriden seçebilirsin',
     kinds: { note: 'Not', quote: 'Alıntı', photo: 'Fotoğraf', sticker: 'Çıkartma', postit: 'Post-it' },
     deleteTitle: (kind: string) => `${kind} silinsin mi?`,
