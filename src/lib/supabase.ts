@@ -15,11 +15,17 @@ if (!supabaseUrl || !supabasePublishableKey) {
   );
 }
 
+// Where the session is kept on the phone. The name Supabase gives it by
+// itself, said here so the app can read what is kept there too, without
+// asking the server (see AuthProvider).
+export const sessionKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
+
 // Only the publishable key is used here. Access to data is decided by Row
 // Level Security on the server, never by anything in the client.
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
   auth: {
     storage: localStorage,
+    storageKey: sessionKey,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

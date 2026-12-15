@@ -3,13 +3,22 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { forgetThisPhone } from '@/features/auth/forgetThisPhone';
 import { leavesThisPhone } from '@/features/auth/localCopies';
-import { supabase } from '@/lib/supabase';
+import { parseStoredSession, sessionAfter } from '@/features/auth/storedSession';
+import { sessionKey, supabase } from '@/lib/supabase';
 
 type AuthState = {
   session: Session | null;
   // True until the stored session has been read on launch.
   loading: boolean;
 };
+
+function keptSession(): Session | null {
+  try {
+    return parseStoredSession(localStorage.getItem(sessionKey));
+  } catch {
+    return null;
+  }
+}
 
 const AuthContext = createContext<AuthState>({ session: null, loading: true });
 
@@ -32,9 +41,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ session: null, loading: true });
 
   useEffect(() => {
-    let latest: Session | null = null;
+    // A reader the phone has kept is shown their shelf at once, from the
+    // phone's copies. Supabase's own word comes after it has renewed the
+    // session, which with no connection takes the better part of a minute
+    // of trying, and the splash would stand there all that while.
+    let latest: Session | null = keptSession();
     const publish = () => setState({ session: latest, loading: false });
     publishLatest = publish;
+    if (latest) publish();
 
     // Fires once with the stored session, then on every sign-in and sign-out.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -42,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ending the session), the phone forgets its copy of it. Supabase
       // drops the session here before it asks the server anything.
       if (leavesThisPhone(event)) forgetThisPhone();
-      latest = session;
+      latest = sessionAfter(event, session, keptSession());
       if (!held) publish();
     });
     return () => {
