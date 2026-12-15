@@ -9,12 +9,34 @@ import { supabase } from '@/lib/supabase';
 // A new reader's shelf: empty but for a plant and the reading candle.
 export const starterArrangement: ShelfEntry[] = [{ decor: 'plant' }, { decor: 'candle' }];
 
-// Saved to the reader's account, with a copy on the phone for a quick start.
+// Saved to the reader's account, with a copy on the phone for a quick start
+// and for when there is no connection.
 const listeners = new Set<() => void>();
 let userId: string | null = null;
 let arrangement: ShelfEntry[] = starterArrangement;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const cacheKey = (id: string) => `bookish.shelf.${id}`;
+
+// Whether the boards show the reader's own arrangement: the phone's copy or
+// the account's. Until one of them has been read the starter only stands in
+// for it (a first sign-in on this phone with no connection), and nothing
+// built on it is saved: it would take the place of the real one.
+let known = false;
+// Something was moved on that stand-in, and waits to hear from the account.
+let waiting = false;
+// The reader has moved something since the account was asked: its answer is
+// older than what is on the boards.
+let moved = false;
+// The account has been asked and has not answered yet.
+let asking = false;
+
+function keepOnPhone(owner: string, entries: ShelfEntry[]) {
+  try {
+    localStorage.setItem(cacheKey(owner), JSON.stringify(entries));
+  } catch {
+    // Still there for this session.
+  }
+}
 
 // Every change is kept to the three boards: what falls past the last one
 // goes into the box (see boards.ts). Says what went.
@@ -25,11 +47,15 @@ function save(wanted: ShelfEntry[]): Trimmed {
   listeners.forEach((listener) => listener());
   const owner = userId;
   if (!owner) return trimmed;
-  try {
-    localStorage.setItem(cacheKey(owner), JSON.stringify(next));
-  } catch {
-    // Still rearranged for this session.
+  if (!known) {
+    // Moved for this session only. Asks the account again: with its answer
+    // the real arrangement comes back, or this one is saved as the first.
+    waiting = true;
+    readAccount(owner);
+    return trimmed;
   }
+  moved = true;
+  keepOnPhone(owner, next);
   // Several moves in a row are saved once.
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -45,10 +71,48 @@ function save(wanted: ShelfEntry[]): Trimmed {
 
 const nothingMoved: Trimmed = { entries: [], boxed: [], dropped: 0 };
 
+// The account's arrangement, onto the boards and into the phone's copy.
+function readAccount(owner: string) {
+  if (asking) return;
+  asking = true;
+  supabase
+    .from('shelf_layouts')
+    .select('entries')
+    .eq('user_id', owner)
+    .maybeSingle()
+    .then(({ data, error }) => {
+      asking = false;
+      if (userId !== owner) return readAgainFor(owner);
+      if (error) return console.warn('Shelf not loaded', error.message);
+      // Rearranged while the answer was on its way: the boards are newer.
+      if (moved) return;
+      known = true;
+      if (data) {
+        arrangement = data.entries as ShelfEntry[];
+        keepOnPhone(owner, arrangement);
+        listeners.forEach((listener) => listener());
+      } else if (waiting) {
+        // A reader with nothing saved yet: what they set out is the first.
+        save(arrangement);
+      }
+      waiting = false;
+    }, () => {
+      asking = false;
+    });
+}
+
+// The answer was for the reader before this one; theirs is still to ask for.
+function readAgainFor(previous: string) {
+  if (userId && userId !== previous) readAccount(userId);
+}
+
 // Swaps in the signed-in reader's arrangement: the phone's copy at once,
 // then the account's.
 export function loadShelf(owner: string | null) {
   userId = owner;
+  known = false;
+  waiting = false;
+  moved = false;
   clearTimeout(saveTimer);
   if (!owner) {
     arrangement = starterArrangement;
@@ -58,20 +122,18 @@ export function loadShelf(owner: string | null) {
   try {
     const cached = localStorage.getItem(cacheKey(owner));
     arrangement = cached ? (JSON.parse(cached) as ShelfEntry[]) : starterArrangement;
+    known = cached !== null;
   } catch {
     arrangement = starterArrangement;
   }
   listeners.forEach((listener) => listener());
-  supabase
-    .from('shelf_layouts')
-    .select('entries')
-    .eq('user_id', owner)
-    .maybeSingle()
-    .then(({ data }) => {
-      if (userId !== owner || !data) return;
-      arrangement = data.entries as ShelfEntry[];
-      listeners.forEach((listener) => listener());
-    });
+  readAccount(owner);
+}
+
+// Asks the account once more when the first try did not get through, so the
+// shelf fills in when the connection is back.
+export function loadShelfIfMissing() {
+  if (userId && !known) readAccount(userId);
 }
 
 function subscribe(listener: () => void) {

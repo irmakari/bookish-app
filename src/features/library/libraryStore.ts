@@ -6,7 +6,7 @@ import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/bo
 import { tellNoRoom } from '@/features/shelf/makeRoom';
 import { catalogueWrites, unknownSearchIds } from '@/features/library/catalogue';
 import { track } from '@/lib/track';
-import { addBooksToShelf, loadShelf, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
+import { addBooksToShelf, loadShelf, loadShelfIfMissing, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
 import { isReadingMood, type ReadingMood } from '@/data/readingMoods';
 import { everyRow } from '@/lib/everyRow';
@@ -1101,6 +1101,7 @@ let lastFetch = 0;
 async function refreshLibrary(userId: string) {
   if (Date.now() - lastFetch < REFRESH_AFTER_MS) return;
   lastFetch = Date.now();
+  loadShelfIfMissing();
   await queue;
   try {
     const fresh = await fetchLibrary(userId);
