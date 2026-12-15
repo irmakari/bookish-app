@@ -132,12 +132,24 @@ function subscribe(listener: () => void) {
 }
 
 // Writes to the account, one after another so a book exists before a note
-// about it does. A failed write is said once and the next ones carry on.
+// about it does. A failed write is said and the next ones carry on.
+//
+// One thing the reader does is often several writes (a page and the reading
+// it logs, a whole import), and is said once: a write is only said when it
+// was asked for after the last time anything was. What the reader does next
+// is said again, however soon. A `quiet` write is one they did not ask for,
+// and is not said at all.
 let queue: Promise<unknown> = Promise.resolve();
-let warned = false;
-function write(label: string, run: (userId: string) => PromiseLike<{ error: { message: string } | null } | void>) {
+let asked = 0;
+let saidAt = 0;
+function write(
+  label: string,
+  run: (userId: string) => PromiseLike<{ error: { message: string } | null } | void>,
+  { quiet = false } = {},
+) {
   const userId = state.userId;
   if (!userId) return;
+  const mine = (asked += 1);
   queue = queue
     .then(() => run(userId))
     .then((result) => {
@@ -145,11 +157,9 @@ function write(label: string, run: (userId: string) => PromiseLike<{ error: { me
     })
     .catch((error: Error) => {
       console.warn(`Not saved: ${label}`, error.message);
-      if (!warned) {
-        warned = true;
-        showToast(suspendedOr(error, t().common.saveFailed));
-        setTimeout(() => (warned = false), 10000);
-      }
+      if (quiet || mine <= saidAt) return;
+      saidAt = asked;
+      showToast(suspendedOr(error, t().common.saveFailed));
     });
 }
 
@@ -373,15 +383,19 @@ export async function saveToCatalogue(book: Book) {
   if (error) throw new Error(error.message);
 }
 
-function saveEntry(bookId: string) {
+function saveEntry(bookId: string, options: { quiet?: boolean } = {}) {
   const entry = state.entries[bookId];
   const book = baseBook(bookId) ?? state.custom[bookId];
   if (!entry || !book) return;
-  write('shelf', async (userId) => {
-    const ensured = await ensureBook(userId, book);
-    if (ensured.error) return ensured;
-    return supabase.from('user_books').upsert(entryRow(userId, bookId, entry));
-  });
+  write(
+    'shelf',
+    async (userId) => {
+      const ensured = await ensureBook(userId, book);
+      if (ensured.error) return ensured;
+      return supabase.from('user_books').upsert(entryRow(userId, bookId, entry));
+    },
+    options,
+  );
 }
 
 // --- Files -----------------------------------------------------------------
@@ -579,10 +593,13 @@ export function unsetHobby(id: string) {
   if (book && !shelveBook(id)) void tellNoRoom(id, book.title);
 }
 
+// Opening a book is not something the reader saves: when it cannot be
+// written down, they are not told.
 export function touch(id: string) {
   const entry = state.entries[id];
   if (!entry || entry.touchedAt === todayIso()) return;
-  update(id, (current) => ({ ...current, touchedAt: todayIso() }));
+  update(id, (current) => ({ ...current, touchedAt: todayIso() }), false);
+  saveEntry(id, { quiet: true });
 }
 
 // Returns the note's id, so a new one can be placed in the journal. A note
