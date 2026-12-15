@@ -542,15 +542,30 @@ export function publish(draft: Draft): Promise<boolean> {
       ...(draft.kind === 'review' && draft.spoiler ? { spoiler: true } : {}),
     };
     const book = draft.book;
-    if (!book) return write('post', supabase.from('posts').insert(row));
     // The book is put in the catalogue first, in case the server has not
     // seen it (added by hand, or found online and not shelved).
-    return write(
-      'post',
-      ensureInCatalogue(owner, book).then((ensured) => (ensured.error ? ensured : supabase.from('posts').insert(row))),
-    );
+    const saved = book
+      ? write(
+          'post',
+          ensureInCatalogue(owner, book).then((ensured) => (ensured.error ? ensured : supabase.from('posts').insert(row))),
+        )
+      : write('post', supabase.from('posts').insert(row));
+    return saved.then((ok) => {
+      if (!ok) takeBack(id);
+      return ok;
+    });
   }
   return Promise.resolve(true);
+}
+
+// A post the server did not take leaves the feed at once. Reading the feed
+// again would take it out too, but with no connection that read fails as
+// well, and the post would stand there as if it had been shared.
+function takeBack(id: string) {
+  if (!state.posts.some((item) => item.id === id)) return;
+  const times = { ...state.times };
+  delete times[id];
+  commit({ ...state, posts: state.posts.filter((item) => item.id !== id), times });
 }
 
 export function deletePost(id: string) {
