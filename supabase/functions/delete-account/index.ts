@@ -1,9 +1,9 @@
 // Deletes the signed-in reader's account for good. Their files go first
 // (avatar, journal and planner photos, cover photos nobody else needs), then
 // the account itself, which takes every row under it along (on delete
-// cascade). The covers others still need stay, owned by no one. If a file
-// cannot be removed the account is left as it is, so asking again finishes
-// the job instead of leaving files behind with no owner.
+// cascade). If a file cannot be removed the account is left as it is, so
+// asking again finishes the job instead of leaving files behind with no
+// owner.
 //
 // Runs with the service role (SUPABASE_SERVICE_ROLE_KEY, set by Supabase
 // for every function), which the app never sees. The caller is known only
@@ -97,14 +97,6 @@ Deno.serve(async (req) => {
     const orphaned = added.filter((book) => !shared.has(book.id)).map((book) => book.id as string);
     if (orphaned.length) {
       const { error } = await admin.from('books').update({ cover_path: null }).in('id', orphaned);
-      if (error) throw error;
-    }
-
-    // The covers that stay are still theirs in storage, and Supabase does
-    // not delete an account that owns files: they are let go of first
-    // (docs/taslak/hesap_silme_kapaklari.sql).
-    if (keep.size) {
-      const { error } = await admin.rpc('release_kept_covers', { reader: uid, paths: [...keep] });
       if (error) throw error;
     }
 

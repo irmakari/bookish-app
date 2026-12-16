@@ -1,86 +1,55 @@
--- Deleting an account whose cover stays for another reader
--- (docs/taslak/hesap_silme_kapaklari.sql, used by functions/delete-account).
+-- Deleting an account whose cover another reader still uses.
 --
--- sibel added a book by hand with her own cover; okan has it on his shelf,
--- so the cover stays when sibel leaves. Supabase does not delete an account
--- that still owns files; here that is the foreign key added below.
+-- sibel adds a book by hand and photographs its cover; okan puts the same
+-- book on his shelf. When sibel deletes her account, functions/delete-account
+-- keeps that cover (okan still has the book) and removes her other files,
+-- then deletes her from auth.users. The database part of that is here: the
+-- storage constraints are those of production (read 2026-12-16), where
+-- owner has no foreign key to auth.users and covers is a public bucket.
 
 do $$
 begin
-  if to_regprocedure('public.release_kept_covers(uuid, text[])') is null then
-    raise notice 'skip  releasing kept covers is not applied';
-    return;
-  end if;
   insert into tests.ids select h, tests.reader(h) from unnest(array['hs.sibel', 'hs.okan']) h;
   insert into storage.buckets (id, name, public) values ('covers', 'covers', true) on conflict (id) do nothing;
-  insert into storage.objects (bucket_id, name, owner, owner_id) values
-    ('covers', tests.id('hs.sibel') || '/kept.jpg', tests.id('hs.sibel'), tests.id('hs.sibel')::text),
-    ('covers', tests.id('hs.okan') || '/his.jpg', tests.id('hs.okan'), tests.id('hs.okan')::text),
-    ('avatars', tests.id('hs.sibel') || '/kept.jpg', tests.id('hs.sibel'), tests.id('hs.sibel')::text);
+  insert into public.books (id, title, pages, created_by, cover_path)
+  values ('hs-elle-eklenen', 'Elle eklenen kitap', 120, tests.id('hs.sibel'), tests.id('hs.sibel') || '/kept.jpg');
+  insert into storage.objects (bucket_id, name, owner, owner_id)
+  values ('covers', tests.id('hs.sibel') || '/kept.jpg', tests.id('hs.sibel'), tests.id('hs.sibel')::text);
+  insert into public.user_books (user_id, book_id, status, page) values
+    (tests.id('hs.sibel'), 'hs-elle-eklenen', 'reading', 10),
+    (tests.id('hs.okan'), 'hs-elle-eklenen', 'reading', 30);
 end;
 $$;
 
--- Readers cannot call it, not even for themselves
-begin;
-do $$ begin
-  if not exists (select 1 from tests.ids where handle = 'hs.sibel') then return; end if;
-  perform tests.act_as(tests.id('hs.sibel'));
-  begin
-    perform public.release_kept_covers(tests.id('hs.sibel'), array[tests.id('hs.sibel') || '/kept.jpg']);
-    perform tests.check(false, 'reader: cannot let go of covers');
-  exception when insufficient_privilege then
-    perform tests.check(true, 'reader: cannot let go of covers');
-  end;
-end $$;
-rollback;
-
--- The service role lets go of the reader's own kept covers, and only those
 begin;
 do $$
 declare
-  released integer;
+  sibel uuid := tests.id('hs.sibel');
+  okan uuid := tests.id('hs.okan');
+  cover text := tests.id('hs.sibel') || '/kept.jpg';
 begin
-  if not exists (select 1 from tests.ids where handle = 'hs.sibel') then return; end if;
-  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
-  execute 'set local role service_role';
-  released := public.release_kept_covers(tests.id('hs.sibel'), array[
-    tests.id('hs.sibel') || '/kept.jpg',
-    -- Not in her folder, and not a cover: both left alone.
-    tests.id('hs.okan') || '/his.jpg',
-    tests.id('hs.sibel') || '/kept.jpg-not-there'
-  ]);
-  execute 'reset role';
-  perform tests.check(released = 1, 'service: one cover let go of');
-  perform tests.check(
-    (select owner is null and owner_id is null from storage.objects where bucket_id = 'covers' and name = tests.id('hs.sibel') || '/kept.jpg'),
-    'service: the kept cover has no owner');
-  perform tests.check(
-    (select count(*) from storage.objects where name = tests.id('hs.sibel') || '/kept.jpg') = 2,
-    'service: the file itself stays');
-  perform tests.check(
-    (select owner from storage.objects where bucket_id = 'covers' and name = tests.id('hs.okan') || '/his.jpg') = tests.id('hs.okan'),
-    'service: another reader''s cover keeps its owner');
-  perform tests.check(
-    (select owner from storage.objects where bucket_id = 'avatars' and name = tests.id('hs.sibel') || '/kept.jpg') = tests.id('hs.sibel'),
-    'service: files outside covers keep their owner');
-end $$;
-rollback;
+  -- What the function does last, once the cover has been kept.
+  delete from auth.users where id = sibel;
 
--- With storage's foreign key, the account goes only once the cover is let go of
-begin;
-do $$ begin
-  if not exists (select 1 from tests.ids where handle = 'hs.sibel') then return; end if;
-  delete from storage.objects where bucket_id = 'avatars';
-  alter table storage.objects add constraint objects_owner_fkey_test foreign key (owner) references auth.users (id);
-  begin
-    delete from auth.users where id = tests.id('hs.sibel');
-    perform tests.check(false, 'delete: an owner of a file cannot be deleted');
-  exception when foreign_key_violation then
-    perform tests.check(true, 'delete: an owner of a file cannot be deleted');
-  end;
-  perform public.release_kept_covers(tests.id('hs.sibel'), array[tests.id('hs.sibel') || '/kept.jpg']);
-  delete from auth.users where id = tests.id('hs.sibel');
-  perform tests.check(not exists (select 1 from auth.users where id = tests.id('hs.sibel')), 'delete: the account goes after its covers are let go of');
-  perform tests.check(exists (select 1 from storage.objects where name = tests.id('hs.sibel') || '/kept.jpg'), 'delete: the kept cover is still there');
+  perform tests.check(not exists (select 1 from auth.users where id = sibel), 'delete: the account is gone');
+  perform tests.check(not exists (select 1 from public.user_books where user_id = sibel), 'delete: her shelf went with it');
+  perform tests.check(
+    (select created_by is null and cover_path = cover from public.books where id = 'hs-elle-eklenen'),
+    'delete: the book stays in the catalogue, with its cover, added by no one');
+  perform tests.check(
+    exists (select 1 from storage.objects where bucket_id = 'covers' and name = cover),
+    'delete: the cover file stays');
+
+  perform tests.act_as(okan);
+  perform tests.check(
+    exists (select 1 from public.user_books where user_id = okan and book_id = 'hs-elle-eklenen'),
+    'okan: the book is still on his shelf');
+  perform tests.check(
+    (select cover_path from public.books where id = 'hs-elle-eklenen') = cover,
+    'okan: he still sees the book and where its cover is');
+  execute 'reset role';
+  perform tests.check(
+    (select public from storage.buckets where id = 'covers'),
+    'okan: the cover is read from a public bucket, whoever owned it');
 end $$;
 rollback;

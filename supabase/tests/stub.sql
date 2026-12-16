@@ -47,6 +47,8 @@ create table storage.buckets (
   file_size_limit bigint,
   allowed_mime_types text[]
 );
+-- As in production (read 2026-12-16): owner has no foreign key to
+-- auth.users, so owning a file does not keep an account from being deleted.
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text references storage.buckets,
