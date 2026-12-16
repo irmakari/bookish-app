@@ -6,7 +6,7 @@ import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { tellNoRoom } from '@/features/shelf/makeRoom';
 import { catalogueWrites, unknownSearchIds } from '@/features/library/catalogue';
-import { enqueue, isRetryable, type Op, readOutbox, writeOutbox } from '@/features/library/outbox';
+import { afterAnswer, enqueue, mayReplace, type Op, readOutbox, writeOutbox } from '@/features/library/outbox';
 import { track } from '@/lib/track';
 import { addBooksToShelf, loadShelf, loadShelfIfMissing, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
@@ -205,7 +205,8 @@ async function drain() {
     }
     // Signed out meanwhile: the outbox went with the account.
     if (pendingFor !== userId || pending[0] !== op) return;
-    if (error && isRetryable(error)) {
+    const answered = afterAnswer(pending, op, error);
+    if (answered.waiting) {
       console.warn(`Not sent yet: ${op.kind}`, errorText(error));
       if (!op.quiet && !waitingSaid) {
         waitingSaid = true;
@@ -220,7 +221,7 @@ async function drain() {
       }
       return;
     }
-    pending = pending.slice(1);
+    pending = answered.ops;
     keepOutbox();
     if (error) {
       console.warn(`Not saved: ${op.kind}`, errorText(error));
@@ -1309,7 +1310,7 @@ async function readAccount(userId: string): Promise<boolean> {
     const before = asked;
     const fresh = await fetchLibrary(userId);
     if (state.userId !== userId) return false;
-    if (asked === before && !pending.length) {
+    if (mayReplace(before, asked, pending.length)) {
       commit(fresh);
       return true;
     }

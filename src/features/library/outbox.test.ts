@@ -3,7 +3,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { enqueue, isRetryable, type Op, outboxKey, readOutbox, writeOutbox } from '@/features/library/outbox';
+import {
+  afterAnswer,
+  enqueue,
+  isRetryable,
+  mayReplace,
+  type Op,
+  outboxKey,
+  readOutbox,
+  writeOutbox,
+} from '@/features/library/outbox';
 
 const memory = () => {
   const items = new Map<string, string>();
@@ -117,5 +126,62 @@ describe('enqueue', () => {
     assert.equal(merged.quiet, false);
     const [, quiet] = enqueue([op('x'), shelf('a', 'dune', true)], shelf('b', 'dune', true), sameEntry);
     assert.equal(quiet.quiet, true);
+  });
+});
+
+const offline = { message: 'Error: fetch failed: UnexpectedException: Sunucuya bağlanamadı.', code: '' };
+const refused = { message: 'new row violates row-level security policy', code: '42501' };
+
+describe('afterAnswer', () => {
+  it('keeps a write that never reached the server, with the ones behind it', () => {
+    const ops = [shelf('a', 'dune'), op('n')];
+    const answered = afterAnswer(ops, ops[0], offline);
+    assert.equal(answered.waiting, true);
+    assert.deepEqual(answered.ops, ops);
+  });
+
+  it('takes off a write the server took, or refused', () => {
+    const ops = [shelf('a', 'dune'), op('n')];
+    assert.deepEqual(afterAnswer(ops, ops[0], null), { ops: [ops[1]], waiting: false });
+    assert.deepEqual(afterAnswer(ops, ops[0], refused), { ops: [ops[1]], waiting: false });
+  });
+
+  it('leaves the outbox alone if the write is no longer first', () => {
+    const ops = [op('b')];
+    assert.deepEqual(afterAnswer(ops, op('a'), null).ops, ops);
+  });
+
+  it('keeps an offline change across a restart until it is sent', () => {
+    const store = memory();
+    let ops = enqueue([], shelf('a', 'dune'), sameEntry);
+    ops = afterAnswer(ops, ops[0], offline).ops;
+    writeOutbox('u1', ops, store);
+    // The app is closed and opened again.
+    const reopened = readOutbox('u1', store);
+    assert.deepEqual(reopened, ops);
+    writeOutbox('u1', afterAnswer(reopened, reopened[0], null).ops, store);
+    assert.deepEqual(readOutbox('u1', store), []);
+  });
+
+  it('keeps one account\'s waiting changes away from another', () => {
+    const store = memory();
+    writeOutbox('u1', [shelf('a', 'dune')], store);
+    assert.deepEqual(readOutbox('u2', store), []);
+    writeOutbox('u2', [], store);
+    assert.equal(readOutbox('u1', store).length, 1);
+  });
+});
+
+describe('mayReplace', () => {
+  it('lets a read replace the phone\'s copy when nothing changed meanwhile', () => {
+    assert.ok(mayReplace(4, 4, 0));
+  });
+
+  it('keeps the phone\'s copy when a change was made while the account was read', () => {
+    assert.ok(!mayReplace(4, 5, 0));
+  });
+
+  it('keeps the phone\'s copy while a change is still waiting to be sent', () => {
+    assert.ok(!mayReplace(4, 4, 1));
   });
 });

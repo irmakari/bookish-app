@@ -62,6 +62,20 @@ export function isRetryable(error: unknown): boolean {
   return NO_CONNECTION.test(text);
 }
 
+// What a write's answer does to the outbox. A write that never reached the
+// server stays first, with everything behind it; any other answer, a
+// refusal included, takes it off.
+export function afterAnswer(ops: Op[], op: Op, error: unknown): { ops: Op[]; waiting: boolean } {
+  if (error && isRetryable(error)) return { ops, waiting: true };
+  return { ops: ops[0] === op ? ops.slice(1) : ops, waiting: false };
+}
+
+// The library read from the account replaces the phone's copy only if no
+// change was made while it was being read and none is still waiting to be
+// sent; otherwise it is older than what the phone shows.
+export const mayReplace = (askedBefore: number, askedNow: number, waiting: number) =>
+  askedBefore === askedNow && waiting === 0;
+
 // Adds a write at the end. A write that only says what a book's entry now
 // is replaces one for the same book still waiting at the end, as long as
 // that one is not the first, which may be on its way.
