@@ -9,6 +9,15 @@ struct ReadingStateRecord: Record {
   @Field var company: Int = 0
 }
 
+// The book the reader sits with, drawn on the activity's shelf.
+struct ReadingBookRecord: Record {
+  @Field var title: String = ""
+  @Field var author: String = ""
+  // The spine's colour and its lettering's, as "#RRGGBB".
+  @Field var spine: String = ""
+  @Field var ink: String = ""
+}
+
 // Starts, updates and ends the reading room's Live Activity. There is at
 // most one: sitting down in another room replaces it.
 public class ReadingActivityModule: Module {
@@ -22,12 +31,14 @@ public class ReadingActivityModule: Module {
       return false
     }
 
-    AsyncFunction("start") { (clubId: String, clubName: String, bookTitle: String, state: ReadingStateRecord) in
+    AsyncFunction("start") { (clubId: String, clubName: String, book: ReadingBookRecord, state: ReadingStateRecord) in
       guard #available(iOS 16.2, *) else { return }
       for activity in Activity<ReadingRoomAttributes>.activities {
         await activity.end(nil, dismissalPolicy: .immediate)
       }
-      let attributes = ReadingRoomAttributes(clubId: clubId, clubName: clubName, bookTitle: bookTitle)
+      let attributes = ReadingRoomAttributes(
+        clubId: clubId, clubName: clubName,
+        bookTitle: book.title, bookAuthor: book.author, spine: book.spine, ink: book.ink)
       _ = try Activity.request(
         attributes: attributes,
         content: ActivityContent(state: Self.contentState(state), staleDate: nil),

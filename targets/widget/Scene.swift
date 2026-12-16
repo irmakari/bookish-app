@@ -127,8 +127,9 @@ enum Scene {
     }
   }
 
-  // A string of warm bulbs hung in swags along the top.
-  static func lights(_ c: GraphicsContext, _ w: CGFloat, y: CGFloat = 0) {
+  // A string of warm bulbs hung in swags along the top; out, just the
+  // dark glass of each bulb.
+  static func lights(_ c: GraphicsContext, _ w: CGFloat, y: CGFloat = 0, lit: Bool = true) {
     let swags = max(2, Int((w / 110).rounded()))
     let span = w / CGFloat(swags)
     var wire = Path()
@@ -145,6 +146,10 @@ enum Scene {
         let x = CGFloat(i) * span + span * t
         guard x > 5, x < w - 5 else { continue }
         let by = y + 36 * t * (1 - t) + 3
+        guard lit else {
+          c.circle(x, by, 1.9, Ink.smoke, opacity: 0.45)
+          continue
+        }
         c.circle(x, by, 7, Ink.bulb, opacity: 0.14)
         c.circle(x, by, 3.6, Ink.bulb, opacity: 0.32)
         c.circle(x, by, 1.9, Ink.bulb)
@@ -236,7 +241,7 @@ enum Scene {
     }
   }
 
-  private static func flame(top: CGFloat, bottom: CGFloat, width: CGFloat, center: CGFloat = 15) -> Path {
+  static func flame(top: CGFloat, bottom: CGFloat, width: CGFloat, center: CGFloat = 15) -> Path {
     var path = Path()
     let height = bottom - top
     path.move(to: CGPoint(x: center, y: top))

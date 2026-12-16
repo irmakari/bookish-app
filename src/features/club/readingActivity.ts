@@ -15,10 +15,13 @@ import { t } from '@/i18n';
 
 type State = { startedAt: number; pausedAt: number | null; pausedSeconds: number; company: number };
 
+// The book on the activity's shelf: its spine carries the time read.
+type Book = { title: string; author: string; spine: string; ink: string };
+
 type Native = {
   isSupported(): boolean;
   current(): string | null;
-  start(clubId: string, clubName: string, bookTitle: string, state: State): Promise<void>;
+  start(clubId: string, clubName: string, book: Book, state: State): Promise<void>;
   update(state: State): Promise<void>;
   end(): Promise<void>;
 };
@@ -34,7 +37,13 @@ export function useReadingActivity() {
   const mine = room.mine;
   const company = mine ? (room.rooms[mine.clubId] ?? []).filter((s) => s.userId !== mine.userId).length : 0;
   const club = mine ? clubById(mine.clubId, clubs) : undefined;
-  const bookTitle = mine?.bookId ? (bookById(mine.bookId)?.title ?? '') : '';
+  const book = mine?.bookId ? bookById(mine.bookId) : undefined;
+  const shelfBook: Book = {
+    title: book?.title ?? '',
+    author: book?.author ?? '',
+    spine: book?.spine ?? '',
+    ink: book?.ink ?? '',
+  };
   const clubName = club?.name ?? t().club.room;
 
   const sitting = mine?.id ?? null;
@@ -53,7 +62,7 @@ export function useReadingActivity() {
       return;
     }
     if (!native.isSupported() || native.current() === clubId) return;
-    quietly(native.start(clubId, clubName, bookTitle, { startedAt, pausedAt, pausedSeconds, company }));
+    quietly(native.start(clubId, clubName, shelfBook, { startedAt, pausedAt, pausedSeconds, company }));
     // Only a new sitting starts one; the rest is an update, below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [known, sitting, clubId]);

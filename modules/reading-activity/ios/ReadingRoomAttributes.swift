@@ -19,4 +19,9 @@ struct ReadingRoomAttributes: ActivityAttributes {
   var clubId: String
   var clubName: String
   var bookTitle: String
+  var bookAuthor: String
+  // The book's own colours, as on the reader's shelf: the spine the time
+  // is written on, and the ink of its lettering. Empty for no book.
+  var spine: String
+  var ink: String
 }

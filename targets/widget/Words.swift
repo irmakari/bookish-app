@@ -54,8 +54,9 @@ struct Words {
   let nookName: String
   let nookDescription: String
 
-  // The reading room's Live Activity.
-  let company: (Int) -> String
+  // The reading room's Live Activity: under the number of readers in the
+  // room, the reader too.
+  let readers: (Int) -> String
   let breakMinutes: (Int) -> String
   let readingNow: String
   let onBreak: String
@@ -89,12 +90,7 @@ private let turkish = Words(
   paintingDescription: "Okuduğun her gün tabloya bir parça daha eklenir.",
   nookName: "Okuma köşesi",
   nookDescription: "Okuduğun kitap ve bu haftanın mumları; büyüğünde ayın tablosu da.",
-  company: { count in
-    switch count {
-    case 0: return "Odada tek başınasın"
-    default: return "\(count) kişi seninle okuyor"
-    }
-  },
+  readers: { _ in "okur" },
   breakMinutes: { minutes in "\(minutes) dk" },
   readingNow: "okuyorsun",
   onBreak: "molada"
@@ -128,13 +124,7 @@ private let english = Words(
   paintingDescription: "Every day you read adds another piece to the painting.",
   nookName: "Reading nook",
   nookDescription: "Your book and this week's candles; the large one adds the month's painting.",
-  company: { count in
-    switch count {
-    case 0: return "You're alone in the room"
-    case 1: return "1 person is reading with you"
-    default: return "\(count) people are reading with you"
-    }
-  },
+  readers: { count in count == 1 ? "reader" : "readers" },
   breakMinutes: { minutes in "\(minutes) min" },
   readingNow: "reading",
   onBreak: "on a break"
