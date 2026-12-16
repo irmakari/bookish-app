@@ -208,6 +208,7 @@ function RootNavigator() {
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/profile" />
           <Stack.Screen name="settings/blocked" />
+          <Stack.Screen name="settings/unsaved" />
           <Stack.Screen name="settings/bookplate" />
           <Stack.Screen name="people" />
           <Stack.Screen name="club/new" />

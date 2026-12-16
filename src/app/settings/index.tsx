@@ -7,7 +7,7 @@ import { BackButton, confirm, Icon, type IconName, ListGroup, ListRow, PageHeade
 import { deleteAccount, signOut } from '@/features/auth/authApi';
 import { STYLES } from '@/features/bookplate/bookplate';
 import { GoodreadsImport } from '@/features/library/GoodreadsImport';
-import { hasUnsentChanges } from '@/features/library/libraryStore';
+import { hasUnsaved, hasUnsentChanges, useUnsaved } from '@/features/library/libraryStore';
 import { usePushReady } from '@/features/notifications/push';
 import { useFeedState } from '@/features/feed/feedStore';
 import { type LibraryVisibility, updateProfile, useProfile } from '@/features/profile/profileStore';
@@ -32,6 +32,7 @@ const visibilityValues: LibraryVisibility[] = ['public', 'friends', 'private'];
 export default function SettingsScreen() {
   const profile = useProfile();
   const social = useFeedState();
+  const unsaved = useUnsaved();
   const theme = useTheme();
   const language = useLanguage();
   const s = t().settings;
@@ -103,6 +104,10 @@ export default function SettingsScreen() {
           detail={social.blocked.length ? String(social.blocked.length) : undefined}
           onPress={() => router.push('/settings/blocked')}
         />
+        {/* Only while the server has turned something away. */}
+        {unsaved.length ? (
+          <Row icon="flag" label={s.unsaved} detail={String(unsaved.length)} onPress={() => router.push('/settings/unsaved')} />
+        ) : null}
       </ListGroup>
 
       <ListGroup plain title={s.reading}>
@@ -288,7 +293,7 @@ export default function SettingsScreen() {
             signingOut
               ? undefined
               : async () => {
-                  const body = hasUnsentChanges() ? s.signOutUnsentBody : s.signOutBody;
+                  const body = hasUnsentChanges() ? s.signOutUnsentBody : hasUnsaved() ? s.signOutUnsavedBody : s.signOutBody;
                   if (!(await confirm(s.signOutTitle, body, s.signOut))) return;
                   setSigningOut(true);
                   const result = await signOut();

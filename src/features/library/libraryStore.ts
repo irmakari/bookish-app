@@ -6,7 +6,21 @@ import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { tellNoRoom } from '@/features/shelf/makeRoom';
 import { catalogueWrites, unknownSearchIds } from '@/features/library/catalogue';
-import { afterAnswer, enqueue, mayReplace, type Op, readOutbox, writeOutbox } from '@/features/library/outbox';
+import { afterAnswer, enqueue, mayReplace, type Op, readOutbox, tellAnswer, writeOutbox } from '@/features/library/outbox';
+import {
+  type Freshness,
+  freshness,
+  PICTURE_GONE,
+  picturesOf,
+  readUnsaved,
+  sendAgain,
+  settleRefusal,
+  type Unsaved,
+  type Why,
+  whyRefused,
+  withoutUnsaved,
+  writeUnsaved,
+} from '@/features/library/unsaved';
 import { track } from '@/lib/track';
 import { addBooksToShelf, loadShelf, loadShelfIfMissing, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
@@ -156,13 +170,46 @@ let waitingSaid = false;
 let retry: ReturnType<typeof setTimeout> | null = null;
 const RETRY_AFTER_MS = 30_000;
 
+// The writes the server turned away for good, of the account now signed in
+// (unsaved.ts), kept until the reader sends them again or lets them go.
+let unsaved: Unsaved[] = [];
+const unsavedListeners = new Set<() => void>();
+
+function setUnsaved(next: Unsaved[]) {
+  unsaved = next;
+  if (pendingFor) writeUnsaved(pendingFor, unsaved);
+  unsavedListeners.forEach((listener) => listener());
+}
+
+// Takes a write the server turned away off the outbox once it is kept
+// apart (unsaved.ts); whether it could be.
+function keepApart(op: Op, why: Why): boolean {
+  if (!pendingFor) return false;
+  const settled = settleRefusal(pendingFor, pending, unsaved, op, why, new Date().toISOString());
+  if (settled.parked) return false;
+  pending = settled.ops;
+  unsaved = settled.unsaved;
+  unsavedListeners.forEach((listener) => listener());
+  return true;
+}
+
+// A write the server turned away that the phone could not keep apart (its
+// storage full or failing). It stays first in the outbox, so it is not lost,
+// and holds back what comes after it, as the order requires. It is not sent
+// again: each round only tries once more to keep it apart, and the reader is
+// told once. A new start of the app sends it once more.
+let parked: { op: Op; why: Why } | null = null;
+
 // The outbox of the account now signed in, read from the phone.
 function openOutbox(userId: string | null) {
   if (retry) clearTimeout(retry);
   retry = null;
   waitingSaid = false;
   pendingFor = userId;
+  parked = null;
   pending = userId ? readOutbox(userId).map((op) => ({ ...op, asked: (asked += 1) })) : [];
+  unsaved = userId ? readUnsaved(userId) : [];
+  unsavedListeners.forEach((listener) => listener());
 }
 
 function keepOutbox() {
@@ -184,8 +231,10 @@ function write<K extends Kind>(kind: K, args: ArgsOf<K>, { quiet = false } = {})
 }
 
 // Sends what waits in the outbox, after any sending already under way.
+// Something going wrong in one round ends that round only: the outbox stays
+// as it was and the next round starts afresh.
 function deliver(): Promise<unknown> {
-  queue = queue.then(drain);
+  queue = queue.then(drain).catch((error: unknown) => console.warn('Outbox not sent', errorText(error)));
   return queue;
 }
 
@@ -193,26 +242,34 @@ async function drain() {
   const userId = state.userId;
   while (userId && pendingFor === userId && pending.length) {
     const op = pending[0];
+    // Not sent again: only kept apart, once the phone can.
+    if (parked && parked.op === op) {
+      if (!keepApart(op, parked.why)) return;
+      parked = null;
+      continue;
+    }
     const run = runners[op.kind as Kind] as ((userId: string, args: unknown) => Result) | undefined;
     let error: unknown = run ? null : new Error(`No such write: ${op.kind}`);
+    let status: number | undefined;
     if (run) {
       try {
         const result = await run(userId, op.args);
-        if (result && result.error) error = result.error;
+        if (result && result.error) {
+          error = result.error;
+          status = result.status;
+        }
       } catch (thrown) {
         error = thrown;
       }
     }
     // Signed out meanwhile: the outbox went with the account.
     if (pendingFor !== userId || pending[0] !== op) return;
-    const answered = afterAnswer(pending, op, error);
+    const answered = afterAnswer(pending, op, error, status);
+    const told = tellAnswer(op, { waiting: answered.waiting, failed: !!error }, { saidAt, waitingSaid }, asked);
+    ({ saidAt, waitingSaid } = told.told);
     if (answered.waiting) {
       console.warn(`Not sent yet: ${op.kind}`, errorText(error));
-      if (!op.quiet && !waitingSaid) {
-        waitingSaid = true;
-        saidAt = asked;
-        showToast(t().common.keptOnPhone);
-      }
+      if (told.say === 'waiting') showToast(t().common.keptOnPhone);
       if (!retry) {
         retry = setTimeout(() => {
           retry = null;
@@ -221,14 +278,23 @@ async function drain() {
       }
       return;
     }
-    pending = answered.ops;
-    keepOutbox();
-    if (error) {
-      console.warn(`Not saved: ${op.kind}`, errorText(error));
-      if (op.quiet || op.asked <= saidAt) continue;
-      saidAt = asked;
-      showToast(suspendedOr(error as { message?: string }, t().common.saveFailed));
+    // Kept apart, and read back, before it leaves the outbox, so it is on the
+    // phone at every moment. One sent again from there is taken off once it
+    // is saved.
+    const why = error ? whyRefused(error, status) : null;
+    if (why && !op.quiet && !keepApart(op, why)) {
+      parked = { op, why };
+      console.warn(`Not saved, and not kept apart: ${op.kind}`, errorText(error));
+      showToast(t().unsaved.notKept);
+      return;
     }
+    if (!error && unsaved.some((item) => item.op.id === op.id)) setUnsaved(withoutUnsaved(unsaved, op.id));
+    if (!why || op.quiet) {
+      pending = answered.ops;
+      keepOutbox();
+    }
+    if (error) console.warn(`Not saved: ${op.kind}`, errorText(error));
+    if (told.say === 'failed' && why) showToast(suspendedOr(error as { message?: string }, t().unsaved.toast[why]));
   }
   if (!pending.length) waitingSaid = false;
 }
@@ -240,6 +306,62 @@ function errorText(error: unknown): string {
 // Whether changes made here are still on their way to the account.
 export function hasUnsentChanges(): boolean {
   return pending.length > 0;
+}
+
+// The changes the server turned away, of the reader signed in.
+export function useUnsaved(): Unsaved[] {
+  return useSyncExternalStore(subscribeUnsaved, () => unsaved);
+}
+
+function subscribeUnsaved(listener: () => void) {
+  unsavedListeners.add(listener);
+  return () => {
+    unsavedListeners.delete(listener);
+  };
+}
+
+export function hasUnsaved(): boolean {
+  return unsaved.length > 0;
+}
+
+// Whether a kept change would undo what the phone shows now (unsaved.ts).
+export function unsavedFreshness(item: Unsaved): Freshness {
+  return freshness(item.op, state);
+}
+
+// Sends a change the server turned away once more, exactly as it was: the
+// same write with the same ids, so it saves the same rows and no copy of
+// them. Only when that leaves things as the phone shows them now, unless
+// the reader said to send it `anyway`; otherwise it stays here and the
+// answer says why. It waits in the outbox like any other until it is saved;
+// turned away again, it comes back here. It leaves this list only once the
+// outbox holding it is on the phone.
+export function sendUnsavedAgain(opId: string, anyway = false): Freshness | 'sent' | 'not sent' {
+  const userId = state.userId;
+  const item = unsaved.find((kept) => kept.op.id === opId);
+  if (!userId || pendingFor !== userId || !item) return 'not sent';
+  const fresh = freshness(item.op, state);
+  if (fresh !== 'same' && !anyway) return fresh;
+  const next = [...pending, sendAgain(item, (asked += 1))];
+  if (!writeOutbox(userId, next)) {
+    showToast(t().unsaved.notQueued);
+    return 'not sent';
+  }
+  pending = next;
+  setUnsaved(withoutUnsaved(unsaved, opId));
+  void deliver();
+  return 'sent';
+}
+
+// The reader lets a change the server turned away go, for good.
+export function letUnsavedGo(opId: string) {
+  if (pendingFor) setUnsaved(withoutUnsaved(unsaved, opId));
+}
+
+// Whether a picture the change sends is gone from the phone: then sending
+// it again cannot work, but what else it holds can still be read.
+export function picturesMissing(item: Unsaved): boolean {
+  return picturesOf(item.op).some((uri) => !!gone(uri));
 }
 
 // The days a puzzle book was worked on, kept beside the library because
@@ -406,11 +528,14 @@ function bookRow(userId: string, book: Book, coverPath?: string | null) {
 // Search ids the catalogue is known to hold, so each is looked up once.
 const inCatalogue = new Set<string>();
 
-async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { message: string; name?: string } | null }> {
+async function ensureBooks(
+  userId: string,
+  books: Book[],
+): Promise<{ error: { message: string; name?: string } | null; status?: number }> {
   const unknown = unknownSearchIds(books, inCatalogue);
   for (let start = 0; start < unknown.length; start += 100) {
-    const { data, error } = await supabase.from('books').select('id').in('id', unknown.slice(start, start + 100));
-    if (error) return { error };
+    const { data, error, status } = await supabase.from('books').select('id').in('id', unknown.slice(start, start + 100));
+    if (error) return { error, status };
     (data ?? []).forEach((row: { id: string }) => inCatalogue.add(row.id));
   }
   const { viaSearch, direct } = catalogueWrites(books, inCatalogue);
@@ -437,7 +562,13 @@ async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { me
     });
     // Tried again with the next write; the shelf keeps the book meanwhile.
     // The error's name says whether the function was reached (outbox.ts).
-    if (error) return { error: { name: error.name, message: error.message || 'book-search failed' } };
+    if (error) {
+      const status = (error as { context?: { status?: unknown } }).context?.status;
+      return {
+        error: { name: error.name, message: error.message || 'book-search failed' },
+        status: typeof status === 'number' ? status : undefined,
+      };
+    }
     batch.forEach((book) => inCatalogue.add(book.id));
   }
   if (!direct.length) return { error: null };
@@ -487,11 +618,21 @@ function entryFields(entry: Entry): EntryFields {
 export const isLocal = (uri: string) =>
   ['file:', 'ph:', 'assets-library:', 'blob:', 'data:'].some((scheme) => uri.startsWith(scheme));
 
+type Bucket = 'journal' | 'covers' | 'avatars' | 'planners';
+
 // Copies a picture from the phone into a storage bucket under the reader's
 // folder and returns where it went, made no larger than it needs to be.
-export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars' | 'planners', userId: string, name: string, uri: string) {
+export async function uploadPicture(bucket: Bucket, userId: string, name: string, uri: string) {
+  return sendPicture(bucket, userId, name, await readPicture(uri));
+}
+
+// The picture as it is sent: made smaller, then read off the phone.
+async function readPicture(uri: string): Promise<ArrayBuffer> {
   const response = await fetch(await shrinkPhoto(uri));
-  const body = await response.arrayBuffer();
+  return response.arrayBuffer();
+}
+
+async function sendPicture(bucket: Bucket, userId: string, name: string, body: ArrayBuffer) {
   const path = `${userId}/${name}.jpg`;
   // Replacing a file needs read access to it as well, which only the private
   // journal bucket gives. Covers and avatars get a fresh name each time.
@@ -504,9 +645,20 @@ export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars' | '
 // A picture sent again after a failure: one that reached the bucket before
 // the answer was lost counts as sent. Covers and avatars are never
 // replaced (uploadPicture), so the second try is refused as a duplicate.
+//
+// A picture the phone cannot read is said as a refusal, so the outbox moves
+// on. Reading it goes through fetch too, and fetch's failures would
+// otherwise read as a lost connection and hold every write behind it.
 async function uploadAgain(bucket: 'journal' | 'covers', userId: string, name: string, uri: string) {
+  let body: ArrayBuffer;
   try {
-    return await uploadPicture(bucket, userId, name, uri);
+    body = await readPicture(uri);
+  } catch (error) {
+    console.warn('Picture not readable', uri, errorText(error));
+    throw Object.assign(new Error('Picture could not be read on the phone'), { name: PICTURE_GONE });
+  }
+  try {
+    return await sendPicture(bucket, userId, name, body);
   } catch (error) {
     const { statusCode } = error as { statusCode?: string };
     if (statusCode === '409' || /already exists|duplicate/i.test(errorText(error))) return `${userId}/${name}.jpg`;
@@ -516,10 +668,10 @@ async function uploadAgain(bucket: 'journal' | 'covers', userId: string, name: s
 
 // A picture the phone has cleared from its cache since it was chosen
 // cannot be sent any more. Said as a refusal, so the outbox moves on.
-function gone(uri: string): { error: { message: string } } | null {
+function gone(uri: string): { error: { name: string; message: string } } | null {
   if (!uri.startsWith('file:')) return null;
   try {
-    return new DiskFile(uri).exists ? null : { error: { message: `Picture no longer on the phone: ${uri}` } };
+    return new DiskFile(uri).exists ? null : { error: { name: PICTURE_GONE, message: `Picture no longer on the phone: ${uri}` } };
   } catch {
     return null;
   }
@@ -530,7 +682,7 @@ function gone(uri: string): { error: { message: string } } | null {
 // Each kind of write the outbox holds, and how it reaches the account. They
 // are sent again after a lost connection, so each can run twice: rows are
 // upserted, or inserted only when not there yet.
-type Result = PromiseLike<{ error: { message: string } | null } | void>;
+type Result = PromiseLike<{ error: { message: string } | null; status?: number } | void>;
 type ShelfArgs = { bookId: string; entry: EntryFields; book: Book };
 
 const runners = {
@@ -554,8 +706,8 @@ const runners = {
     if (photos.error) return photos;
     const journal = (photos.data ?? []).map((row) => row.path as string).filter(Boolean);
     for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements'] as const) {
-      const { error } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', bookId);
-      if (error) return { error };
+      const { error, status } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', bookId);
+      if (error) return { error, status };
     }
     const removed = await supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', bookId);
     if (removed.error) return removed;
@@ -626,10 +778,10 @@ const runners = {
     userId: string,
     { bookId, stickerId, kind, placement }: { bookId: string; stickerId: string; kind: StickerKind; placement: Placement },
   ) => {
-    const { error } = await supabase
+    const { error, status } = await supabase
       .from('journal_stickers')
       .upsert({ id: stickerId, user_id: userId, book_id: bookId, kind }, { ignoreDuplicates: true });
-    if (error) return { error };
+    if (error) return { error, status };
     return supabase.from('journal_placements').upsert({ user_id: userId, item_id: stickerId, book_id: bookId, ...placement });
   },
 
@@ -640,17 +792,17 @@ const runners = {
     const missing = gone(uri);
     if (missing) return missing;
     const path = await uploadAgain('journal', userId, photoId, uri);
-    const { error } = await supabase
+    const { error, status } = await supabase
       .from('journal_photos')
       .upsert({ id: photoId, user_id: userId, book_id: bookId, path }, { ignoreDuplicates: true });
-    if (error) return { error };
+    if (error) return { error, status };
     return supabase.from('journal_placements').upsert({ user_id: userId, item_id: photoId, book_id: bookId, ...placement });
   },
 
   'remove from journal': async (_userId: string, { itemId }: { itemId: string }) => {
     for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos'] as const) {
-      const { error } = await supabase.from(table).delete().eq('id', itemId);
-      if (error) return { error };
+      const { error, status } = await supabase.from(table).delete().eq('id', itemId);
+      if (error) return { error, status };
     }
     return supabase.from('journal_placements').delete().eq('item_id', itemId);
   },

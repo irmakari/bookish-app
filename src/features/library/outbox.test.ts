@@ -11,6 +11,7 @@ import {
   type Op,
   outboxKey,
   readOutbox,
+  tellAnswer,
   writeOutbox,
 } from '@/features/library/outbox';
 
@@ -56,6 +57,28 @@ describe('isRetryable', () => {
     assert.ok(!isRetryable({ name: 'StorageApiError', message: 'The resource already exists', statusCode: '409' }));
     assert.ok(!isRetryable({ name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code' }));
     assert.ok(!isRetryable({ message: 'Picture no longer on the phone: file:///x.jpg' }));
+    // libraryStore.ts says so when the phone cannot read a picture it still has.
+    assert.ok(!isRetryable(new Error('Picture could not be read on the phone')));
+  });
+
+  it('keeps writes the server or its gateway could not take just then', () => {
+    // A gateway's own page: no code, only the status says so.
+    assert.ok(isRetryable({ message: '<html><title>502 Bad Gateway</title></html>' }, 502));
+    assert.ok(isRetryable({ message: '<html>504 Gateway Time-out</html>' }, 504));
+    assert.ok(isRetryable({ message: 'Too Many Requests' }, 429));
+    // PostgREST still loading the schema, or out of connections.
+    assert.ok(isRetryable({ message: 'Could not query the database for the schema cache', code: 'PGRST002' }, 503));
+    assert.ok(isRetryable({ message: 'Timed out acquiring connection from connection pool.', code: 'PGRST003' }));
+    // Storage and edge functions carry the status on the error.
+    assert.ok(isRetryable({ name: 'StorageApiError', message: 'Service Unavailable', statusCode: '503' }));
+    assert.ok(isRetryable({ name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status: 503 } }));
+  });
+
+  it('lets go of the server\'s own errors, so one write cannot hold up the rest for good', () => {
+    assert.ok(!isRetryable({ message: 'Internal Server Error' }, 500));
+    assert.ok(!isRetryable({ message: 'new row violates row-level security policy', code: '42501' }, 403));
+    assert.ok(!isRetryable({ name: 'StorageApiError', message: 'Payload too large', statusCode: '413' }));
+    assert.ok(!isRetryable({ name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status: 500 } }));
   });
 
   it('lets go of anything that is not an error', () => {
@@ -146,6 +169,12 @@ describe('afterAnswer', () => {
     assert.deepEqual(afterAnswer(ops, ops[0], refused), { ops: [ops[1]], waiting: false });
   });
 
+  it('keeps a write the gateway turned away for a moment', () => {
+    const ops = [shelf('a', 'dune')];
+    assert.equal(afterAnswer(ops, ops[0], { message: '<html>503</html>' }, 503).waiting, true);
+    assert.equal(afterAnswer(ops, ops[0], { message: 'Internal Server Error' }, 500).waiting, false);
+  });
+
   it('leaves the outbox alone if the write is no longer first', () => {
     const ops = [op('b')];
     assert.deepEqual(afterAnswer(ops, op('a'), null).ops, ops);
@@ -183,5 +212,37 @@ describe('mayReplace', () => {
 
   it('keeps the phone\'s copy while a change is still waiting to be sent', () => {
     assert.ok(!mayReplace(4, 4, 1));
+  });
+});
+
+describe('tellAnswer', () => {
+  const fresh = { saidAt: 0, waitingSaid: false };
+  const asked = (id: string, n: number, quiet = false): Op => ({ id, kind: 'shelf', args: {}, asked: n, quiet });
+
+  it('says once that changes wait on the phone', () => {
+    const first = tellAnswer(asked('a', 1), { waiting: true, failed: true }, fresh, 2);
+    assert.equal(first.say, 'waiting');
+    assert.equal(tellAnswer(asked('a', 1), { waiting: true, failed: true }, first.told, 2).say, null);
+  });
+
+  it('still says a change kept offline was then refused', () => {
+    // Two changes made offline; the reader is told they wait.
+    const kept = tellAnswer(asked('a', 1), { waiting: true, failed: true }, fresh, 2).told;
+    // Back online, the server turns the first away for good.
+    const refused = tellAnswer(asked('a', 1), { waiting: false, failed: true }, kept, 2);
+    assert.equal(refused.say, 'failed');
+    // The second, asked together with it, is not said again.
+    assert.equal(tellAnswer(asked('b', 2), { waiting: false, failed: true }, refused.told, 2).say, null);
+  });
+
+  it('says a later refusal again', () => {
+    const once = tellAnswer(asked('a', 1), { waiting: false, failed: true }, fresh, 1).told;
+    assert.equal(tellAnswer(asked('b', 2), { waiting: false, failed: true }, once, 2).say, 'failed');
+  });
+
+  it('says nothing of a write that was saved, or of a quiet one', () => {
+    assert.equal(tellAnswer(asked('a', 1), { waiting: false, failed: false }, fresh, 1).say, null);
+    assert.equal(tellAnswer(asked('a', 1, true), { waiting: false, failed: true }, fresh, 1).say, null);
+    assert.equal(tellAnswer(asked('a', 1, true), { waiting: true, failed: true }, fresh, 1).say, null);
   });
 });
