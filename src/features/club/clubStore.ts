@@ -8,6 +8,7 @@ import { fetchUnknownBooks, libraryState, newId, saveToCatalogue, setStatus } fr
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { suspendedOr } from '@/features/safety/suspension';
+import { dropById } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 import { t } from '@/i18n';
 
@@ -530,6 +531,11 @@ export function addClubNote(clubBookId: string, page: number, text: string): Pro
   if (!owner) return Promise.resolve(false);
   const note: ClubNote = { id: newId(), clubBookId, userId: owner, page, text, createdAt: new Date().toISOString() };
   commit({ ...state, notes: { ...state.notes, [clubBookId]: [...(state.notes[clubBookId] ?? []), note] } });
+  // Not saved: the words go back to the field (club/[id]/notes.tsx), so the
+  // note leaves the list rather than show twice when sent again.
+  const takeBack = () => {
+    if (state.userId === owner) commit({ ...state, notes: dropById(state.notes, clubBookId, note.id) });
+  };
   return Promise.resolve(
     supabase.from('club_notes').insert({ id: note.id, club_book_id: clubBookId, user_id: owner, page, body: text }),
   ).then(
@@ -537,10 +543,14 @@ export function addClubNote(clubBookId: string, page: number, text: string): Pro
       if (!error) return true;
       console.warn('Not saved: club note', error.message);
       showToast(suspendedOr(error, t().club.noteFailed));
+      takeBack();
       refreshNotes(clubBookId);
       return false;
     },
-    () => false,
+    () => {
+      takeBack();
+      return false;
+    },
   );
 }
 

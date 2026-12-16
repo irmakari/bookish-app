@@ -11,6 +11,7 @@ import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { isSuspendedError, suspendedOr } from '@/features/safety/suspension';
+import { dropById } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 import { track } from '@/lib/track';
 import { t } from '@/i18n';
@@ -474,7 +475,12 @@ export function addComment(postId: string, text: string, parentId?: string): Pro
     supabase
       .from('comments')
       .insert({ id: comment.id, post_id: postId, user_id: owner, body: text, ...(parentId ? { parent_id: parentId } : {}) }),
-  );
+  ).then((saved) => {
+    // Not saved: the words go back to the field (post/[id].tsx), so the
+    // comment leaves the list rather than show twice when sent again.
+    if (!saved && state.userId === owner) commit({ ...state, comments: dropById(state.comments, postId, comment.id) });
+    return saved;
+  });
 }
 
 export function toggleCommentLike(postId: string, commentId: string) {

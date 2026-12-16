@@ -6,6 +6,7 @@ import { type Bookplate, bookplateFrom, DEFAULT_BOOKPLATE } from '@/features/boo
 import { isLocal, uploadPicture } from '@/features/library/libraryStore';
 import { refreshInbox } from '@/features/notifications/inboxStore';
 import { suspendedOr } from '@/features/safety/suspension';
+import { undoRefused } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 import { currentLanguage, t, useLanguage } from '@/i18n';
 
@@ -146,6 +147,7 @@ function uploadAvatar(owner: string, uri: string) {
 
 export function updateProfile(change: Partial<Profile>) {
   const photoChanged = 'avatarUri' in change && change.avatarUri !== profile.avatarUri;
+  const before = profile;
   profile = { ...profile, ...change };
   // Saved to the account too, when there is one; the device copy is shown
   // straight away either way.
@@ -161,6 +163,14 @@ export function updateProfile(change: Partial<Profile>) {
       if (error) {
         console.warn('Profile not saved', error.message);
         showToast(suspendedOr(error, t().editProfile.changeNotSaved));
+        // Who sees the shelf is not shown as changed when it was not.
+        if (profile.id === owner && change.libraryVisibility !== undefined) {
+          const back = undoRefused(profile, before, { libraryVisibility: change.libraryVisibility });
+          if (back) {
+            profile = { ...profile, ...back };
+            save();
+          }
+        }
       }
     });
   }
