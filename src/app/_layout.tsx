@@ -125,7 +125,7 @@ function RootNavigator() {
   useMySittingSync(session?.user.id ?? null);
   useInboxSync(session?.user.id ?? null);
   useStillReadingReminder();
-  useReadingActivity();
+  useReadingActivity(loading ? null : signedIn);
   // Once the pages are there to open.
   usePushTaps(signedIn && ready);
   usePendingInvite(signedIn, loading, ready);

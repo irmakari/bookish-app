@@ -31,7 +31,8 @@ const native = requireOptionalNativeModule<Native>('ReadingActivity');
 const quietly = (promise: Promise<void>) =>
   promise.catch((error: Error) => console.info('Live Activity', error.message));
 
-export function useReadingActivity() {
+// signedIn is null while the sign-in is still being read from the phone.
+export function useReadingActivity(signedIn: boolean | null) {
   const room = useRoomState();
   const clubs = useClubs();
   const mine = room.mine;
@@ -66,6 +67,13 @@ export function useReadingActivity() {
     // Only a new sitting starts one; the rest is an update, below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [known, sitting, clubId]);
+
+  // Signed out, whether by the reader, by deleting the account or because
+  // the sign-in ran out: the room was theirs, so the activity goes too. The
+  // room itself then reads as not known, which on its own ends nothing.
+  useEffect(() => {
+    if (native && signedIn === false) quietly(native.end());
+  }, [signedIn]);
 
   // Breaks and company.
   useEffect(() => {
