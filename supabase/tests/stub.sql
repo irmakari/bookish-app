@@ -11,6 +11,12 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin noinherit bypassrls; end if;
 end $$;
 
+-- Supabase has given new functions to the API roles as they are made. Whether
+-- this project does or not, the tests take it that it does: a function is
+-- closed to signed-out visitors only when it is taken back from `anon` by
+-- name, not from `public` alone (see signed_out.test.sql).
+alter default privileges in schema public grant execute on functions to anon;
+
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
 create table auth.users (
