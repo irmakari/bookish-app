@@ -8,7 +8,7 @@ import { fetchUnknownBooks, libraryState, newId, saveToCatalogue, setStatus } fr
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { suspendedOr } from '@/features/safety/suspension';
-import { dropById } from '@/lib/optimistic';
+import { dropById, idToSend, putById, type Unsent } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 import { t } from '@/i18n';
 
@@ -525,19 +525,33 @@ export async function deleteClub(clubId: string) {
   commit({ ...state, clubs: state.clubs.filter((club) => club.id !== clubId) });
 }
 
+// The last club note not saved (optimistic.ts, Unsent).
+let unsentNote: Unsent | null = null;
+
 // Resolves to whether the server took the note.
 export function addClubNote(clubBookId: string, page: number, text: string): Promise<boolean> {
   const owner = state.userId;
   if (!owner) return Promise.resolve(false);
-  const note: ClubNote = { id: newId(), clubBookId, userId: owner, page, text, createdAt: new Date().toISOString() };
-  commit({ ...state, notes: { ...state.notes, [clubBookId]: [...(state.notes[clubBookId] ?? []), note] } });
+  // The account is part of the place: another reader's words never take this id.
+  const place = `${owner}/${clubBookId}`;
+  const id = idToSend(unsentNote, place, text, newId);
+  unsentNote = null;
+  const note: ClubNote = { id, clubBookId, userId: owner, page, text, createdAt: new Date().toISOString() };
+  commit({ ...state, notes: putById(state.notes, clubBookId, note) });
   // Not saved: the words go back to the field (club/[id]/notes.tsx), so the
   // note leaves the list rather than show twice when sent again.
   const takeBack = () => {
-    if (state.userId === owner) commit({ ...state, notes: dropById(state.notes, clubBookId, note.id) });
+    if (state.userId !== owner) return;
+    commit({ ...state, notes: dropById(state.notes, clubBookId, id) });
+    unsentNote = { place, text, id };
   };
   return Promise.resolve(
-    supabase.from('club_notes').insert({ id: note.id, club_book_id: clubBookId, user_id: owner, page, body: text }),
+    supabase
+      .from('club_notes')
+      .upsert(
+        { id, club_book_id: clubBookId, user_id: owner, page, body: text },
+        { onConflict: 'id', ignoreDuplicates: true },
+      ),
   ).then(
     ({ error }) => {
       if (!error) return true;

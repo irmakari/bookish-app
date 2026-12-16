@@ -11,7 +11,7 @@ import type { ShelfEntry } from '@/features/shelf/layout';
 import { timeAgo } from '@/lib/dates';
 import { flushPush } from '@/features/notifications/push';
 import { isSuspendedError, suspendedOr } from '@/features/safety/suspension';
-import { dropById } from '@/lib/optimistic';
+import { dropById, idToSend, putById, type Unsent } from '@/lib/optimistic';
 import { supabase } from '@/lib/supabase';
 import { track } from '@/lib/track';
 import { t } from '@/i18n';
@@ -463,22 +463,35 @@ export function toggleLike(id: string) {
   }
 }
 
+// The last comment not saved (optimistic.ts, Unsent).
+let unsentComment: Unsent | null = null;
+
 // `parentId`: the comment this answers, itself never an answer.
 // Resolves to whether the server took the comment.
 export function addComment(postId: string, text: string, parentId?: string): Promise<boolean> {
   const owner = state.userId;
   if (!owner) return Promise.resolve(false);
-  const comment: Comment = { id: newId(), friend: me(), text, when: t().time.now, parentId, likes: 0, liked: false };
-  commit({ ...state, comments: { ...state.comments, [postId]: [...(state.comments[postId] ?? []), comment] } });
+  // The account is part of the place: another reader's words never take this id.
+  const place = `${owner}/${postId}/${parentId ?? ''}`;
+  const id = idToSend(unsentComment, place, text, newId);
+  unsentComment = null;
+  const comment: Comment = { id, friend: me(), text, when: t().time.now, parentId, likes: 0, liked: false };
+  commit({ ...state, comments: putById(state.comments, postId, comment) });
   return write(
     'comment',
     supabase
       .from('comments')
-      .insert({ id: comment.id, post_id: postId, user_id: owner, body: text, ...(parentId ? { parent_id: parentId } : {}) }),
+      .upsert(
+        { id, post_id: postId, user_id: owner, body: text, ...(parentId ? { parent_id: parentId } : {}) },
+        { onConflict: 'id', ignoreDuplicates: true },
+      ),
   ).then((saved) => {
     // Not saved: the words go back to the field (post/[id].tsx), so the
     // comment leaves the list rather than show twice when sent again.
-    if (!saved && state.userId === owner) commit({ ...state, comments: dropById(state.comments, postId, comment.id) });
+    if (!saved && state.userId === owner) {
+      commit({ ...state, comments: dropById(state.comments, postId, id) });
+      unsentComment = { place, text, id };
+    }
     return saved;
   });
 }
