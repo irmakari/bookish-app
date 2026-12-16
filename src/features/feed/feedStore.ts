@@ -835,8 +835,11 @@ export type FriendShelf = {
   otherFollowers: number;
   // The books they are reading now.
   reading: Book[];
+  // Where they are with each book on their shelf ('reading', 'read', …),
+  // by book.
+  statuses: Record<string, string>;
   // Whether the reader may see the shelf, as its owner chose. When not,
-  // entries, books and reading are empty.
+  // entries, books, reading and statuses are empty.
   visibility: LibraryVisibility;
   visible: boolean;
 };
@@ -869,17 +872,29 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
       books: 0,
       otherFollowers: followersRes.count ?? 0,
       reading: [],
+      statuses: {},
       visibility,
       visible: false,
     };
   }
-  const [shelfRes, booksRes, readingRes] = await Promise.all([
+  const [shelfRes, booksRes, statusRes] = await Promise.all([
     supabase.from('shelf_layouts').select('entries').eq('user_id', id).maybeSingle(),
     supabase.from('user_books').select('book_id', { count: 'exact', head: true }).eq('user_id', id),
-    supabase.from('user_books').select('book_id').eq('user_id', id).eq('status', 'reading'),
+    // Every book of theirs with where they are in it: which they read now,
+    // and which the two readers have in common.
+    everyRow<{ book_id: string; status: string }>((from, to, count) =>
+      supabase
+        .from('user_books')
+        .select('book_id, status', { count: count ? 'exact' : undefined })
+        .eq('user_id', id)
+        .order('book_id')
+        .range(from, to),
+    ),
   ]);
   const entries = (shelfRes.data?.entries ?? []) as ShelfEntry[];
-  const readingIds = (readingRes.data ?? []).map((row) => row.book_id as string);
+  const statuses: Record<string, string> = {};
+  for (const row of statusRes.data ?? []) statuses[row.book_id] = row.status;
+  const readingIds = Object.keys(statuses).filter((bookId) => statuses[bookId] === 'reading');
   await fetchUnknownBooks([
     ...entries.flatMap((entry) => (typeof entry === 'string' ? [entry] : 'stack' in entry ? entry.stack : [])),
     ...readingIds,
@@ -897,6 +912,7 @@ export async function fetchFriendShelf(id: string): Promise<FriendShelf | null> 
     books: booksRes.count ?? 0,
     otherFollowers: followersRes.count ?? 0,
     reading: readingIds.map((bookId) => bookById(bookId)).filter((book): book is Book => !!book),
+    statuses,
     visibility,
     visible: true,
   };

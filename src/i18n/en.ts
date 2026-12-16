@@ -1340,6 +1340,29 @@ export const en: Strings = {
     postsFailed: "Couldn't load posts.",
     olderPosts: 'Older posts',
     retry: 'Try again',
+    tabShared: 'In common',
+    sharedClubs: 'Clubs',
+    sharedChallenges: 'Challenges',
+    sharedBooks: 'Books in common',
+    sharedBooksCount: (n) => plural(n, 'book', 'books'),
+    bothStatus: {
+      reading: 'You’re both reading it',
+      read: 'You’ve both read it',
+      tbr: 'On both your to-read lists',
+      dnf: 'You both set it aside',
+    },
+    yourStatus: {
+      reading: 'You’re reading it',
+      read: 'You’ve read it',
+      tbr: 'On your to-read list',
+      dnf: 'You set it aside',
+    },
+    theirStatus: {
+      reading: 'they’re reading it',
+      read: 'they’ve read it',
+      tbr: 'on their to-read list',
+      dnf: 'they set it aside',
+    },
   },
 
   safety: {

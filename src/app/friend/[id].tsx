@@ -15,6 +15,7 @@ import {
   Screen,
   Section,
   Sheet,
+  showToast,
   Tabs,
   Text,
 } from '@/components/ui';
@@ -29,6 +30,7 @@ import {
   isBlocked,
   isFriend,
   postitsLeftFor,
+  refreshSocial,
   useFeedState,
 } from '@/features/feed/feedStore';
 import { followOrAsk } from '@/features/feed/follow';
@@ -36,11 +38,17 @@ import { confirmBlock, confirmUnblock, SafetySheet, type SafetyTarget } from '@/
 import { BookCover } from '@/features/book/BookCover';
 import { ListLedge } from '@/features/lists/ListLedge';
 import { listsOf, refreshListsOf, useLists } from '@/features/lists/listStore';
+import { refreshChallenges, useChallenges } from '@/features/challenges/challengeStore';
+import { refreshClubs, useClubs } from '@/features/club/clubStore';
+import { useLibrary } from '@/features/library/libraryStore';
+import { SharedPart } from '@/features/profile/SharedPart';
+import { sharedBooks, sharedWith } from '@/features/profile/sharedWith';
 import { Bookcase } from '@/features/shelf/Bookcase';
 import { colors, fonts, spacing, themed } from '@/theme';
 import { t } from '@/i18n';
+import { todayIso } from '@/lib/dates';
 
-type Tab = 'shelf' | 'posts' | 'lists';
+type Tab = 'shelf' | 'posts' | 'lists' | 'shared';
 type Posts = { owner: string; ids: string[]; oldest?: string; more: boolean; loading: boolean; failed: boolean };
 
 export default function FriendShelfScreen() {
@@ -52,6 +60,11 @@ export default function FriendShelfScreen() {
   const [failed, setFailed] = useState(false);
   // Their reading lists, as far as they let the reader see them.
   const lists = listsOf(id, useLists());
+  // What the two readers share: clubs and challenges both are in, and the
+  // books on both shelves.
+  const clubs = useClubs();
+  const challenges = useChallenges();
+  const library = useLibrary();
   // The menu at the top right: report the reader or block them. The report
   // sheet opens once the menu has gone.
   const [menu, setMenu] = useState(false);
@@ -75,7 +88,7 @@ export default function FriendShelfScreen() {
     asked.current = owner;
     const kept = (current: Posts | null) => (current?.owner === owner ? current : null);
     setRead((current) => ({ owner, ids: kept(current)?.ids ?? [], oldest: kept(current)?.oldest, more: false, loading: true, failed: false }));
-    fetchPostsBy(owner, older)
+    return fetchPostsBy(owner, older)
       .then((answer) =>
         setRead((current) => ({
           owner,
@@ -99,7 +112,39 @@ export default function FriendShelfScreen() {
   };
   // The first time their posts are shown.
   const openPosts = () => {
-    if (asked.current !== id) readPosts();
+    if (asked.current !== id) void readPosts();
+  };
+
+  // Whose page is open, for an answer that comes back after it changed.
+  const shown = useRef(id);
+  useEffect(() => {
+    shown.current = id;
+  }, [id]);
+
+  // Pulled down: everything on their page is read again. Who follows whom
+  // comes first, since that decides whether their shelf opens to the reader.
+  const refresh = async () => {
+    const owner = id;
+    await refreshSocial();
+    await Promise.all([
+      fetchFriendShelf(owner).then(
+        (result) => {
+          if (shown.current !== owner) return;
+          setShelf(result);
+          setFailed(false);
+        },
+        // Their page stays as it was, and the reader is told it is not fresh.
+        () => {
+          if (shown.current !== owner) return;
+          setFailed(true);
+          showToast(`${t().visit.loadFailed} ${t().people.checkInternet}`);
+        },
+      ),
+      refreshListsOf(owner),
+      refreshClubs(),
+      refreshChallenges(),
+      asked.current === owner ? readPosts() : null,
+    ]);
   };
 
   useEffect(() => {
@@ -135,6 +180,17 @@ export default function FriendShelfScreen() {
           <EmptyState
             title={failed ? t().visit.loadFailed : t().visit.notFound}
             body={failed ? t().people.checkInternet : undefined}
+            action={
+              failed
+                ? {
+                    label: t().visit.retry,
+                    onPress: () => {
+                      setFailed(false);
+                      void refresh();
+                    },
+                  }
+                : undefined
+            }
           />
         )}
       </Screen>
@@ -144,10 +200,13 @@ export default function FriendShelfScreen() {
   const friend = social.people[id] ?? shelf.friend;
   const followers = shelf.otherFollowers + (following ? 1 : 0);
   const notes = Object.fromEntries(left.map((note) => [note.bookId, [note.color]]));
+  const together = sharedWith(id, clubs.userId, clubs.clubs, challenges.challenges, todayIso());
+  const inCommon = sharedBooks(library.entries, shelf.statuses);
   const tabs: { value: Tab; label: string }[] = [
     { value: 'shelf', label: t().visit.tabShelf },
     { value: 'posts', label: t().visit.tabPosts },
     ...(lists.length ? [{ value: 'lists' as const, label: t().visit.tabLists }] : []),
+    ...(together.length || inCommon.length ? [{ value: 'shared' as const, label: t().visit.tabShared }] : []),
   ];
   const tab: Tab = picked && tabs.some((option) => option.value === picked) ? picked : shelf.visible ? 'shelf' : 'posts';
   const theirPosts = (posts?.ids ?? []).map((postId) => findPost(social, postId)).filter((item) => !!item);
@@ -159,6 +218,7 @@ export default function FriendShelfScreen() {
         contentStyle={styles.content}
         // The bar of their page's parts stays at the top while it scrolls.
         stickyHeaderIndices={blocked ? undefined : [1]}
+        onRefresh={refresh}
         onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > barY + 1)}
       >
         <View style={styles.top}>
@@ -293,12 +353,14 @@ export default function FriendShelfScreen() {
               <Button variant="quiet" label={t().visit.olderPosts} onPress={() => readPosts(posts.oldest)} />
             ) : null}
           </View>
-        ) : (
+        ) : tab === 'lists' ? (
           <View style={styles.lists}>
             {lists.map((list) => (
               <ListLedge key={list.id} list={list} showVisibility={false} />
             ))}
           </View>
+        ) : (
+          <SharedPart together={together} books={inCommon} />
         )}
       </Screen>
 

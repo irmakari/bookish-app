@@ -164,6 +164,14 @@ const glyphs = {
   ),
   barcode: <Path d="M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14" />,
   comment: <Path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />,
+  // A reading challenge: a cup with two handles on its foot.
+  trophy: (
+    <>
+      <Path d="M8 4h8v6a4 4 0 0 1-8 0V4Z" />
+      <Path d="M8 6H5v1.5a3 3 0 0 0 3 3M16 6h3v1.5a3 3 0 0 1-3 3" />
+      <Path d="M12 14v3.5M8.5 20.5h7" />
+    </>
+  ),
   // Reporting something.
   flag: <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   // Blocking someone: a circle struck through.

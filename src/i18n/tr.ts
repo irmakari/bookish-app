@@ -1347,6 +1347,19 @@ export const tr = {
     postsFailed: 'Gönderiler yüklenemedi.',
     olderPosts: 'Daha eski gönderiler',
     retry: 'Yeniden dene',
+    tabShared: 'Ortak',
+    sharedClubs: 'Kulüpler',
+    sharedChallenges: 'Meydan okumalar',
+    sharedBooks: 'Ortak kitaplar',
+    sharedBooksCount: (n: number) => `${n} kitap`,
+    bothStatus: {
+      reading: 'İkiniz de okuyorsunuz',
+      read: 'İkiniz de okudunuz',
+      tbr: 'İkinizin de okuyacakları arasında',
+      dnf: 'İkiniz de yarım bıraktınız',
+    },
+    yourStatus: { reading: 'Sen okuyorsun', read: 'Sen okudun', tbr: 'Sen okuyacaksın', dnf: 'Sen yarım bıraktın' },
+    theirStatus: { reading: 'o okuyor', read: 'o okudu', tbr: 'o okuyacak', dnf: 'o yarım bıraktı' },
   },
 
   safety: {
