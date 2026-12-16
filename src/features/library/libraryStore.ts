@@ -1,3 +1,4 @@
+import { File as DiskFile } from 'expo-file-system';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
@@ -5,6 +6,7 @@ import { showToast } from '@/components/ui';
 import { baseBook, type Book, type BookStatus, setBookResolver } from '@/data/books';
 import { tellNoRoom } from '@/features/shelf/makeRoom';
 import { catalogueWrites, unknownSearchIds } from '@/features/library/catalogue';
+import { enqueue, isRetryable, type Op, readOutbox, writeOutbox } from '@/features/library/outbox';
 import { track } from '@/lib/track';
 import { addBooksToShelf, loadShelf, loadShelfIfMissing, shelveBook, unshelveBook } from '@/features/shelf/shelfStore';
 import { daysBetween, todayIso, uuid } from '@/lib/dates';
@@ -132,7 +134,11 @@ function subscribe(listener: () => void) {
 }
 
 // Writes to the account, one after another so a book exists before a note
-// about it does. A failed write is said and the next ones carry on.
+// about it does. Each waits in the outbox (outbox.ts), kept on the phone,
+// until the server has answered it. With no connection it stays there, and
+// so does everything after it, and all of it is sent once the server can be
+// reached again: on the next write, on coming back to the app, or after a
+// while. A write the server turns away is said and the next ones carry on.
 //
 // One thing the reader does is often several writes (a page and the reading
 // it logs, a whole import), and is said once: a write is only said when it
@@ -142,30 +148,104 @@ function subscribe(listener: () => void) {
 let queue: Promise<unknown> = Promise.resolve();
 let asked = 0;
 let saidAt = 0;
-function write(
-  label: string,
-  run: (userId: string) => PromiseLike<{ error: { message: string } | null } | void>,
-  { quiet = false } = {},
-) {
-  const userId = state.userId;
-  if (!userId) return;
-  const mine = (asked += 1);
-  queue = queue
-    .then(() => run(userId))
-    .then((result) => {
-      if (result && result.error) throw new Error(result.error.message);
-    })
-    .catch((error: Error) => {
-      console.warn(`Not saved: ${label}`, error.message);
-      if (quiet || mine <= saidAt) return;
-      saidAt = asked;
-      showToast(suspendedOr(error, t().common.saveFailed));
-    });
+let pending: Op[] = [];
+let pendingFor: string | null = null;
+// Whether the reader has been told their changes wait on the phone, since
+// the outbox was last empty.
+let waitingSaid = false;
+let retry: ReturnType<typeof setTimeout> | null = null;
+const RETRY_AFTER_MS = 30_000;
+
+// The outbox of the account now signed in, read from the phone.
+function openOutbox(userId: string | null) {
+  if (retry) clearTimeout(retry);
+  retry = null;
+  waitingSaid = false;
+  pendingFor = userId;
+  pending = userId ? readOutbox(userId).map((op) => ({ ...op, asked: (asked += 1) })) : [];
 }
 
-// The same queue for stores kept beside the library whose rows hang off a
-// book's entry, such as the hobby shelf's days (features/hobby).
-export const queueWrite = write;
+function keepOutbox() {
+  if (pendingFor) writeOutbox(pendingFor, pending);
+}
+
+// A newer copy of a book's entry makes a copy still waiting at the end
+// unnecessary.
+const sameEntry = (a: Op, b: Op) =>
+  a.kind === 'shelf' && b.kind === 'shelf' && (a.args as ShelfArgs).bookId === (b.args as ShelfArgs).bookId;
+
+function write<K extends Kind>(kind: K, args: ArgsOf<K>, { quiet = false } = {}) {
+  const userId = state.userId;
+  if (!userId) return;
+  if (pendingFor !== userId) openOutbox(userId);
+  pending = enqueue(pending, { id: uuid(), kind, args, quiet, asked: (asked += 1) }, sameEntry);
+  keepOutbox();
+  void deliver();
+}
+
+// Sends what waits in the outbox, after any sending already under way.
+function deliver(): Promise<unknown> {
+  queue = queue.then(drain);
+  return queue;
+}
+
+async function drain() {
+  const userId = state.userId;
+  while (userId && pendingFor === userId && pending.length) {
+    const op = pending[0];
+    const run = runners[op.kind as Kind] as ((userId: string, args: unknown) => Result) | undefined;
+    let error: unknown = run ? null : new Error(`No such write: ${op.kind}`);
+    if (run) {
+      try {
+        const result = await run(userId, op.args);
+        if (result && result.error) error = result.error;
+      } catch (thrown) {
+        error = thrown;
+      }
+    }
+    // Signed out meanwhile: the outbox went with the account.
+    if (pendingFor !== userId || pending[0] !== op) return;
+    if (error && isRetryable(error)) {
+      console.warn(`Not sent yet: ${op.kind}`, errorText(error));
+      if (!op.quiet && !waitingSaid) {
+        waitingSaid = true;
+        saidAt = asked;
+        showToast(t().common.keptOnPhone);
+      }
+      if (!retry) {
+        retry = setTimeout(() => {
+          retry = null;
+          void deliver();
+        }, RETRY_AFTER_MS);
+      }
+      return;
+    }
+    pending = pending.slice(1);
+    keepOutbox();
+    if (error) {
+      console.warn(`Not saved: ${op.kind}`, errorText(error));
+      if (op.quiet || op.asked <= saidAt) continue;
+      saidAt = asked;
+      showToast(suspendedOr(error as { message?: string }, t().common.saveFailed));
+    }
+  }
+  if (!pending.length) waitingSaid = false;
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
+}
+
+// Whether changes made here are still on their way to the account.
+export function hasUnsentChanges(): boolean {
+  return pending.length > 0;
+}
+
+// The days a puzzle book was worked on, kept beside the library because
+// their rows hang off the book's entry (features/hobby).
+export function savePuzzleDay(bookId: string, day: string, solved: number) {
+  write('puzzle day', { bookId, day, solved });
+}
 
 function idleDays(entry: Entry): number {
   if (!entry.touchedAt) return 0;
@@ -270,7 +350,7 @@ export function lastReadingDay(id: string, current: State = state): string | und
 
 // --- Rows ------------------------------------------------------------------
 
-function entryRow(userId: string, bookId: string, entry: Entry) {
+function entryRow(userId: string, bookId: string, entry: EntryFields) {
   return {
     user_id: userId,
     book_id: bookId,
@@ -325,7 +405,7 @@ function bookRow(userId: string, book: Book, coverPath?: string | null) {
 // Search ids the catalogue is known to hold, so each is looked up once.
 const inCatalogue = new Set<string>();
 
-async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { message: string } | null }> {
+async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { message: string; name?: string } | null }> {
   const unknown = unknownSearchIds(books, inCatalogue);
   for (let start = 0; start < unknown.length; start += 100) {
     const { data, error } = await supabase.from('books').select('id').in('id', unknown.slice(start, start + 100));
@@ -355,7 +435,8 @@ async function ensureBooks(userId: string, books: Book[]): Promise<{ error: { me
       },
     });
     // Tried again with the next write; the shelf keeps the book meanwhile.
-    if (error) return { error: { message: error.message || 'book-search failed' } };
+    // The error's name says whether the function was reached (outbox.ts).
+    if (error) return { error: { name: error.name, message: error.message || 'book-search failed' } };
     batch.forEach((book) => inCatalogue.add(book.id));
   }
   if (!direct.length) return { error: null };
@@ -387,15 +468,15 @@ function saveEntry(bookId: string, options: { quiet?: boolean } = {}) {
   const entry = state.entries[bookId];
   const book = baseBook(bookId) ?? state.custom[bookId];
   if (!entry || !book) return;
-  write(
-    'shelf',
-    async (userId) => {
-      const ensured = await ensureBook(userId, book);
-      if (ensured.error) return ensured;
-      return supabase.from('user_books').upsert(entryRow(userId, bookId, entry));
-    },
-    options,
-  );
+  write('shelf', { bookId, entry: entryFields(entry), book }, options);
+}
+
+// What of an entry its row on the server holds; the journal's parts are
+// rows of their own.
+type EntryFields = Omit<Entry, 'notes' | 'quotes' | 'photos' | 'stickers' | 'placements'>;
+function entryFields(entry: Entry): EntryFields {
+  const { notes, quotes, photos, stickers, placements, ...fields } = entry;
+  return fields;
 }
 
 // --- Files -----------------------------------------------------------------
@@ -418,6 +499,224 @@ export async function uploadPicture(bucket: 'journal' | 'covers' | 'avatars' | '
   if (error) throw error;
   return path;
 }
+
+// A picture sent again after a failure: one that reached the bucket before
+// the answer was lost counts as sent. Covers and avatars are never
+// replaced (uploadPicture), so the second try is refused as a duplicate.
+async function uploadAgain(bucket: 'journal' | 'covers', userId: string, name: string, uri: string) {
+  try {
+    return await uploadPicture(bucket, userId, name, uri);
+  } catch (error) {
+    const { statusCode } = error as { statusCode?: string };
+    if (statusCode === '409' || /already exists|duplicate/i.test(errorText(error))) return `${userId}/${name}.jpg`;
+    throw error;
+  }
+}
+
+// A picture the phone has cleared from its cache since it was chosen
+// cannot be sent any more. Said as a refusal, so the outbox moves on.
+function gone(uri: string): { error: { message: string } } | null {
+  if (!uri.startsWith('file:')) return null;
+  try {
+    return new DiskFile(uri).exists ? null : { error: { message: `Picture no longer on the phone: ${uri}` } };
+  } catch {
+    return null;
+  }
+}
+
+// --- Writes ----------------------------------------------------------------
+
+// Each kind of write the outbox holds, and how it reaches the account. They
+// are sent again after a lost connection, so each can run twice: rows are
+// upserted, or inserted only when not there yet.
+type Result = PromiseLike<{ error: { message: string } | null } | void>;
+type ShelfArgs = { bookId: string; entry: EntryFields; book: Book };
+
+const runners = {
+  shelf: async (userId: string, { bookId, entry, book }: ShelfArgs) => {
+    const ensured = await ensureBook(userId, book);
+    if (ensured.error) return ensured;
+    return supabase.from('user_books').upsert(entryRow(userId, bookId, entry));
+  },
+
+  import: async (userId: string, { books, entries }: { books: Book[]; entries: EntryFields[] }) => {
+    const ensured = await ensureBooks(userId, books);
+    if (ensured.error) return ensured;
+    return supabase.from('user_books').upsert(books.map((book, at) => entryRow(userId, book.id, entries[at])));
+  },
+
+  // Notes, quotes and the journal for this book go with it, and so do the
+  // pictures: the journal's photos and the reader's own cover, which is in
+  // a public bucket.
+  'remove book': async (userId: string, { bookId, coverPath }: { bookId: string; coverPath: string | null }) => {
+    const photos = await supabase.from('journal_photos').select('path').eq('user_id', userId).eq('book_id', bookId);
+    if (photos.error) return photos;
+    const journal = (photos.data ?? []).map((row) => row.path as string).filter(Boolean);
+    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements'] as const) {
+      const { error } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', bookId);
+      if (error) return { error };
+    }
+    const removed = await supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', bookId);
+    if (removed.error) return removed;
+    // A file that stays behind is no reason to tell the reader saving failed.
+    if (journal.length) await supabase.storage.from('journal').remove(journal);
+    if (coverPath) await supabase.storage.from('covers').remove([coverPath]);
+    return removed;
+  },
+
+  note: async (
+    userId: string,
+    note: { bookId: string; noteId: string; page: number; text: string; shared: boolean; legacy: boolean },
+  ) => {
+    const result = await supabase.from('notes').upsert({
+      id: note.noteId,
+      user_id: userId,
+      book_id: note.bookId,
+      page: note.page,
+      body: note.text,
+      shared: note.shared,
+      legacy: note.legacy,
+    });
+    // Friends with the book hear of a shared note.
+    if (!result.error && note.shared) flushPush();
+    return result;
+  },
+
+  'old notes': (userId: string, { share }: { share: boolean }) =>
+    supabase
+      .from('notes')
+      .update(share ? { shared: true, legacy: false } : { legacy: false })
+      .eq('user_id', userId)
+      .eq('legacy', true),
+
+  'delete note': (_userId: string, { noteId }: { noteId: string }) => supabase.from('notes').delete().eq('id', noteId),
+
+  quote: async (
+    userId: string,
+    quote: { bookId: string; quoteId: string; page: number; text: string; photoUri: string | null },
+  ) => {
+    let photoPath: string | null = null;
+    if (quote.photoUri) {
+      if (isLocal(quote.photoUri)) {
+        const missing = gone(quote.photoUri);
+        if (missing) return missing;
+        photoPath = await uploadAgain('journal', userId, `quote-${quote.quoteId}`, quote.photoUri);
+      } else {
+        photoPath = pathFromUrl(quote.photoUri);
+      }
+    }
+    return supabase.from('quotes').upsert({
+      id: quote.quoteId,
+      user_id: userId,
+      book_id: quote.bookId,
+      page: quote.page,
+      body: quote.text,
+      photo_path: photoPath,
+    });
+  },
+
+  'delete quote': (_userId: string, { quoteId }: { quoteId: string }) =>
+    supabase.from('quotes').delete().eq('id', quoteId),
+
+  placement: (userId: string, { bookId, itemId, placement }: { bookId: string; itemId: string; placement: Placement }) =>
+    supabase.from('journal_placements').upsert({ user_id: userId, item_id: itemId, book_id: bookId, ...placement }),
+
+  sticker: async (
+    userId: string,
+    { bookId, stickerId, kind, placement }: { bookId: string; stickerId: string; kind: StickerKind; placement: Placement },
+  ) => {
+    const { error } = await supabase
+      .from('journal_stickers')
+      .upsert({ id: stickerId, user_id: userId, book_id: bookId, kind }, { ignoreDuplicates: true });
+    if (error) return { error };
+    return supabase.from('journal_placements').upsert({ user_id: userId, item_id: stickerId, book_id: bookId, ...placement });
+  },
+
+  photo: async (
+    userId: string,
+    { bookId, photoId, uri, placement }: { bookId: string; photoId: string; uri: string; placement: Placement },
+  ) => {
+    const missing = gone(uri);
+    if (missing) return missing;
+    const path = await uploadAgain('journal', userId, photoId, uri);
+    const { error } = await supabase
+      .from('journal_photos')
+      .upsert({ id: photoId, user_id: userId, book_id: bookId, path }, { ignoreDuplicates: true });
+    if (error) return { error };
+    return supabase.from('journal_placements').upsert({ user_id: userId, item_id: photoId, book_id: bookId, ...placement });
+  },
+
+  'remove from journal': async (_userId: string, { itemId }: { itemId: string }) => {
+    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos'] as const) {
+      const { error } = await supabase.from(table).delete().eq('id', itemId);
+      if (error) return { error };
+    }
+    return supabase.from('journal_placements').delete().eq('item_id', itemId);
+  },
+
+  'own cover': async (userId: string, { bookId, uri, spine, name }: { bookId: string; uri: string; spine: string; name: string }) => {
+    const missing = gone(uri);
+    if (missing) return missing;
+    const path = await uploadAgain('covers', userId, name, uri);
+    const saved = await supabase
+      .from('user_books')
+      .update({ cover_path: path, cover_spine: spine })
+      .eq('user_id', userId)
+      .eq('book_id', bookId);
+    if (saved.error) return saved;
+    const cover = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
+    // Unless another photo was picked meanwhile.
+    if (state.userId === userId && state.entries[bookId]?.cover === uri) {
+      update(bookId, (entry) => ({ ...entry, cover, coverPath: path }), false);
+    }
+    return saved;
+  },
+
+  // A hand-added book's cover goes up first, then the book is saved with it.
+  cover: async (userId: string, { book }: { book: Book }) => {
+    const uri = book.coverUri as string;
+    const missing = gone(uri);
+    if (missing) return missing;
+    const path = await uploadAgain('covers', userId, book.id, uri);
+    const saved = await supabase.from('books').upsert(bookRow(userId, book, path), { onConflict: 'id' });
+    if (saved.error) return saved;
+    // From now on the cover is shown from the account, not from a
+    // temporary file the phone may clear or the browser forgets.
+    const coverUri = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
+    const current = state.custom[book.id];
+    if (current && state.userId === userId) {
+      commit({ ...state, custom: { ...state.custom, [book.id]: { ...current, coverUri } } });
+    }
+    return saved;
+  },
+
+  session: (userId: string, { session }: { session: LoggedSession & { id: string } }) =>
+    supabase.from('reading_sessions').upsert(
+      {
+        id: session.id,
+        user_id: userId,
+        book_id: session.bookId,
+        day: session.date,
+        pages: session.pages,
+        minutes: session.minutes,
+        // Only sent when picked, so a reading without one never depends on the column.
+        ...(session.mood ? { mood: session.mood } : {}),
+      },
+      { ignoreDuplicates: true },
+    ),
+
+  'room reading': (_userId: string, { sessionId, pages, mood }: { sessionId: string; pages: number; mood: ReadingMood | null }) =>
+    supabase
+      .from('reading_sessions')
+      .update({ pages, ...(mood ? { mood } : {}) })
+      .eq('id', sessionId),
+
+  'puzzle day': (userId: string, { bookId, day, solved }: { bookId: string; day: string; solved: number }) =>
+    supabase.from('puzzle_days').upsert({ user_id: userId, book_id: bookId, day, solved }),
+} satisfies Record<string, (userId: string, args: never) => Result>;
+
+type Kind = keyof typeof runners;
+type ArgsOf<K extends Kind> = Parameters<(typeof runners)[K]>[1];
 
 // --- Changes ---------------------------------------------------------------
 
@@ -494,21 +793,7 @@ export function removeFromLibrary(id: string) {
   // Notes, quotes and the journal for this book go with it, and so do the
   // pictures: the journal's photos and the reader's own cover, which is in
   // a public bucket.
-  write('remove book', async (userId) => {
-    const photos = await supabase.from('journal_photos').select('path').eq('user_id', userId).eq('book_id', id);
-    if (photos.error) return photos;
-    const journal = (photos.data ?? []).map((row) => row.path as string).filter(Boolean);
-    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos', 'journal_placements'] as const) {
-      const { error } = await supabase.from(table).delete().eq('user_id', userId).eq('book_id', id);
-      if (error) return { error };
-    }
-    const removed = await supabase.from('user_books').delete().eq('user_id', userId).eq('book_id', id);
-    if (removed.error) return removed;
-    // A file that stays behind is no reason to tell the reader saving failed.
-    if (journal.length) await supabase.storage.from('journal').remove(journal);
-    if (coverPath) await supabase.storage.from('covers').remove([coverPath]);
-    return removed;
-  });
+  write('remove book', { bookId: id, coverPath: coverPath ?? null });
 }
 
 // Corrects the days a book was started and finished. `null` clears one.
@@ -625,24 +910,7 @@ export function saveNote(
     },
     false,
   );
-  write('note', (userId) =>
-    supabase
-      .from('notes')
-      .upsert({
-        id: noteId,
-        user_id: userId,
-        book_id: id,
-        page: note.page,
-        body: note.text,
-        shared: note.shared,
-        legacy,
-      })
-      .then((result) => {
-        // Friends with the book hear of a shared note.
-        if (!result.error && note.shared) flushPush();
-        return result;
-      }),
-  );
+  write('note', { bookId: id, noteId, page: note.page, text: note.text, shared: note.shared, legacy });
   return noteId;
 }
 
@@ -661,18 +929,12 @@ export function settleLegacyNotes(share: boolean) {
       : entry;
   }
   commit({ ...state, entries });
-  write('old notes', (userId) =>
-    supabase
-      .from('notes')
-      .update(share ? { shared: true, legacy: false } : { legacy: false })
-      .eq('user_id', userId)
-      .eq('legacy', true),
-  );
+  write('old notes', { share });
 }
 
 export function deleteNote(id: string, noteId: string) {
   update(id, (entry) => ({ ...entry, notes: entry.notes.filter((n) => n.id !== noteId) }), false);
-  write('delete note', () => supabase.from('notes').delete().eq('id', noteId));
+  write('delete note', { noteId });
 }
 
 export function saveQuote(id: string, quote: Omit<Quote, 'id' | 'createdAt'> & { id?: string }): string {
@@ -687,30 +949,18 @@ export function saveQuote(id: string, quote: Omit<Quote, 'id' | 'createdAt'> & {
     },
     false,
   );
-  write('quote', async (userId) => {
-    let photoPath: string | null = null;
-    if (quote.photoUri) {
-      photoPath = isLocal(quote.photoUri)
-        ? await uploadPicture('journal', userId, `quote-${quoteId}`, quote.photoUri)
-        : pathFromUrl(quote.photoUri);
-    }
-    return supabase
-      .from('quotes')
-      .upsert({ id: quoteId, user_id: userId, book_id: id, page: quote.page, body: quote.text, photo_path: photoPath });
-  });
+  write('quote', { bookId: id, quoteId, page: quote.page, text: quote.text, photoUri: quote.photoUri ?? null });
   return quoteId;
 }
 
 export function deleteQuote(id: string, quoteId: string) {
   update(id, (entry) => ({ ...entry, quotes: entry.quotes.filter((q) => q.id !== quoteId) }), false);
-  write('delete quote', () => supabase.from('quotes').delete().eq('id', quoteId));
+  write('delete quote', { quoteId });
 }
 
 export function setPlacement(id: string, itemId: string, placement: Placement) {
   update(id, (entry) => ({ ...entry, placements: { ...entry.placements, [itemId]: placement } }), false);
-  write('placement', (userId) =>
-    supabase.from('journal_placements').upsert({ user_id: userId, item_id: itemId, book_id: id, ...placement }),
-  );
+  write('placement', { bookId: id, itemId, placement });
 }
 
 export function setPaper(id: string, paper: Paper) {
@@ -728,11 +978,7 @@ export function addSticker(id: string, kind: StickerKind, placement: Placement):
     }),
     false,
   );
-  write('sticker', async (userId) => {
-    const { error } = await supabase.from('journal_stickers').insert({ id: stickerId, user_id: userId, book_id: id, kind });
-    if (error) return { error };
-    return supabase.from('journal_placements').upsert({ user_id: userId, item_id: stickerId, book_id: id, ...placement });
-  });
+  write('sticker', { bookId: id, stickerId, kind, placement });
   return stickerId;
 }
 
@@ -747,12 +993,7 @@ export function addPhoto(id: string, uri: string, placement: Placement): string 
     }),
     false,
   );
-  write('photo', async (userId) => {
-    const path = await uploadPicture('journal', userId, photoId, uri);
-    const { error } = await supabase.from('journal_photos').insert({ id: photoId, user_id: userId, book_id: id, path });
-    if (error) return { error };
-    return supabase.from('journal_placements').upsert({ user_id: userId, item_id: photoId, book_id: id, ...placement });
-  });
+  write('photo', { bookId: id, photoId, uri, placement });
   return photoId;
 }
 
@@ -774,13 +1015,7 @@ export function removeJournalItem(id: string, itemId: string) {
     },
     false,
   );
-  write('remove from journal', async () => {
-    for (const table of ['notes', 'quotes', 'journal_stickers', 'journal_photos'] as const) {
-      const { error } = await supabase.from(table).delete().eq('id', itemId);
-      if (error) return { error };
-    }
-    return supabase.from('journal_placements').delete().eq('item_id', itemId);
-  });
+  write('remove from journal', { itemId });
 }
 
 // The colour of the ribbon in a book being read.
@@ -803,22 +1038,9 @@ export function originalSpine(id: string): string | undefined {
 export function setOwnCover(id: string, photo: { uri: string; spine: string }) {
   update(id, (entry) => ({ ...entry, cover: photo.uri, spine: photo.spine }), false);
   if (!isLocal(photo.uri)) return;
-  write('own cover', async (userId) => {
-    // A fresh name each time, so no cached copy of the last one is shown.
-    const path = await uploadPicture('covers', userId, `own-${id.replace(/[^\w-]/g, '_')}-${Date.now()}`, photo.uri);
-    const saved = await supabase
-      .from('user_books')
-      .update({ cover_path: path, cover_spine: photo.spine })
-      .eq('user_id', userId)
-      .eq('book_id', id);
-    if (saved.error) return saved;
-    const cover = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
-    // Unless another photo was picked meanwhile.
-    if (state.userId === userId && state.entries[id]?.cover === photo.uri) {
-      update(id, (entry) => ({ ...entry, cover, coverPath: path }), false);
-    }
-    return saved;
-  });
+  // A fresh name each time, so no cached copy of the last one is shown.
+  const name = `own-${id.replace(/[^\w-]/g, '_')}-${Date.now()}`;
+  write('own cover', { bookId: id, uri: photo.uri, spine: photo.spine, name });
 }
 
 // A book the catalogue does not have, added by hand.
@@ -827,19 +1049,7 @@ export function addCustomBook(book: Book, status: Entry['status'], options: { fi
   const userId = state.userId;
   if (userId && book.coverUri && isLocal(book.coverUri)) {
     // The cover goes up first, then the book is saved with it.
-    write('cover', async () => {
-      const path = await uploadPicture('covers', userId, book.id, book.coverUri as string);
-      const saved = await supabase.from('books').upsert(bookRow(userId, book, path), { onConflict: 'id' });
-      if (saved.error) return saved;
-      // From now on the cover is shown from the account, not from a
-      // temporary file the phone may clear or the browser forgets.
-      const coverUri = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
-      const current = state.custom[book.id];
-      if (current && state.userId === userId) {
-        commit({ ...state, custom: { ...state.custom, [book.id]: { ...current, coverUri } } });
-      }
-      return saved;
-    });
+    write('cover', { book });
   }
   setStatus(book.id, status, options);
 }
@@ -880,35 +1090,19 @@ export function importBooks(items: ImportItem[]): number {
     showToast(t().box.importBoxed(boxed));
     track('shelf_full', { imported: boxed });
   }
-  write('import', async (userId) => {
-    for (let start = 0; start < added.length; start += CHUNK) {
-      const books = added.slice(start, start + CHUNK);
-      const ensured = await ensureBooks(userId, books);
-      if (ensured.error) return ensured;
-      const shelved = await supabase
-        .from('user_books')
-        .upsert(books.map((book) => entryRow(userId, book.id, entries[book.id])));
-      if (shelved.error) return shelved;
-    }
-  });
+  // In batches, so a large import waiting on the phone goes up a part at a
+  // time and a part that went is not sent again.
+  for (let start = 0; start < added.length; start += CHUNK) {
+    const books = added.slice(start, start + CHUNK);
+    write('import', { books, entries: books.map((book) => entryFields(entries[book.id])) });
+  }
   return added.length;
 }
 
 export function logSession(session: LoggedSession) {
   const withId = { ...session, id: session.id ?? newId() };
   commit({ ...state, sessions: [...state.sessions, withId] });
-  write('session', (userId) =>
-    supabase.from('reading_sessions').insert({
-      id: withId.id,
-      user_id: userId,
-      book_id: withId.bookId,
-      day: withId.date,
-      pages: withId.pages,
-      minutes: withId.minutes,
-      // Only sent when picked, so a reading without one never depends on the column.
-      ...(withId.mood ? { mood: withId.mood } : {}),
-    }),
-  );
+  write('session', { session: withId });
 }
 
 // Time read in a club's reading room: the server wrote it when the reader
@@ -925,12 +1119,7 @@ export function completeRoomReading(id: string, details: { pages: number; mood?:
     ...state,
     sessions: state.sessions.map((s) => (s.id === id ? { ...s, pages: details.pages, mood: details.mood ?? s.mood } : s)),
   });
-  write('session', () =>
-    supabase
-      .from('reading_sessions')
-      .update({ pages: details.pages, ...(details.mood ? { mood: details.mood } : {}) })
-      .eq('id', id),
-  );
+  write('room reading', { sessionId: id, pages: details.pages, mood: details.mood ?? null });
 }
 
 export function bookViewById(id: string): Book | undefined {
@@ -1108,21 +1297,42 @@ async function fetchLibrary(userId: string): Promise<State> {
   return { userId, loaded: true, entries, custom, sessions };
 }
 
+// Puts the account's copy in place of the phone's, but only once every
+// change made here has reached the account: until then the phone's copy is
+// the newer one, and taking the account's would undo those changes. A
+// change made while the account was being read is newer than what came
+// back, so the account is read again. Whether the account's copy was taken.
+async function readAccount(userId: string): Promise<boolean> {
+  for (let tries = 0; tries < 3; tries += 1) {
+    await deliver();
+    if (state.userId !== userId || pending.length) return false;
+    const before = asked;
+    const fresh = await fetchLibrary(userId);
+    if (state.userId !== userId) return false;
+    if (asked === before && !pending.length) {
+      commit(fresh);
+      return true;
+    }
+  }
+  return false;
+}
+
 // Read the account again when the app comes back to the front, so reading
 // logged on another device (or the web) shows here and on the widgets. Not
-// more than once a minute, and only after this device's own writes have
-// gone, so they are not overwritten by the older copy.
+// more than once a minute. Changes still on the phone are sent first.
 const REFRESH_AFTER_MS = 60_000;
 let lastFetch = 0;
 
 async function refreshLibrary(userId: string) {
-  if (Date.now() - lastFetch < REFRESH_AFTER_MS) return;
+  if (Date.now() - lastFetch < REFRESH_AFTER_MS) {
+    if (pending.length) void deliver();
+    return;
+  }
   lastFetch = Date.now();
   loadShelfIfMissing();
-  await queue;
   try {
-    const fresh = await fetchLibrary(userId);
-    if (state.userId === userId) commit(fresh);
+    // Not read: tried again the next time the app comes to the front.
+    if (!(await readAccount(userId))) lastFetch = 0;
   } catch (error) {
     console.warn('Library not refreshed', (error as Error).message);
   }
@@ -1140,6 +1350,7 @@ export function useLibrarySync(userId: string | null) {
   }, [userId]);
 
   useEffect(() => {
+    if (pendingFor !== userId) openOutbox(userId);
     if (!userId) {
       commit(empty);
       return;
@@ -1153,9 +1364,12 @@ export function useLibrarySync(userId: string | null) {
     }
     loadShelf(userId);
     lastFetch = Date.now();
-    fetchLibrary(userId)
-      .then((fresh) => {
-        if (current) commit(fresh);
+    readAccount(userId)
+      .then((read) => {
+        if (read || !current) return;
+        // The phone's copy stays, with its changes still to send.
+        commit({ ...state, loaded: true });
+        lastFetch = 0;
       })
       .catch((error: Error) => {
         console.warn('Library not loaded', error.message);

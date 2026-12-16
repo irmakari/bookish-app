@@ -45,6 +45,7 @@ export const en: Strings = {
     days: (n) => plural(n, 'day', 'days'),
     skip: 'Skip',
     saveFailed: 'Some changes couldn’t be saved. Check your internet connection.',
+    keptOnPhone: 'You’re offline. Your changes are kept on this phone and will be saved when you’re back online.',
   },
 
   time: {
@@ -2082,6 +2083,7 @@ export const en: Strings = {
     signingOut: 'Signing out…',
     signOutTitle: 'Sign out?',
     signOutBody: 'You’ll be signed out on this device. To come back, you’ll need your email or username and your password.',
+    signOutUnsentBody: 'Some of your changes haven’t been saved yet and will be lost if you sign out. You can go online first and leave the app open for a moment.',
     deleteAccount: 'Delete account',
     deletingAccount: 'Deleting account…',
     deleteTitle: 'Delete your account?',

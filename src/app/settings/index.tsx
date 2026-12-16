@@ -7,6 +7,7 @@ import { BackButton, confirm, Icon, type IconName, ListGroup, ListRow, PageHeade
 import { deleteAccount, signOut } from '@/features/auth/authApi';
 import { STYLES } from '@/features/bookplate/bookplate';
 import { GoodreadsImport } from '@/features/library/GoodreadsImport';
+import { hasUnsentChanges } from '@/features/library/libraryStore';
 import { usePushReady } from '@/features/notifications/push';
 import { useFeedState } from '@/features/feed/feedStore';
 import { type LibraryVisibility, updateProfile, useProfile } from '@/features/profile/profileStore';
@@ -287,7 +288,8 @@ export default function SettingsScreen() {
             signingOut
               ? undefined
               : async () => {
-                  if (!(await confirm(s.signOutTitle, s.signOutBody, s.signOut))) return;
+                  const body = hasUnsentChanges() ? s.signOutUnsentBody : s.signOutBody;
+                  if (!(await confirm(s.signOutTitle, body, s.signOut))) return;
                   setSigningOut(true);
                   const result = await signOut();
                   if (!result.ok) {

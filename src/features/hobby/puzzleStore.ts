@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { entryOf, queueWrite, setHobby } from '@/features/library/libraryStore';
+import { entryOf, savePuzzleDay, setHobby } from '@/features/library/libraryStore';
 import { todayIso } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
@@ -125,7 +125,5 @@ export function solve(id: string, by: number) {
   commit({ ...days, [id]: { ...days[id], [day]: count } });
   setHobby(id, { kind: entry.puzzleKind ?? 'other', puzzles: entry.puzzles, solved: after });
   // After the book's own row, which the day's row hangs off.
-  queueWrite('puzzle day', (userId) =>
-    supabase.from('puzzle_days').upsert({ user_id: userId, book_id: id, day, solved: count }),
-  );
+  savePuzzleDay(id, day, count);
 }

@@ -43,6 +43,7 @@ export const tr = {
     days: (n: number) => `${n} gün`,
     skip: 'Atla',
     saveFailed: 'Bazı değişiklikler kaydedilemedi. İnternetini kontrol et.',
+    keptOnPhone: 'İnternet yok. Değişikliklerin telefonunda duruyor, bağlanınca kaydedilecek.',
   },
 
   time: {
@@ -2039,6 +2040,7 @@ export const tr = {
     signingOut: 'Çıkış yapılıyor…',
     signOutTitle: 'Çıkış yapılsın mı?',
     signOutBody: 'Bu cihazda hesabından çıkış yapacaksın. Tekrar girmek için e-postan ya da kullanıcı adın ve şifren gerekir.',
+    signOutUnsentBody: 'Bazı değişikliklerin henüz kaydedilmedi; çıkış yaparsan kaybolur. Önce internete bağlanıp uygulamayı biraz açık bırakabilirsin.',
     deleteAccount: 'Hesabı sil',
     deletingAccount: 'Hesap siliniyor…',
     deleteTitle: 'Hesabın silinsin mi?',
