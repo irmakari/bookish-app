@@ -3,7 +3,7 @@ import { Directory, File as DiskFile, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { forgetLocalCopies } from '@/features/auth/localCopies';
+import { forgetLocalCopies, picturesKept } from '@/features/auth/localCopies';
 import { resetPercentMode } from '@/features/library/percentMode';
 import { resetDust } from '@/features/shelf/dustStore';
 
@@ -14,13 +14,17 @@ import { resetDust } from '@/features/shelf/dustStore';
 // in the image cache, and notifications still showing in Notification
 // Center. Runs on every sign-out, whatever caused it, and never throws:
 // signing out must not depend on any of it.
-export function forgetThisPhone(deleted = false) {
-  forgetLocalCopies(deleted);
+//
+// Changes the reader made that have not been saved stay, with the pictures
+// they need (localCopies.ts says why), unless `dropWritesOf` names the
+// account they belong to: the reader signed it out on purpose, or deleted it.
+export function forgetThisPhone(deleted = false, dropWritesOf: string | null = null) {
+  forgetLocalCopies(deleted, localStorage, dropWritesOf);
   resetPercentMode();
   resetDust();
   if (Platform.OS === 'web') return;
   forgetShareCards();
-  forgetPickedPictures();
+  forgetPickedPictures(picturesKept());
   Image.clearMemoryCache().catch(() => {});
   Image.clearDiskCache().catch(() => {});
   Notifications.dismissAllNotificationsAsync().catch(() => {});
@@ -42,16 +46,16 @@ function forgetShareCards() {
 // The copies the photo picker, the camera and the cropper leave in the cache
 // folder of every picture the reader took or chose: a page of their journal,
 // a cover, their own face. What was saved is on the server by now; these are
-// only what is left over on the phone. The folders stay, their owners expect
-// them.
+// only what is left over on the phone, except the ones changes still to be
+// saved need (`kept`). The folders stay, their owners expect them.
 const PICKED = ['ImagePicker', 'ImageManipulator'];
 
-function forgetPickedPictures() {
+function forgetPickedPictures(kept: Set<string>) {
   for (const name of PICKED) {
     try {
       const folder = new Directory(Paths.cache, name);
       if (!folder.exists) continue;
-      for (const item of folder.list()) item.delete();
+      for (const item of folder.list()) if (!kept.has(item.name)) item.delete();
     } catch (error) {
       console.warn('Picked pictures not removed', error instanceof Error ? error.message : error);
     }

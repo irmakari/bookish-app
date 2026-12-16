@@ -1,11 +1,12 @@
 import type { AuthError } from '@supabase/supabase-js';
 
 import { forgetPushToken } from '@/features/notifications/push';
-import { supabase } from '@/lib/supabase';
+import { sessionKey, supabase } from '@/lib/supabase';
 
 import { holdSignIn, releaseSignIn } from './AuthProvider';
 import { forgetThisPhone } from './forgetThisPhone';
 import { fetchFailure, isEmailLogin } from './rules';
+import { parseStoredSession } from './storedSession';
 import { t } from '@/i18n';
 
 export { isValidEmail, isValidUsername, MIN_PASSWORD_LENGTH } from './rules';
@@ -147,16 +148,30 @@ export async function cancelPasswordReset(): Promise<void> {
   releaseSignIn();
 }
 
+// The account signed in on this phone, from the session it keeps: asking
+// Supabase could mean waiting on a refresh.
+function signedInId(): string | null {
+  try {
+    return parseStoredSession(localStorage.getItem(sessionKey))?.user.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // Signs out of this device only; the reader stays signed in on their others.
 // Works offline too: the session here is dropped even if the server cannot
 // be told. The phone stops getting the account's notifications first, if
 // the server answers in time. It forgets its copy of the account the moment
 // the session goes (AuthProvider), and once more here, after any write that
 // was still on its way has landed.
+//
+// The reader was told what signing out does to changes not saved yet
+// (settings), so those of this account go too.
 export async function signOut(): Promise<AuthResult> {
+  const leaving = signedInId();
   await Promise.race([forgetPushToken(), new Promise((resolve) => setTimeout(resolve, 3000))]);
   const { error } = await supabase.auth.signOut({ scope: 'local' });
-  forgetThisPhone();
+  forgetThisPhone(false, leaving);
   if (error) return { ok: false, message: describe(error) };
   return { ok: true, value: undefined };
 }
@@ -166,9 +181,10 @@ export async function signOut(): Promise<AuthResult> {
 // reach. If anything is left it fails as a whole and can simply be retried.
 // The phone's copy of the account goes with it.
 export async function deleteAccount(): Promise<AuthResult> {
+  const leaving = signedInId();
   const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
   if (error) return { ok: false, message: t().auth.errors.deleteFailed };
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-  forgetThisPhone(true);
+  forgetThisPhone(true, leaving);
   return { ok: true, value: undefined };
 }

@@ -54,7 +54,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // However the account left (signing out, offline too, or the server
       // ending the session), the phone forgets its copy of it. Supabase
-      // drops the session here before it asks the server anything.
+      // drops the session here before it asks the server anything. Changes
+      // not saved yet stay: from here, the server ending the session cannot
+      // be told from the reader signing out, and only the second may lose
+      // them (authApi.ts lets go of them after it).
       if (leavesThisPhone(event)) forgetThisPhone();
       latest = sessionAfter(event, session, keptSession());
       if (!held) publish();
