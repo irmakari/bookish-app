@@ -14,7 +14,7 @@ import { t } from '@/i18n';
 const open = (book: Book) => router.push({ pathname: '/book/[id]', params: { id: book.id } });
 
 // Finding the next book: search, picks for the reader, moods, what friends
-// and the city are reading. Shown on the "Keşfet" side of the feed.
+// are reading. Shown on the "Keşfet" side of the feed.
 export function DiscoverView() {
   const social = useFeedState();
   const rising = readingWithFriends(social);

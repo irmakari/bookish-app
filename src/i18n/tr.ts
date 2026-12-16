@@ -2069,7 +2069,6 @@ export const tr = {
     handle: 'Kullanıcı adı',
     bio: 'Hakkında',
     bioPlaceholder: 'Nasıl bir okursun?',
-    city: 'Şehir',
     handleTooShort: 'En az 3 karakter olmalı',
     handleTooLong: 'En fazla 20 karakter olabilir',
     handleCharacters: 'Sadece küçük harf, rakam, nokta ve alt çizgi',

@@ -108,7 +108,7 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
             <Text variant="small" color="textSecondary">
-              {[profile.handle ? `@${profile.handle}` : '', profile.city].filter(Boolean).join(' · ')}
+              {profile.handle ? `@${profile.handle}` : ''}
             </Text>
             <View style={styles.counts}>
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/people', params: { tab: 'followers' } })}>

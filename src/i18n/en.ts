@@ -2112,7 +2112,6 @@ export const en: Strings = {
     handle: 'Username',
     bio: 'About',
     bioPlaceholder: 'What kind of reader are you?',
-    city: 'City',
     handleTooShort: 'At least 3 characters',
     handleTooLong: 'Up to 20 characters',
     handleCharacters: 'Only lowercase letters, numbers, dots and underscores',

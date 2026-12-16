@@ -17,7 +17,6 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(profile.name);
   const [handle, setHandle] = useState(profile.handle);
   const [bio, setBio] = useState(profile.bio);
-  const [city, setCity] = useState(profile.city);
   const [avatar, setAvatar] = useState(profile.avatarUri);
   const [saving, setSaving] = useState(false);
 
@@ -27,7 +26,6 @@ export default function EditProfileScreen() {
     name !== profile.name ||
     handle !== profile.handle ||
     bio !== profile.bio ||
-    city !== profile.city ||
     avatar !== profile.avatarUri;
   const valid = !nameProblem && !handleIssue;
 
@@ -50,7 +48,7 @@ export default function EditProfileScreen() {
 
   const save = async () => {
     if (!valid || saving) return;
-    if (hasBlockedWord(name, handle, bio, city)) return showToast(t().common.notAllowed);
+    if (hasBlockedWord(name, handle, bio)) return showToast(t().common.notAllowed);
     setSaving(true);
     // A new handle must still be free on the server.
     if (handle !== profile.handle && (await isUsernameAvailable(handle)) === false) {
@@ -58,7 +56,7 @@ export default function EditProfileScreen() {
       showToast(s.handleTaken(handle));
       return;
     }
-    const problem = await saveProfile({ name: name.trim(), handle, bio: bio.trim(), city: city.trim(), avatarUri: avatar });
+    const problem = await saveProfile({ name: name.trim(), handle, bio: bio.trim(), avatarUri: avatar });
     setSaving(false);
     // Not saved: the page stays open with the edits, so nothing is lost.
     if (problem) return showToast(problem);
@@ -106,7 +104,6 @@ export default function EditProfileScreen() {
         placeholder={s.bioPlaceholder}
         hint={`${bio.length}/160`}
       />
-      <TextField label={s.city} value={city} onChangeText={setCity} maxLength={40} />
 
       <Button label={t().common.save} loading={saving} disabled={!changed || !valid || saving} onPress={save} />
     </Screen>
