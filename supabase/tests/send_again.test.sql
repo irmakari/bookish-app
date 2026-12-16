@@ -1,10 +1,12 @@
--- A comment or club note sent again with the same id, after the first try's
--- answer was lost: the app sends it as an insert that does nothing on a
--- clash (upsert with ignoreDuplicates, feedStore.ts and clubStore.ts), so a
--- try that had reached the server leaves one row and one notification.
+-- A comment, club note or chat message sent again with the same id, after
+-- the first try's answer was lost: the app sends it as an insert that does
+-- nothing on a clash (upsert with ignoreDuplicates, feedStore.ts and
+-- clubStore.ts), so a try that had reached the server leaves one row and one
+-- notification.
 --
 -- ece writes a post and a comment; can, her friend, answers it twice with
--- the same id. ece founds a club, can joins and writes the same note twice.
+-- the same id. ece founds a club, can joins and writes the same note, and
+-- the same chat message, twice.
 
 do $$
 declare
@@ -63,5 +65,21 @@ begin
   end loop;
   execute 'reset role';
   perform tests.check((select count(*) from public.club_notes where id = note) = 1, 'club note: sent twice, saved once');
+end $$;
+rollback;
+
+begin;
+do $$
+declare
+  said uuid := '00000000-0000-0000-0000-0000000ae005';
+begin
+  perform tests.act_as(tests.id('ay.can'));
+  for i in 1..2 loop
+    insert into public.club_messages (id, club_id, user_id, page, body)
+    values (said, tests.id('ay.club'), tests.id('ay.can'), 12, 'can yazdı')
+    on conflict (id) do nothing;
+  end loop;
+  execute 'reset role';
+  perform tests.check((select count(*) from public.club_messages where id = said) = 1, 'chat: sent twice, saved once');
 end $$;
 rollback;

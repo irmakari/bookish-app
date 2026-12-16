@@ -679,14 +679,22 @@ export function listenToChat(clubId: string): () => void {
 
 const unsent = new Set<string>();
 
+// The last chat message not sent (optimistic.ts, Unsent).
+let unsentMessage: Unsent | null = null;
+
 // Resolves to whether the server took the message; when it does not, the
 // message has left the chat again and a toast has said why.
 export function sendClubMessage(club: Club, text: string, replyTo?: string): Promise<boolean> {
   const owner = state.userId;
   if (!owner) return Promise.resolve(false);
+  // The account and the message answered are part of the place: another
+  // reader's words never take this id.
+  const place = `${owner}/${club.id}/${replyTo ?? ''}`;
+  const id = idToSend(unsentMessage, place, text, newId);
+  unsentMessage = null;
   const clubBook = club.current;
   const message: ClubMessage = {
-    id: newId(),
+    id,
     clubId: club.id,
     userId: owner,
     clubBookId: clubBook?.id,
@@ -709,12 +717,18 @@ export function sendClubMessage(club: Club, text: string, replyTo?: string): Pro
     page: message.page,
     body: text,
   };
+  // Sent again under the same id, a message the server already has stays one
+  // row, and its readers are told once.
   const insert = (withReply: boolean) =>
-    supabase.from('club_messages').insert(withReply && replyTo ? { ...row, reply_to: replyTo } : row);
+    supabase
+      .from('club_messages')
+      .upsert(withReply && replyTo ? { ...row, reply_to: replyTo } : row, { onConflict: 'id', ignoreDuplicates: true });
   const failed = (error: { message: string }) => {
     console.warn('Not sent: club message', error.message);
     showToast(suspendedOr(error, t().club.messageFailed));
     commit({ ...state, messages: { ...state.messages, [club.id]: (state.messages[club.id] ?? []).filter((m) => m.id !== message.id) } });
+    // The words go back to the field (club/[id]/chat.tsx).
+    if (state.userId === owner) unsentMessage = { place, text, id };
     return false;
   };
   return Promise.resolve(insert(true))
